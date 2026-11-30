@@ -322,9 +322,9 @@ function MapTemplatePanel({
 
  const savedChecklists = readJsonFromLocalStorage<{ id: string; name: string; folderId: string; folderName: string }[]>("savedChecklists", []);
 
- // Group by folder
+ // Group by folder (a "-v2" copy is the second version of a form that is listed already, not a template of its own)
  const myFolders: Record<string, { id: string; name: string; items: string[] }> = {};
- savedChecklists.forEach(c => {
+ savedChecklists.filter(c => !c.id.endsWith('-v2')).forEach(c => {
  if (!myFolders[c.folderId]) myFolders[c.folderId] = { id: c.folderId, name: c.folderName, items: [] };
  myFolders[c.folderId].items.push(c.name);
  });

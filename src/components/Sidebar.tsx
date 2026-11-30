@@ -1464,7 +1464,8 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
 
  // Get checklists for a specific folder
  const getChecklistsForFolder = (folderId: string) => {
- return savedChecklists.filter(c => c.folderId === folderId);
+ // A "-v2" copy is the second version of a form that is listed already, not a template of its own
+ return savedChecklists.filter(c => c.folderId === folderId && !c.id.endsWith('-v2'));
  };
  const renderTemplate = (template: Template, depth = 0) => {
  const q = searchQuery.trim().toLowerCase();

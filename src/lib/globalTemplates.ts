@@ -13962,6 +13962,178 @@ export const generateForm408InitialAuditEngagements = (): Checklist => {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
+// FORM 408 — VERSION 2 (CPA Canada PEG)
+// The same form as above as a blank checklist: lists of items become one multiple-choice row, and a few rows change answer
+// type. Existing answer types only. Every answer, explanation and reference is empty (the sign-off rows stay as in version 1).
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const generateForm408InitialAuditEngagementsV2 = (): Checklist => {
+ const q = (id: string, text: string, sub?: Question[]): Question => ({
+ id, text, answerType: 'yes-no-na' as const, options: ['Yes', 'No', 'NA'],
+ required: false, answer: '', explanation: '', reference: '',...(sub? { subQuestions: sub } : {})
+ });
+ const yn = (id: string, text: string): Question => ({
+ id, text, answerType: 'yes-no' as const, options: ['Yes', 'No'],
+ required: false, answer: '', explanation: '', reference: ''
+ });
+ const la = (id: string, text: string): Question => ({
+ id, text, answerType: 'long-answer' as const, options: [], required: false, answer: ''
+ });
+ const sa = (id: string, text: string): Question => ({
+ id, text, answerType: 'answer' as const, options: [], required: false, answer: ''
+ });
+ const h = (id: string, text: string, sub?: Question[]): Question => ({
+ id, text, answerType: 'none' as const, options: [], required: false, answer: '',
+ showResponse: false, showExplanation: false, showReference: false,
+...(sub? { subQuestions: sub } : {})
+ });
+ const mc = (id: string, text: string, opts: string[], sub?: Question[]): Question => ({
+ id, text, answerType: 'multiple-choice' as const, options: opts, required: false, answer: '',...(sub? { subQuestions: sub } : {})
+ });
+ const dd = (id: string, text: string, opts: string[]): Question => ({
+ id, text, answerType: 'dropdown' as const, options: opts, required: false, answer: ''
+ });
+
+ const sections: Section[] = [
+ {
+ id: 'f408-pA',
+ title: 'PART A – PRE-ACCEPTANCE CONSIDERATIONS',
+ questions: [
+ q('f408-pA-1', '<p>Identify who in the firm has knowledge about, or contacts with, the prospective client and whether they recommend that this entity be accepted as a client.</p>'),
+ q('f408-pA-2', '<p>Perform an Internet news/social media search for relevant information about the entity and its key personnel.</p>'),
+ q('f408-pA-3', '<p>Obtain permission from the prospective client to perform a credit check and to make inquiries with bankers, other advisors, regulators, etc.</p>'),
+ la('f408-pA-4', '<p>Describe the reason for the change in auditors, and review relevant communications between the previous accountants and management/TCWG.</p>'),
+ yn('f408-pA-5', '<p>Inquire whether another accounting firm(s) has recently declined the engagement. If so, why?</p>'),
+ mc('f408-pA-6', '<p>If an audit was not performed in the prior period, consider the impact on the current year engagement.</p>', [
+ 'Misstatements that could materially affect the current period\'s F/S',
+ 'Inability to obtain sufficient evidence over opening balances (such as attendance at inventory counts)',
+ 'Inconsistent application of accounting policies in the current period\'s F/S',
+ 'NA, prior period audited',
+ ]),
+ ],
+ isExpanded: true,
+ },
+ {
+ id: 'f408-pB',
+ title: 'PART B – PREDECESSOR AUDITOR/PRACTITIONER CONSIDERATIONS',
+ questions: [
+ h('f408-pB-1', '<p>Inquire about the predecessor auditor/practitioner. Identify:</p>', [
+ la('f408-pB-1a', '<p>Name and address of the predecessor firm and the engagement partner.</p>'),
+ sa('f408-pB-1b', '<p>Number of years the entity has been audited or reviewed.</p>'),
+ yn('f408-pB-1c', '<p>Whether the previous report has been modified or the F/S restated in any of the last five years. If yes, provide details.</p>'),
+ ]),
+ h('f408-pB-2', '<p>Communicate with the predecessor auditor/practitioner. Perform the following:</p>', [
+ q('f408-pB-2a', '<p>Inquire about any reasons the engagement should not be accepted. If no response is received, explain what alternative procedures were performed.</p>'),
+ q('f408-pB-2b', '<p>Request to review the predecessor\'s working papers. If not permitted, explain why, and document the impact on accepting the engagement. Refer to the provincial Code of Professional Conduct / Code of Ethics for guidance.</p>'),
+ ]),
+ q('f408-pB-3', '<p>Assess whether the reason for the change in auditors/practitioners is appropriate.</p>'),
+ ],
+ isExpanded: true,
+ },
+ {
+ id: 'f408-pC',
+ title: 'PART C – PROCEDURES ON OPENING BALANCES',
+ questions: [
+ mc('f408-pC-bi-1', '<p><strong>Previous auditor\'s/practitioner\'s working papers</strong><br/>Where possible, review the previous auditor\'s or practitioner\'s working papers.</p>', [
+ 'Composition of opening balances, including F/S disclosures',
+ 'Application of accounting policies',
+ 'Uncorrected misstatements',
+ 'Significant audit findings',
+ 'Business and fraud risk factors',
+ 'The control environment',
+ 'Key control activities',
+ 'Impact of general IT controls',
+ 'Preparation of estimates',
+ 'Related-party transactions',
+ 'Going-concern events/conditions',
+ 'Difficulties encountered in the audit',
+ 'Disagreements with management/TCWG',
+ 'Need for special audit procedures',
+ 'Need for consultation or use of experts',
+ ], [
+ la('f408-pC-bi-1-note', '<p>If working papers were not reviewed, explain the reason for this and how sufficient audit evidence relating to the opening balances was obtained.</p>'),
+ ]),
+ q('f408-pC-bi-2', '<p><strong>Previous auditor/practitioner communications</strong><br/>Review copies of communications (between the previous auditor/practitioner and management, board of directors and/or audit committee) on audit planning and audit findings, such as misstatements, control deficiencies and fraud (as applicable).</p>'),
+ mc('f408-pC-bi-3', '<p><strong>Documents to assist in understanding the entity</strong><br/>Consider obtaining copies of the following:</p>', [
+ 'Business plans and management reports',
+ 'Corporate by-laws, letters patent or certificate of incorporation, partnership agreement, etc.',
+ 'Prior periods\' financial statements, annual reports and prospectuses',
+ 'Minutes of meetings of shareholders, board of directors, audit committee and others',
+ 'Reports to management/audit committee on matters such as internal controls and IT',
+ 'Income tax returns',
+ 'Sales tax and other taxes assessments/reassessments',
+ 'Communications with regulators',
+ 'Borrowing agreements and trust indentures',
+ 'Material contracts and lease agreements',
+ 'Chart of accounts',
+ 'Organization charts and job descriptions',
+ 'Risk registers (similar to Form 520)',
+ 'Internal control documentation',
+ 'Policies and procedures',
+ 'Board governance documents',
+ 'Other materials, such as press clippings, details of litigation, etc.',
+ ]),
+ ],
+ isExpanded: true,
+ },
+ {
+ id: 'f408-pC-ob',
+ title: 'OPENING BALANCES',
+ questions: [
+ q('f408-pC-ob-1', '<p><strong>Extent of misstatements in opening balances</strong><br/>Obtain audit evidence regarding whether the opening balances and disclosures contain misstatements that materially affect the current period\'s F/S.</p>', [
+ q('f408-pC-ob-1a', '<p>Reading the most recent F/S and the predecessor auditor\'s report thereon.</p>'),
+ q('f408-pC-ob-1b', '<p>Reviewing the predecessor\'s working papers.</p>'),
+ q('f408-pC-ob-1c', '<p>Determining whether the prior period\'s closing balances have been correctly brought forward to the current period or, when appropriate, have been restated.</p>'),
+ q('f408-pC-ob-1d', '<p>Determining whether opening balances reflect the application of appropriate accounting policies.</p>'),
+ q('f408-pC-ob-1e', '<p>Evaluating whether audit or review procedures performed in the current period provide relevant evidence.</p>'),
+ q('f408-pC-ob-1f', '<p>Performing specific audit or review procedures where necessary.</p>'),
+ ]),
+ h('f408-pC-ob-2', '<p><strong>Misstatements identified</strong><br/>Where material misstatements in opening balances have been identified:</p>', [
+ q('f408-pC-ob-2a', '<p>Perform additional audit or review procedures to determine the effect on the current period\'s F/S.</p>'),
+ q('f408-pC-ob-2b', '<p>Communicate the misstatements with the appropriate level of management and TCWG.</p>'),
+ q('f408-pC-ob-2c', '<p>Ensure the effect of the misstatements is appropriately accounted and adequately presented/disclosed. If not, express a qualified opinion or an adverse opinion, as appropriate.</p>'),
+ ]),
+ q('f408-pC-ob-3', '<p><strong>Consistency of accounting policies</strong><br/>Obtain evidence about whether:</p>', [
+ q('f408-pC-ob-3a', '<p>Accounting policies used in the opening balances have been consistently applied in the current period\'s F/S.</p>'),
+ q('f408-pC-ob-3b', '<p>Changes in the accounting policies have been appropriately accounted for and adequately presented and disclosed in accordance with the applicable financial reporting framework.</p>'),
+ ]),
+ h('f408-pC-ob-4', '<p><strong>Predecessor auditor\'s report is modified</strong></p>', [
+ la('f408-pC-ob-4a', '<p>Describe the matter giving rise to the modification.</p>'),
+ la('f408-pC-ob-4b', '<p>Evaluate the effect in assessing the risks of material misstatement in the current period\'s F/S.</p>'),
+ q('f408-pC-ob-4c', '<p>If the modification remains relevant and material to the current period\'s F/S, modify the audit opinion on the current period\'s F/S.</p>'),
+ ]),
+ h('f408-pC-ob-5', '<p><strong>Inability to obtain necessary information</strong></p>', [
+ la('f408-pC-ob-5a', '<p>Explain why it was not possible to obtain sufficient appropriate evidence or plausibility regarding the opening balances.</p>'),
+ dd('f408-pC-ob-5b', '<p>Express qualified opinion or disclaim an opinion on the F/S, as appropriate.</p>', ['Qualified opinion', 'Disclaimer of opinion', 'NA']),
+ ]),
+ ],
+ isExpanded: true,
+ },
+ {
+ id: 'f408-conc',
+ title: 'Conclusion',
+ note: 'We have obtained sufficient appropriate audit evidence regarding whether:\n1. To accept the new audit client or new engagement (see Form 410).\n2. Opening balances contain misstatements that materially affect the current period\'s F/S.\n3. Appropriate accounting policies were reflected in the opening balances and consistently applied in the current period\'s F/S. Where accounting policy changes have occurred, they have been appropriately accounted for and adequately presented/disclosed in accordance with the applicable financial reporting framework.',
+ questions: [
+ { id: 'f408-conc-pb', text: '', answerType: 'none' as const, options: [], required: false, answer: '', columnLayout: { columns: 2, cells: [{ id: 'f408-conc-pb-c1', content: 'Prepared by', blockType: 'text' as const }, { id: 'f408-conc-pb-c2', content: '2024-04-05', blockType: 'date' as const }], columnWidths: [0.35, 0.65] } },
+ { id: 'f408-conc-rb', text: '', answerType: 'none' as const, options: [], required: false, answer: '', columnLayout: { columns: 2, cells: [{ id: 'f408-conc-rb-c1', content: 'Reviewed by', blockType: 'text' as const }, { id: 'f408-conc-rb-c2', content: '2024-04-08', blockType: 'date' as const }], columnWidths: [0.35, 0.65] } },
+ ],
+ isExpanded: true,
+ },
+ ];
+
+ return {
+ id: 'global-template-form-408-initial-audit-v2',
+ title: 'Form 408 — Initial Audit Engagements',
+ description: 'CPA Canada PEG — Initial Audit Engagements.',
+ objective: 'To gather information to assist with the decision of whether to accept a new audit client and to obtain sufficient appropriate audit evidence as to whether opening balances contain misstatements and that appropriate accounting policies (reflected in the opening balances) have been consistently applied, appropriately accounted for and adequately presented/disclosed (refer to CAS 510).',
+ note: 'This form should be completed at the commencement of the engagement to allow time for any issues identified to be resolved. Also note that after completing parts A and B, Form 410 should be completed to reach a decision as to whether the client will be accepted. If so, complete Part C – Procedures on opening balances.<br/><br/><ul style="list-style:none;padding:0;margin:0 0 12px 0;"><li style="padding:2px 0;">Part A – Pre-acceptance considerations</li><li style="padding:2px 0;">Part B – Predecessor auditor/practitioner considerations</li><li style="padding:2px 0;">Part C – Procedures on opening balances</li></ul><em>PSC = Procedure successfully completed. &nbsp;TCWG = Those charged with governance. &nbsp;F/S = Financial statements.</em>',
+ sections,
+ createdAt: new Date(),
+ updatedAt: new Date(),
+ };
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
 // FORM 410 — NEW OR EXISTING ENGAGEMENT — ACCEPTANCE/CONTINUANCE (CPA Canada PEG)
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -14156,6 +14328,240 @@ export const generateForm410AcceptanceContinuance = (): Checklist => {
  description: 'CPA Canada PEG — New or Existing Engagement Acceptance/Continuance for Shipping Line Inc. year ended March 31, 2024.',
  objective: 'To accept or continue the engagement by assessing whether: the level of engagement risk is acceptable to the firm; the firm has the necessary competencies; the firm and staff comply with the independence requirements; and the engagement preconditions have been met.',
  note: 'For first year audit engagements, complete in addition to this form. In the case of a group audit (as determined in Engagement risk assessment question #2), the term "management" includes both group management and component management as appropriate.<br/><br/><em>PSC = Procedure successfully completed. &nbsp;EQR = Engagement quality review. &nbsp;TCWG = Those charged with governance. &nbsp;F/S = Financial statements.</em>',
+ sections,
+ createdAt: new Date(),
+ updatedAt: new Date(),
+ };
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+// FORM 410 — VERSION 2 (CPA Canada PEG)
+// The same form as above as a blank checklist: lists of items become one multiple-choice row, and a few rows change answer
+// type. Existing answer types only. Every answer, explanation and reference is empty (the Preparer / Partner sign-off dates
+// and the sign-off block stay as in version 1).
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const generateForm410AcceptanceContinuanceV2 = (): Checklist => {
+ const q = (id: string, text: string, sub?: Question[]): Question => ({
+ id, text, answerType: 'yes-no-na' as const, options: ['Yes', 'No', 'NA'],
+ required: false, answer: '', explanation: '', reference: '',...(sub? { subQuestions: sub } : {})
+ });
+ const yn = (id: string, text: string): Question => ({
+ id, text, answerType: 'yes-no' as const, options: ['Yes', 'No'],
+ required: false, answer: '', explanation: '', reference: ''
+ });
+ const la = (id: string, text: string): Question => ({
+ id, text, answerType: 'long-answer' as const, options: [], required: false, answer: ''
+ });
+ const h = (id: string, text: string, sub?: Question[]): Question => ({
+ id, text, answerType: 'none' as const, options: [], required: false, answer: '',
+ showResponse: false, showExplanation: false, showReference: false,
+...(sub? { subQuestions: sub } : {})
+ });
+ const mc = (id: string, text: string, opts: string[]): Question => ({
+ id, text, answerType: 'multiple-choice' as const, options: opts, required: false, answer: ''
+ });
+ const dd = (id: string, text: string, opts: string[]): Question => ({
+ id, text, answerType: 'dropdown' as const, options: opts, required: false, answer: ''
+ });
+
+ const sections: Section[] = [
+ // ── 1. Engagement risk assessment ─────────────────────────────────────────
+ {
+ id: 'f410-era',
+ title: 'Engagement risk assessment',
+ questions: [
+ q('f410-era-1', '<p>Quality management - Determine whether accepting or continuing with this engagement would contravene any of the firm\'s quality management policies or requirements.</p>'),
+ h('f410-era-2', '<p>Group audit evaluation — Gain an initial understanding of the organization that is sufficient to determine:<br/><br/><em>Note: Under the revised CAS 600, a group audit is the audit of F/S that include the financial information of more than one entity or business unit through a consolidation process. For the purposes of CAS 600, a consolidation process includes: consolidation, proportionate consolidation, or an equity method of accounting; the presentation in combined F/S of entities or business units that have no parent but are under common control or common management; the aggregation of the financial information of entities or business units.</em><br/><br/><a href="#f410-appB" class="text-primary underline text-xs font-medium hover:opacity-80">See Appendix B for additional guidance.</a></p>', [
+ yn('f410-era-2a', '<p>If the audit is a group audit</p>'),
+ yn('f410-era-2b', '<p>Whether to accept/continue the audit engagement.</p>'),
+ ]),
+ mc('f410-era-3', '<p><strong>Integrity and ethical values</strong><br/>Identify any concerns about the integrity and ethical values of management/TCWG.<br/>Consider:</p>', [
+ 'Misleading/untrue management representations',
+ 'Convictions and regulatory sanctions',
+ 'Suspicions of unethical actions or fraud',
+ 'Negative publicity',
+ 'Close association with people/entities with questionable reputations',
+ 'None identified',
+ ]),
+ q('f410-era-4', '<p><strong>Firm and engagement team competencies</strong><br/>Assess whether the firm and the engagement team have the necessary skills/resources to perform the engagement on a timely basis. Address the following:</p>', [
+ q('f410-era-4a', '<p>The circumstances of the engagement and the reporting deadline.</p>'),
+ q('f410-era-4b', '<p>The availability of staff/resources with the appropriate competence and capabilities, including having sufficient time to perform the engagement. Consider:</p>', [
+ q('f410-era-4b-i', '<p>Individuals with overall responsibility to direct and supervise the engagement.</p>'),
+ q('f410-era-4b-ii', '<p>Individuals with knowledge of the industry.</p>'),
+ q('f410-era-4b-iii', '<p>Resources (e.g. firm, network or external resources) to perform component audit work (if applicable in a group audit).</p>'),
+ ]),
+ q('f410-era-4c', '<p>The availability of external experts (where required).</p>'),
+ q('f410-era-4d', '<p>The availability and eligibility for an EQR (where required).</p>'),
+ q('f410-era-4e', '<p>The need for technological resources, such as IT applications to perform procedures on the entity\'s data (where required).</p>'),
+ q('f410-era-4f', '<p>The need for intellectual resources (such as a methodology, industry or subject matter-specific guides, or access to information sources).</p>'),
+ ]),
+ mc('f410-era-5', '<p><strong>Engagement risk factors</strong><br/>Identify significant matters that may have implications for accepting or continuing the engagement.<br/><a href="#f410-appA" class="text-primary underline text-xs font-medium hover:opacity-80">Refer to Appendix A</a><em> for a list of possible engagement risk factors.</em><br/><em>Note: Use Form 520 to document any risks of material misstatement identified.</em><br/>Consider:</p>', [
+ 'Making inquiries of other firm staff and partners',
+ 'Making inquiries of management/TCWG',
+ 'Identifying engagement risk factors from other engagements performed for the entity (such as addressed by CSRS 4460 and other advisory and tax planning services)',
+ 'Significant matters that have arisen during the current or previous engagements',
+ 'Performing web searches for any new or emerging engagement risks',
+ ]),
+ ],
+ isExpanded: true,
+ },
+ // ── 2. Independence ───────────────────────────────────────────────────────
+ {
+ id: 'f410-ind',
+ title: 'Independence',
+ questions: [
+ q('f410-ind-1', '<p><strong>Independence prohibitions</strong><br/>Identify and describe any potential independence prohibitions that could occur, and provide reasons why they do or do not preclude the firm or particular staff members from performing the engagement. Address each of the prohibitions listed below:<br/><br/><em>Refer to the provincial Code of Professional Conduct / Code of Ethics for guidance, interpretations and additional independence prohibitions for listed entities.</em></p>', [
+ mc('f410-ind-svc-hdr', '<p><strong>Services performed</strong></p>', [
+ 'Recording journal entries or changing account classifications without first obtaining management\'s approval',
+ 'Providing tax planning or other tax advisory services that may have a material impact on the F/S',
+ 'Providing other non-assurance services, such as IT services, internal audit, corporate finance or legal services that involve dispute resolution',
+ 'Preparing source documents for the client',
+ 'Performing management functions for the client (such as decision making)',
+ 'Serving as an officer or director of the client',
+ 'Temporary loaning of staff (except in certain situations)',
+ 'None',
+ ]),
+ mc('f410-ind-rel-hdr', '<p><strong>Relationships</strong></p>', [
+ 'Close business relationships with the client',
+ 'Family and personal relationships with the client',
+ 'Firm personnel that have accepted a position or have had recent employment with the client as an officer, director or company secretary',
+ 'None',
+ ]),
+ mc('f410-ind-fin-hdr', '<p><strong>Financial interests</strong></p>', [
+ 'Performing the engagement for a fee quote that is considerably less than market price',
+ 'Participating in loans/guarantees to/from the client (except where immaterial and with no unusual terms)',
+ 'Holding financial interests in entity. (Where certain criteria outlined in the standards are met, this may exclude memberships in co-operatives, credit unions, social clubs or similar organizations.)',
+ 'Accepting gifts or hospitality from client (if not clearly insignificant)',
+ 'None',
+ ]),
+ ]),
+ mc('f410-ind-2', '<p><strong>Independence threats</strong><br/>Identify and describe any significant threats to independence and the safeguards (if any) to reduce each threat to an acceptable level. Address each of the following threats in relation to the firm and any member of the engagement team:<br/><br/><em>Refer to the provincial Code of Professional Conduct / Code of Ethics for guidance and interpretations.</em></p>', [
+ 'Self-interest (i.e., where the firm is economically dependent on maintaining the client fees or where audit judgments may be influenced by the desire to retain the client)',
+ 'Self-review (i.e., assisting the client in preparing the F/S, providing bookkeeping services and making judgments for the client that will later need to be evaluated in reaching audit conclusions)',
+ 'Advocacy (i.e., acting as a client advocate in matters involving tax, litigation or share promotion)',
+ 'Familiarity (i.e., close, family or long-time relationships with the client that could result in being too sympathetic to the client\'s interests)',
+ 'Intimidation (i.e., where the client makes threats, such as to replace our firm as auditors unless we agree to certain scope limitations or to accept management positions, without question, on accounting matters)',
+ 'None',
+ ]),
+ ],
+ isExpanded: true,
+ },
+ // ── 3. Engagement preconditions ───────────────────────────────────────────
+ {
+ id: 'f410-precond',
+ title: 'Engagement preconditions',
+ questions: [
+ q('f410-pre-1', '<p><strong>Financial reporting framework</strong><br/>Determine whether the applicable financial reporting framework is appropriate for the entity.</p>'),
+ q('f410-pre-2', '<p><strong>Understanding and responsibility</strong><br/>Confirm that management acknowledges its understanding and responsibility for:</p>', [
+ q('f410-pre-2a', '<p>The preparation of F/S in accordance with the applicable financial reporting framework.</p>'),
+ q('f410-pre-2b', '<p>Such internal controls as determined necessary to enable preparation of F/S free from material misstatement.</p>'),
+ h('f410-pre-2c', '<p>Providing the auditors with:</p>', [
+ q('f410-pre-2c-i', '<p>Access to all relevant information.</p>'),
+ q('f410-pre-2c-ii', '<p>Additional information requested.</p>'),
+ q('f410-pre-2c-iii', '<p>Unrestricted access to entity personnel to obtain audit evidence.</p>'),
+ ]),
+ ]),
+ ],
+ isExpanded: true,
+ },
+ // ── Conclusion ────────────────────────────────────────────────────────────
+ {
+ id: 'f410-conc',
+ title: 'Conclusion',
+ questions: [
+ dd('f410-conc-risk', '<p><strong>Based on the information identified and documented above, the engagement risk to the firm is assessed as follows (check one):</strong></p>', ['Low Risk', 'Moderate Risk', 'High Risk', 'Not Accepted']),
+ la('f410-conc-exp', '<p><em>Where the engagement risk is assessed at other than low, describe the firm\'s response (such as using more experienced staff or staff with specific expertise).</em></p>'),
+ la('f410-conc-group-audit', '<p><em>If indicators of a group audit exist after completion of Question 2 in the Engagement risk assessment section, document your professional judgment as to whether or not this engagement is a group audit.</em><br/><br/><strong>Note:</strong> <em>If the engagement is evaluated to be a group audit, ensure the 600 series of checklists is also used in addition to standard PEG forms.</em></p>'),
+ la('f410-conc-prior-risk', '<p><em>For continuing engagements, provide reasons for any change in the risk assessment from prior years.</em></p>'),
+ yn('f410-conc-eqr', '<p><strong>Is an EQR required on this engagement (check one)?</strong><br/><em>This decision should be based on the engagement risk identified above and the firm\'s criteria for when an EQR is required.</em></p>'),
+ la('f410-conc-eqr-criteria', '<p><strong>Reference to or document the firm\'s criteria for when an EQR is required:</strong></p>'),
+ la('f410-conc-basis', '<p><strong>Basis for decision:</strong></p>'),
+ { id: 'f410-conc-el', text: '<p><strong>Engagement letter</strong><br/><em>For new engagements, agree the terms and conditions of the engagement with management and TCWG, as appropriate, and obtain a signed engagement letter before commencing any work on the engagement. For continuing engagements, determine whether an updated engagement letter is required (such as to reflect changes in key personnel or engagement terms) before commencing any work on the engagement. Where an engagement is a group audit, ensure the engagement letter and expected audit report in the engagement letter are updated accordingly.</em></p>', answerType: 'date' as const, options: [], required: false, answer: '' },
+ h('f410-conc-pa-decl', '<p><strong>Partner/practitioner assessment.</strong> I have read the responses to the questions above and:</p>', [
+ yn('f410-conc-pa-decl-1', '<p>Agree with the risk assessment and conclusions above.</p>'),
+ yn('f410-conc-pa-decl-2', '<p>Declare that I am not aware of any other independence prohibitions, unmitigated independence threats or engagement risk factors that would prevent the firm or any member of the engagement team from performing this assignment.</p>'),
+ la('f410-conc-pa-decl-3', '<p>Comments</p>'),
+ ]),
+ { id: 'f410-conc-preparer', text: '<p><strong>Preparer</strong></p>', answerType: 'date' as const, options: [], required: false, answer: '2024-04-05' },
+ { id: 'f410-conc-pb', text: '<p><strong>Partner/practitioner</strong></p>', answerType: 'date' as const, options: [], required: false, answer: '2024-04-08' },
+ ],
+ isExpanded: true,
+ },
+ // ── Appendix A ────────────────────────────────────────────────────────────
+ {
+ id: 'f410-appA',
+ title: 'Appendix A – Listing of potential engagement risk factors',
+ note: 'Review Form 510, and identify engagement risk factors that may influence the acceptance/continuance decision. Describe each specific risk in Explanation.',
+ questions: [
+ mc('f410-appA-int-hdr', '<p><strong>Integrity and ethical values</strong></p>', [
+ 'Management or TCWG have a history of unethical behaviour or suspected fraud.',
+ 'Management or TCWG have a poor reputation.',
+ 'Poor management cooperation, such as misleading representations and/or delays in obtaining the necessary audit evidence.',
+ 'Non-compliance with industry laws/regulations.',
+ 'Potential litigation.',
+ 'High media interest in the entity and/or management.',
+ 'Entity engages in high-risk activities.',
+ 'Entity operates in, or does business with, unstable governments/countries.',
+ 'Unusual transactions not in the ordinary course of business.',
+ 'Other (specify)',
+ ]),
+ mc('f410-appA-firm-hdr', '<p><strong>Firm and engagement issues</strong></p>', [
+ 'The engagement team does not have sufficient time to perform the engagement (reporting deadline coming up soon).',
+ 'The engagement team lacks industry knowledge.',
+ 'The engagement team lacks knowledge of group audit requirements (if applicable).',
+ 'The firm does not have sufficient resources to perform the engagement (competence, supervision, IT resources, intellectual resources, component audit resources).',
+ 'The firm does not have access to external experts or consultants.',
+ 'The firm does not have anyone to perform an EQR if needed.',
+ 'New engagement partner assigned.',
+ 'Entity unable or unwilling to pay a fair fee.',
+ 'Other (specify)',
+ ]),
+ mc('f410-appA-acct-hdr', '<p><strong>Accounting policies and F/S disclosures</strong></p>', [
+ 'Applicable financial reporting framework not appropriate in the circumstances.',
+ 'Entity chooses aggressive/controversial accounting policies.',
+ 'Accounting estimates have a high estimation uncertainty.',
+ 'Significant accounting policies in controversial or emerging areas where there is a lack of guidance.',
+ 'Other (specify)',
+ ]),
+ mc('f410-appA-ent-hdr', '<p><strong>Entity specific</strong></p>', [
+ 'Overly complex corporate/operating structure.',
+ 'Extensive related-party transactions.',
+ 'Poor sales outlook or intense competition.',
+ 'Entity operates in an emerging or high-risk industry.',
+ 'Significant acquisitions or divestitures outside of normal operations.',
+ 'Bank covenant or other contractual violations.',
+ 'Entity experiencing cash flow difficulties and unable to obtain new financing or funding from donors or government.',
+ 'Doubts about the entity\'s ability to continue as a going concern.',
+ 'Complex IT environment.',
+ 'Evidence of poor corporate governance.',
+ 'Management cannot provide the engagement team with unrestricted access to persons within the entity (or group).',
+ 'Organization receives a significant amount of cash donations.',
+ 'Alliances with global organizations and operates in politically sensitive countries.',
+ 'Organization derives a significant amount of funding from high-profile donation campaigns.',
+ 'Organization is dependent on government grants.',
+ 'Other (specify)',
+ ]),
+ ],
+ isExpanded: true,
+ },
+ // ── Appendix B ────────────────────────────────────────────────────────────
+ {
+ id: 'f410-appB',
+ title: 'Appendix B – FAQ for Auditors',
+ questions: [
+ h('f410-appB-1', '<p>Guidance on determining whether the audit engagement is a group audit under revised CAS 600.</p>'),
+ ],
+ isExpanded: true,
+ },
+ ];
+
+ return {
+ id: 'global-template-form-410-acceptance-continuance-v2',
+ title: 'New or Existing Engagement — Acceptance/Continuance',
+ description: 'CPA Canada PEG — New or Existing Engagement Acceptance/Continuance.',
+ objective: 'To accept or continue the engagement by assessing whether: the level of engagement risk is acceptable to the firm; the firm has the necessary competencies; the firm and staff comply with the independence requirements; and the engagement preconditions have been met.',
+ note: 'For first year audit engagements, complete Form 408 in addition to this form. In the case of a group audit (as determined in Engagement risk assessment question #2), the term "management" includes both group management and component management as appropriate.<br/><br/><em>PSC = Procedure successfully completed. &nbsp;EQR = Engagement quality review. &nbsp;TCWG = Those charged with governance. &nbsp;F/S = Financial statements.</em>',
  sections,
  createdAt: new Date(),
  updatedAt: new Date(),

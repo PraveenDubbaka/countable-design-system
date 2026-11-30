@@ -61,7 +61,7 @@ export function AddToMyTemplatesDialog({
  const savedChecklists = readJsonFromLocalStorage<SavedChecklist[]>('savedChecklists', []);
  const counts: Record<string, number> = {};
  folders.forEach(folder => {
- counts[folder.id] = savedChecklists.filter(c => c.folderId === folder.id).length;
+ counts[folder.id] = savedChecklists.filter(c => c.folderId === folder.id && !c.id.endsWith('-v2')).length;
  });
  return counts;
  }, [folders, open]); // Recalculate when dialog opens

@@ -127,7 +127,9 @@ import {
  generateNewEngagementAcceptanceChecklist,
  generateExistingEngagementContinuanceChecklist,
  generateForm408InitialAuditEngagements,
+ generateForm408InitialAuditEngagementsV2,
  generateForm410AcceptanceContinuance,
+ generateForm410AcceptanceContinuanceV2,
  generateUnderstandingEntityBasicsChecklist,
  generateUnderstandingEntitySystemsChecklist,
  generateEngagementPlanningChecklist,
@@ -391,7 +393,9 @@ const buildDefaultAuditChecklists = () => {
  const items = [
  // Client Onboarding
  { generator: generateForm408InitialAuditEngagements, id: "default-audit-form-408" },
+ { generator: generateForm408InitialAuditEngagementsV2, id: "default-audit-form-408-v2" },
  { generator: generateForm410AcceptanceContinuance, id: "default-audit-form-410" },
+ { generator: generateForm410AcceptanceContinuanceV2, id: "default-audit-form-410-v2" },
  { generator: generateNewEngagementAcceptanceChecklist, id: "default-audit-new-accept" },
  { generator: generateExistingEngagementContinuanceChecklist, id: "default-audit-exist-cont" },
  { generator: generateAuditIndependenceChecklist, id: "default-audit-ind" },
@@ -601,7 +605,11 @@ function adaptForm410ForEngagement(data: any, firstYearAudit: boolean): any {
  const note = firstYearAudit
  ? data.note
  : (typeof data.note === 'string'
- ? data.note.replace(/For first year audit engagements[^<]*complete Form 408[^<]*<\/p>\s*/gi, '').trim()
+ ? data.note
+.replace(/For first year audit engagements[^<]*complete Form 408[^<]*<\/p>\s*/gi, '')
+// Version 2 note: the sentence is plain text at the start of the note, not a paragraph of its own
+.replace(/For first year audit engagements, complete Form 408 in addition to this form\.\s*/i, '')
+.trim()
  : data.note);
  const sections = Array.isArray(data.sections)
  ? data.sections.map((sec: any) => ({
@@ -760,6 +768,15 @@ const NAV_KEY_TO_CHECKLIST_ID: Record<string, string> = {
  "aud-us-rp-gwi": "default-us-audit-rp-gwi",
 };
 
+// Checklist pages that have a version 2 (V1 / V2 switcher in the toolbar): nav key → id of the V2 copy in the saved checklists.
+// V1 keeps its id in NAV_KEY_TO_CHECKLIST_ID, so each version is stored, answered and signed off on its own. The Engagement Letter
+// V2 copy is seeded together with its form; until it exists the page keeps showing V1.
+const VERSIONED_CHECKLIST_IDS: Record<string, string> = {
+ 'aud-form-408': 'default-audit-form-408-v2',
+ 'aud-form-410': 'default-audit-form-410-v2',
+ 'aud-el': 'default-audit-el-v2',
+};
+
 const CUSTOM_WORKSHEET_TITLES: Record<string, string> = {
  'aud-plan': 'Team Planning Discussions', 'aud-us-plan': 'Team Planning Discussions',
  'aud-mat': 'Materiality', 'aud-us-mat': 'Materiality',
@@ -860,13 +877,16 @@ const CHECKLIST_SIDEBAR_INFO: Record<string, { section: string; code: string; la
  'default-compilation-mr': { section: 'CO', code: 'MR', label: 'Management Responsibility' },
  // CA Audit — CO (sub-forms that share a sidebar nav item use that item's code+label)
  'default-audit-form-408': { section: 'CO', code: 'IAE', label: 'Initial Audit Engagements' },
+ 'default-audit-form-408-v2': { section: 'CO', code: 'IAE', label: 'Initial Audit Engagements' },
  'default-audit-form-410': { section: 'CO', code: 'AC', label: 'New or Existing Engagement — Acceptance/Continuance' },
+ 'default-audit-form-410-v2': { section: 'CO', code: 'AC', label: 'New or Existing Engagement — Acceptance/Continuance' },
  'default-audit-new-accept': { section: 'CO', code: 'AC', label: 'New or Existing Engagement — Acceptance/Continuance' },
  'default-audit-exist-cont': { section: 'CO', code: 'AC', label: 'New or Existing Engagement — Acceptance/Continuance' },
  'default-audit-ind': { section: 'CO', code: 'AC', label: 'New or Existing Engagement — Acceptance/Continuance' },
  'default-audit-aml': { section: 'CO', code: 'AC', label: 'New or Existing Engagement — Acceptance/Continuance' },
  'default-audit-tcwg-pl': { section: 'CO', code: 'AC', label: 'New or Existing Engagement — Acceptance/Continuance' },
  'default-audit-el': { section: 'CO', code: 'AL1.1', label: 'Engagement Letter' },
+ 'default-audit-el-v2': { section: 'CO', code: 'AL1.1', label: 'Engagement Letter' },
  'default-audit-pred': { section: 'CO', code: 'AL1.4', label: 'Letter to a predecessor accounting firm' },
  'default-us-audit-pred': { section: 'CO', code: 'AL1.4', label: 'Letter to a predecessor accounting firm' },
  // CA Audit — PL (sub-forms without sidebar routes are grouped under their closest parent)
@@ -1016,8 +1036,9 @@ export default function EngagementDetail() {
  const [checklist, setChecklist] = useState<Checklist | null>(null);
  const [isLoading, setIsLoading] = useState(true);
  const [isCompactMode, setIsCompactMode] = useState(false);
- // Temporary worksheet version switcher (V1 current / V2 proposed) for Materiality (420), OAS (430), Team planning (436) and
- // Time tracker (450), Canada only. Remembered per engagement; the Materiality key is kept as it was so earlier choices survive.
+ // Temporary worksheet version switcher (V1 current / V2 proposed) for Materiality (420), OAS (430), Team planning (436), Time
+ // tracker (450), Form 408, Form 410, Engagement letter and Selecting auditor's expert, Canada only. Remembered per engagement;
+ // the Materiality key is kept as it was so earlier choices survive.
  const wsVersionKey = (key: string | undefined) => key === 'aud-mat' ? `materiality-version-${engagementId}` : `worksheet-version-${engagementId}-${key}`;
  const readWsVersion = (key: string | undefined): 'v1' | 'v2' | 'v3' => {
  try {
@@ -1429,7 +1450,8 @@ export default function EngagementDetail() {
  // Get unique clients and current client's engagements
  const uniqueClients = useMemo(() => getUniqueClients(), []);
  const clientEngagements = useMemo(() => getEngagementsForClient(clientName), [clientName]);
- const currentChecklistId = checklistKey ? NAV_KEY_TO_CHECKLIST_ID[checklistKey] : undefined;
+ // The saved checklist this page shows and saves to: its V2 copy when V2 is picked, else the standard (V1) one.
+ const currentChecklistId = checklistKey ? (wsVersion === 'v2' ? VERSIONED_CHECKLIST_IDS[checklistKey] : undefined) ?? NAV_KEY_TO_CHECKLIST_ID[checklistKey] : undefined;
 
  // Compute banner fill status + counts
  const { bannerFillStatus, bannerFilledCount, bannerTotalCount } = useMemo(() => {
@@ -1629,10 +1651,10 @@ export default function EngagementDetail() {
  }
 
  if (Array.isArray(savedChecklists) && savedChecklists.length > 0) {
- // Pick the requested checklist via route param, else fall back to first.
- const targetId = checklistKey ? NAV_KEY_TO_CHECKLIST_ID[checklistKey] : undefined;
+ // Pick the requested checklist via route param (its V2 copy when V2 is picked, V1 if that copy does not exist yet), else fall back to first.
+ const targetId = currentChecklistId;
  const requested = targetId
- ? savedChecklists.find((c: any) => c?.id === targetId)
+ ? savedChecklists.find((c: any) => c?.id === targetId) ?? savedChecklists.find(c => c?.id === NAV_KEY_TO_CHECKLIST_ID[checklistKey ?? ''])
  : undefined;
  const chosen = requested ?? savedChecklists[0];
  if (chosen?.data) {
@@ -1654,7 +1676,7 @@ export default function EngagementDetail() {
  setIsLoading(false);
  }, 500);
  return () => clearTimeout(loadTimer);
- }, [engagementId, checklistKey]);
+ }, [engagementId, checklistKey, wsVersion, currentChecklistId]);
 
  // Persist the checklist of a custom checklist section (picked checklist, answers, edits, delete) under its own key.
  useEffect(() => {
@@ -2033,6 +2055,8 @@ export default function EngagementDetail() {
  if (!c?.data?.sections) return false;
  if (excludeId && c?.id === excludeId) return false;
  if (engPrefix && !String(c?.id ?? '').startsWith(engPrefix)) return false;
+ // A V2 copy is another version of a form that is filled already, not an extra form (it would also double its counts)
+ if (String(c?.id ?? '').endsWith('-v2')) return false;
  const firstQ = c.data.sections[0]?.questions?.[0];
  return !(firstQ?.answerType === 'none' && !c.data.objective);
  }).slice(0, 60);
@@ -2691,7 +2715,8 @@ export default function EngagementDetail() {
  </TooltipTrigger>
  <TooltipContent side="bottom"><p>Start a Luka thread for this workpaper</p></TooltipContent>
  </Tooltip>
- {(checklistKey === 'aud-mat' || checklistKey === 'aud-asm' || checklistKey === 'aud-plan' || checklistKey === 'aud-tt') && (
+ {(checklistKey === 'aud-mat' || checklistKey === 'aud-asm' || checklistKey === 'aud-plan' || checklistKey === 'aud-tt'
+ || checklistKey === 'aud-form-408' || checklistKey === 'aud-form-410' || checklistKey === 'aud-el' || checklistKey === 'aud-sae') && (
  <DropdownMenu>
  <DropdownMenuTrigger asChild>
  <Button variant="secondary" size="sm" className="h-7 px-2.5 text-xs gap-1.5">

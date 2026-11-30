@@ -34,9 +34,9 @@ export function AddChecklistSheet({ open, onClose, onSelect }: AddChecklistSheet
  useEffect(() => {
  if (!open) return;
  const saved = readJsonFromLocalStorage<SavedChecklist[]>('savedChecklists', []);
- // Group by folder
+ // Group by folder (a "-v2" copy is the second version of a form that is listed already, not a template of its own)
  const folderMap = new Map<string, FolderNode>();
- saved.forEach(c => {
+ saved.filter(c => !c.id.endsWith('-v2')).forEach(c => {
  if (!folderMap.has(c.folderId)) {
  folderMap.set(c.folderId, {
  id: c.folderId,
