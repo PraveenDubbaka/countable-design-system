@@ -13965,7 +13965,8 @@ export const generateForm408InitialAuditEngagements = (): Checklist => {
 // FORM 408 — VERSION 2 (CPA Canada PEG)
 // The same form as above as a blank checklist: lists of items become one multiple-choice row, and a few rows change answer
 // type. Existing answer types only. Every answer, explanation and reference is empty. There is no Conclusion section (version 1's
-// Prepared by / Reviewed by sign-off rows are not carried over).
+// Prepared by / Reviewed by sign-off rows are not carried over): the PEG conclusion text is the header of the sign-off block
+// below the form (conclusionTitle).
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const generateForm408InitialAuditEngagementsV2 = (): Checklist => {
@@ -14118,6 +14119,7 @@ export const generateForm408InitialAuditEngagementsV2 = (): Checklist => {
  description: 'CPA Canada PEG — Initial Audit Engagements.',
  objective: 'To gather information to assist with the decision of whether to accept a new audit client and to obtain sufficient appropriate audit evidence as to whether opening balances contain misstatements and that appropriate accounting policies (reflected in the opening balances) have been consistently applied, appropriately accounted for and adequately presented/disclosed (refer to CAS 510).',
  note: 'This form should be completed at the commencement of the engagement to allow time for any issues identified to be resolved. Also note that after completing parts A and B, Form 410 should be completed to reach a decision as to whether the client will be accepted. If so, complete Part C – Procedures on opening balances.<br/><br/><ul style="list-style:none;padding:0;margin:0 0 12px 0;"><li style="padding:2px 0;">Part A – Pre-acceptance considerations</li><li style="padding:2px 0;">Part B – Predecessor auditor/practitioner considerations</li><li style="padding:2px 0;">Part C – Procedures on opening balances</li></ul><em>PSC = Procedure successfully completed. &nbsp;TCWG = Those charged with governance. &nbsp;F/S = Financial statements.</em>',
+ conclusionTitle: '<p><strong>Conclusion</strong></p><p>We have obtained sufficient appropriate audit evidence regarding whether:</p><ol><li>To accept the new audit client or new engagement (see Form 410).</li><li>Opening balances contain misstatements that materially affect the current period\'s F/S.</li><li>Appropriate accounting policies were reflected in the opening balances and consistently applied in the current period\'s F/S. Where accounting policy changes have occurred, they have been appropriately accounted for and adequately presented/disclosed in accordance with the applicable financial reporting framework.</li></ol>',
  sections,
  createdAt: new Date(),
  updatedAt: new Date(),

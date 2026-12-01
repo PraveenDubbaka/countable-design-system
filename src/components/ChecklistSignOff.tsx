@@ -130,6 +130,8 @@ export function ChecklistSignOff({
 }) {
  const ctx = useEngagementContext();
  const key = useMemo(() => storageKey(checklist.id), [checklist.id]);
+ // A checklist can supply its own header HTML (conclusionTitle); every other checklist keeps the plain "Conclusion".
+ const defaultTitle = checklist.conclusionTitle ?? DEFAULT_TITLE;
 
  const [data, setData] = useState<SignOffData>(() => loadData(checklist.id));
  const [isExpanded, setIsExpanded] = useState(true);
@@ -146,7 +148,7 @@ export function ChecklistSignOff({
  // Initialise editor content, focus, and position floating toolbar when editing starts
  useEffect(() => {
  if (!isEditingTitle || !editorRef.current) return;
- editorRef.current.innerHTML = data.title ?? DEFAULT_TITLE;
+ editorRef.current.innerHTML = data.title ?? defaultTitle;
  editorRef.current.focus();
  const range = document.createRange();
  const sel = window.getSelection();
@@ -200,8 +202,8 @@ export function ChecklistSignOff({
 
  function commitTitle() {
  const html = editorRef.current?.innerHTML ?? '';
- const t = html.trim() || DEFAULT_TITLE;
- setData(d => ({...d, title: t === DEFAULT_TITLE ? undefined : t }));
+ const t = html.trim() || defaultTitle;
+ setData(d => ({...d, title: t === defaultTitle ? undefined : t }));
  setIsEditingTitle(false);
  }
 
@@ -283,7 +285,11 @@ export function ChecklistSignOff({
  const locked = isPreviewMode && !isEngagementMode;
  const canEditTitle = !locked;
  const hasExtraRows = data.extraRows.length > 0;
- const currentTitle = data.title ?? DEFAULT_TITLE;
+ const currentTitle = data.title ?? defaultTitle;
+ // Only a checklist-defined (formatted) header gets these: text after the first line is normal weight and a list shows its numbers.
+ const richTitleClass = checklist.conclusionTitle
+ ? "[&_p:not(:first-child)]:font-normal [&_ol]:font-normal [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:mt-[4px]"
+ : "";
 
  return (
  <div
@@ -299,10 +305,10 @@ export function ChecklistSignOff({
  />
  )}
 
- {/* Section header — always 48px, no layout shift */}
+ {/* Section header — at least 48px; taller (py-3) only for a checklist-defined multi-line conclusionTitle */}
  <div
- className="dv-section-header flex items-center gap-2 pl-[38px] pr-4 py-0 relative border-b"
- style={{ borderColor: "var(--dv-separator)", height: "48px", minHeight: "48px" }}
+ className={cn("dv-section-header flex items-center gap-2 pl-[38px] pr-4", checklist.conclusionTitle ? "py-3" : "py-0", "relative border-b")}
+ style={{ borderColor: "var(--dv-separator)", minHeight: "48px" }}
  >
  {/* Collapse toggle */}
  <button
@@ -315,21 +321,25 @@ export function ChecklistSignOff({
  }
  </button>
 
- {/* Title — switches to contenteditable in-place, no height change */}
+ {/* Title — switches to contenteditable in-place, no height change. The display element is a div so block HTML (p, ol) is valid;
+ tracking and role keep what the h3 gave it (the global h3 letter-spacing in index.css, the heading semantics). */}
  {isEditingTitle && canEditTitle ? (
  <div
  ref={editorRef}
  contentEditable
  suppressContentEditableWarning
  onKeyDown={handleTitleKeyDown}
- className="dv-section-title text-sm font-semibold text-category-title flex-1 pl-[6px] outline-none"
+ className={cn("dv-section-title text-sm font-semibold text-category-title flex-1 pl-[6px] outline-none", richTitleClass)}
  />
  ) : (
- <h3
+ <div
+ role="heading"
+ aria-level={3}
  onClick={() => { if (canEditTitle) setIsEditingTitle(true); }}
  className={cn(
- "dv-section-title text-sm font-semibold text-category-title flex-1 pl-[6px]",
- canEditTitle ? "cursor-text" : ""
+ "dv-section-title text-sm font-semibold text-category-title flex-1 pl-[6px] tracking-[-0.01em]",
+ canEditTitle ? "cursor-text" : "",
+ richTitleClass
  )}
  dangerouslySetInnerHTML={{ __html: currentTitle }}
  />

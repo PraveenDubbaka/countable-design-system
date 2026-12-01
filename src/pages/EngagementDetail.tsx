@@ -959,6 +959,15 @@ const LEGACY_COMPILATION_CHECKLIST_IDS = new Set([
  "default-compilation-mgmt-responsibility",
 ]);
 
+// An unedited stored copy is replaced by the fresh seed on load, but a copy with edits is kept as it is, so it cannot pick up what
+// its seed gained after it was saved. This adds that to a kept copy; it only fills what is missing, so nothing entered changes.
+const catchUpKeptCopy = (c: { data?: Checklist }, def: { data?: Checklist }) => {
+ const conclusionTitle = def.data?.conclusionTitle; // sign-off header text (Form 408 V2)
+ return conclusionTitle && c.data && c.data.conclusionTitle === undefined
+ ? { ...c, data: { ...c.data, conclusionTitle } }
+ : c;
+};
+
 function FSCommentsBridge({ open, currentScreen }: { open: boolean; currentScreen: string }) {
  const { setPanelOpen, setCommentMode, setCurrentScreen } = useComments();
  useEffect(() => { setPanelOpen(open); }, [open, setPanelOpen]);
@@ -1638,8 +1647,8 @@ export default function EngagementDetail() {
  if (!def) return c;
  // A copy with edits or answers (e.g. from Luka autofill) is always kept, even when its sections were reordered — a reorder
  // changes the first section's id, which used to be read as "the schema changed" and reset the copy. Only an unedited copy
- // gets the fresh seeded default.
- return hasUserEdits(c) ? c : def;
+ // gets the fresh seeded default; a kept copy only catches up on what its seed gained since (catchUpKeptCopy).
+ return hasUserEdits(c) ? catchUpKeptCopy(c, def) : def;
 });
  if (missing.length > 0 || refreshed.length !== savedChecklists.length || refreshed.some((item: any, idx: number) => item !== savedChecklists[idx])) {
  savedChecklists = [...refreshed,...missing];

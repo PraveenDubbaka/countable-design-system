@@ -97,6 +97,7 @@ export interface Checklist {
  description?: string;
  objective?: string;
  note?: string;
+ conclusionTitle?: string; // HTML for the sign-off section header
  sections: Section[];
  createdAt: Date;
  updatedAt: Date;
