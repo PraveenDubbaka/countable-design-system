@@ -724,8 +724,8 @@ export default function CreateNewEngagement() {
   // Engagement Period rows: label | Start Date | End Date | Data Source
   const periodRows = [
     { label: "Current Year", required: true, start: currentYearStart, setStart: handleCurrentYearStartChange, end: currentYearEnd, setEnd: handleCurrentYearEndChange, disabled: false, note: "" },
-    { label: "Prior Year 1", required: false, start: priorYear1Start, setStart: setPriorYear1Start, end: priorYear1End, setEnd: setPriorYear1End, disabled: isFullYear, note: isFullYear ? "Auto-derived from Current Year dates" : "" },
-    { label: "Prior Year 2", required: false, start: priorYear2Start, setStart: setPriorYear2Start, end: priorYear2End, setEnd: setPriorYear2End, disabled: isFullYear, note: isFullYear ? "Auto-derived from Current Year dates" : "" },
+    { label: "Prior Year 1", required: false, start: priorYear1Start, setStart: setPriorYear1Start, end: priorYear1End, setEnd: setPriorYear1End, disabled: isFullYear, note: "" },
+    { label: "Prior Year 2", required: false, start: priorYear2Start, setStart: setPriorYear2Start, end: priorYear2End, setEnd: setPriorYear2End, disabled: isFullYear, note: "" },
   ].filter((_, i) => !(isFirstYearOps && i > 0));
 
   // Future year-end (CY End after today): info only, never blocks saving. "Source" is the Current Year row as it shows:
