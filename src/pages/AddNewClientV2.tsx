@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { canSendInvites } from "@/lib/permissions";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Building2, User, FileText, ChevronLeft, ChevronDown, CalendarDays, Plus, CheckCircle2, X, Sparkles, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, Building2, User, FileText, ChevronLeft, ChevronDown, CalendarDays, Plus, CheckCircle2, X, Sparkles, Search, SlidersHorizontal, MapPin } from "lucide-react";
 import { Layout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -733,9 +733,16 @@ export default function AddNewClientV2() {
   const [businessPhone, setBusinessPhone] = useState("");
   const [cellPhone, setCellPhone] = useState("");
   const [addressLine1, setAddressLine1] = useState("");
+  const [addressLine2, setAddressLine2] = useState("");
   const [city, setCity] = useState("");
   const [province, setProvince] = useState("");
   const [postalCode, setPostalCode] = useState("");
+  const [mailingSame, setMailingSame] = useState(true);
+  const [mailLine1, setMailLine1] = useState("");
+  const [mailLine2, setMailLine2] = useState("");
+  const [mailCity, setMailCity] = useState("");
+  const [mailProvince, setMailProvince] = useState("");
+  const [mailPostal, setMailPostal] = useState("");
   const [website, setWebsite] = useState("");
 
   // ── Business & Tax ──────────────────────────────────────────────────────────
@@ -812,14 +819,16 @@ export default function AddNewClientV2() {
 
   const isDirty =
     !!(clientId || legalEntityName || entityType || subCorpType || showDba || dbaName || jurisdiction || groupName || engagementPartner || engagementManager || reportingFramework ||
-      firstName || lastName || email || businessPhone || cellPhone || addressLine1 || city || province || postalCode || website ||
+      firstName || lastName || email || businessPhone || cellPhone || addressLine1 || addressLine2 || city || province || postalCode ||
+      !mailingSame || mailLine1 || mailLine2 || mailCity || mailProvince || mailPostal || website ||
       gstRegistered || naics || naicsNotListed || industryDescription || naicsCode || hasQuebecPersonalInfo || isUsTaxpayer || fiscalYearEnd || incorporationDate || businessNumber || craPrograms.length ||
       showPrefillBanner || selectedSource) || country !== "ca";
 
   const resetForm = () => {
     setClientId(""); setCountry("ca"); setEntityType(""); setSubCorpType(""); setJurisdiction(""); setShowDba(false); setDbaName(""); setDbaDisplay("legal-only");
     setEngagementPartner(""); setEngagementManager(""); setReportingFramework(""); setLegalEntityName(""); setFirstName(""); setLastName(""); setEmail("");
-    setBusinessPhone(""); setCellPhone(""); setAddressLine1(""); setCity(""); setProvince(""); setPostalCode(""); setWebsite("");
+    setBusinessPhone(""); setCellPhone(""); setAddressLine1(""); setAddressLine2(""); setCity(""); setProvince(""); setPostalCode(""); setWebsite("");
+    setMailingSame(true); setMailLine1(""); setMailLine2(""); setMailCity(""); setMailProvince(""); setMailPostal("");
     setGstRegistered(""); setNaics(""); setNaicsNotListed(false); setIndustryDescription(""); setNaicsCode(""); setHasQuebecPersonalInfo(false); setIsUsTaxpayer(false);
     setFiscalYearEnd(""); setIncorporationDate(""); setBusinessNumber(""); setCraPrograms([]); setGroupName(""); setNewGroupInput("");
     setShowPrefillBanner(false); setSelectedSource(""); setFetching(false);
@@ -861,6 +870,10 @@ export default function AddNewClientV2() {
       assignedTeam: null,
       businessPhone: businessPhone || null,
       cellPhone: cellPhone || null,
+      address: { line1: addressLine1, line2: addressLine2, city, region: province, postal: postalCode },
+      mailingSame,
+      mailingAddress: mailingSame ? undefined : { line1: mailLine1, line2: mailLine2, city: mailCity, region: mailProvince, postal: mailPostal },
+      website: website.trim() || undefined,
       clientCountry: country as 'ca' | 'us',
       jurisdiction: jurisdiction || undefined,
       naics: naicsNotListed ? undefined : (naics || undefined),
@@ -1021,7 +1034,7 @@ export default function AddNewClientV2() {
                   <Input placeholder="e.g., CLI-0042" value={clientId} onChange={e => setClientId(e.target.value)} />
                 </InlineField>
                 <InlineField label="Country">
-                  <Select value={country} onValueChange={v => { setCountry(v); setGstRegistered(""); setSubCorpType(""); setJurisdiction(""); setReportingFramework(""); setCraPrograms([]); }}>
+                  <Select value={country} onValueChange={v => { setCountry(v); setGstRegistered(""); setSubCorpType(""); setJurisdiction(""); setReportingFramework(""); setCraPrograms([]); setProvince(""); setMailProvince(""); }}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ca">Canada</SelectItem>
@@ -1202,7 +1215,7 @@ export default function AddNewClientV2() {
               </div>
             )}
 
-            {/* Firm Defaults and sections 2 & 3 appear after entity type is selected */}
+            {/* Firm Defaults and the sections below appear after entity type is selected */}
             {showSections && (
               <div className="space-y-4">
 
@@ -1244,10 +1257,10 @@ export default function AddNewClientV2() {
                   </div>
                 </SectionCard>
 
-                {/* ── Section 2: Primary Contact & Business Address ──────────── */}
+                {/* ── Section 2: Primary Contact ──────────── */}
                 <SectionCard
                   icon={User}
-                  title="Primary Contact & Business Address"
+                  title="Primary Contact"
                   subtitle="The person responsible for this client relationship"
                 >
                   <div className="space-y-4 max-w-[50%]">
@@ -1260,17 +1273,17 @@ export default function AddNewClientV2() {
                     <InlineField label="Email">
                       <Input type="email" placeholder="contact@company.com" value={email} onChange={e => setEmail(e.target.value)} />
                     </InlineField>
-                    <InlineField label="Business Phone">
-                      <PhoneInput value={businessPhone} onChange={setBusinessPhone} />
-                    </InlineField>
-                    <InlineField label="Cell Phone">
-                      <PhoneInput value={cellPhone} onChange={setCellPhone} />
-                    </InlineField>
+                  </div>
+                </SectionCard>
+
+                {/* ── Business Address ──────────────────────────────────────── */}
+                <SectionCard icon={MapPin} title="Business Address">
+                  <div className="space-y-4 max-w-[50%]">
                     <InlineField label="Address Line 1">
                       <Input placeholder="Address Line 1" value={addressLine1} onChange={e => setAddressLine1(e.target.value)} />
                     </InlineField>
                     <InlineField label="Address Line 2">
-                      <Input placeholder="Address Line 2" />
+                      <Input placeholder="Address Line 2" value={addressLine2} onChange={e => setAddressLine2(e.target.value)} />
                     </InlineField>
                     <InlineField label="City">
                       <Input placeholder="City" value={city} onChange={e => setCity(e.target.value)} />
@@ -1287,6 +1300,51 @@ export default function AddNewClientV2() {
                     </InlineField>
                     <InlineField label={taxCfg.postalLabel}>
                       <Input placeholder={taxCfg.postalPlaceholder} value={postalCode} onChange={e => setPostalCode(e.target.value)} />
+                    </InlineField>
+                    <div className="flex items-start gap-4">
+                      <span className="text-sm font-medium text-foreground shrink-0 w-52 pt-0.5 leading-snug">
+                        Mailing address is the same
+                      </span>
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3">
+                          <Switch checked={mailingSame} onCheckedChange={setMailingSame} />
+                          <span className="text-sm text-foreground">
+                            {mailingSame ? "Yes" : "No"}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    {!mailingSame && (
+                      <>
+                        <InlineField label="Mailing Address Line 1">
+                          <Input placeholder="Address Line 1" value={mailLine1} onChange={e => setMailLine1(e.target.value)} />
+                        </InlineField>
+                        <InlineField label="Mailing Address Line 2">
+                          <Input placeholder="Address Line 2" value={mailLine2} onChange={e => setMailLine2(e.target.value)} />
+                        </InlineField>
+                        <InlineField label="Mailing City">
+                          <Input placeholder="City" value={mailCity} onChange={e => setMailCity(e.target.value)} />
+                        </InlineField>
+                        <InlineField label={`Mailing ${taxCfg.regionLabel}`}>
+                          <Select value={mailProvince} onValueChange={setMailProvince}>
+                            <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
+                            <SelectContent>
+                              {regions.map(r => (
+                                <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </InlineField>
+                        <InlineField label={`Mailing ${taxCfg.postalLabel}`}>
+                          <Input placeholder={taxCfg.postalPlaceholder} value={mailPostal} onChange={e => setMailPostal(e.target.value)} />
+                        </InlineField>
+                      </>
+                    )}
+                    <InlineField label="Business Phone">
+                      <PhoneInput value={businessPhone} onChange={setBusinessPhone} />
+                    </InlineField>
+                    <InlineField label="Cell Phone">
+                      <PhoneInput value={cellPhone} onChange={setCellPhone} />
                     </InlineField>
                     <InlineField label="Website" hint="Optional">
                       <Input type="url" placeholder="https://example.com" value={website} onChange={e => setWebsite(e.target.value)} />
