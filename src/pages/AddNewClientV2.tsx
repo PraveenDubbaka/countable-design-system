@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { canSendInvites } from "@/lib/permissions";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Building2, User, FileText, ChevronLeft, ChevronDown, CalendarDays, Plus, CheckCircle2, X, Sparkles } from "lucide-react";
+import { ArrowLeft, Building2, User, FileText, ChevronLeft, ChevronDown, CalendarDays, Plus, CheckCircle2, X, Sparkles, Search } from "lucide-react";
 import { Layout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -612,6 +612,8 @@ const MonthDayPicker = ({
 
 // ── Component ────────────────────────────────────────────────────────────────
 
+const SHOW_ENTRY_OPTIONS = false; // Atin Nov 30: manual add only until integrations are built
+
 const SOURCE_CARDS = [
   { value: "karbon", label: "Karbon" },
   { value: "qbo", label: "QuickBooks Online" },
@@ -619,21 +621,78 @@ const SOURCE_CARDS = [
   { value: "sage", label: "Sage" },
 ];
 
-const INDUSTRY_TYPES = [
-  "Construction & Real Estate",
-  "Financial Services",
-  "Healthcare & Life Sciences",
-  "Hospitality & Tourism",
-  "Manufacturing",
-  "Mining & Resources",
-  "Not-for-Profit",
-  "Oil & Gas",
-  "Professional Services",
-  "Retail & Consumer",
-  "Technology",
-  "Transportation & Logistics",
-];
-const INDUSTRY_OTHER = "Other — not listed";
+// Short list of common NAICS codes (code — name)
+const NAICS_OPTIONS = [
+  { code: "211", name: "Oil and Gas Extraction" },
+  { code: "212", name: "Mining and Quarrying (except Oil and Gas)" },
+  { code: "236", name: "Construction of Buildings" },
+  { code: "238", name: "Specialty Trade Contractors" },
+  { code: "311", name: "Food Manufacturing" },
+  { code: "332", name: "Fabricated Metal Product Manufacturing" },
+  { code: "333", name: "Machinery Manufacturing" },
+  { code: "423", name: "Merchant Wholesalers, Durable Goods" },
+  { code: "441", name: "Motor Vehicle and Parts Dealers" },
+  { code: "445", name: "Food and Beverage Retailers" },
+  { code: "484", name: "Truck Transportation" },
+  { code: "493", name: "Warehousing and Storage" },
+  { code: "511", name: "Publishing Industries" },
+  { code: "518", name: "Computing Infrastructure, Data Processing and Hosting" },
+  { code: "522", name: "Credit Intermediation and Related Activities" },
+  { code: "523", name: "Securities, Commodity Contracts and Other Financial Investments" },
+  { code: "531", name: "Real Estate" },
+  { code: "541211", name: "Offices of Certified Public Accountants" },
+  { code: "541511", name: "Custom Computer Programming Services" },
+  { code: "621", name: "Ambulatory Health Care Services" },
+  { code: "622", name: "Hospitals" },
+  { code: "721", name: "Accommodation" },
+  { code: "722", name: "Food Services and Drinking Places" },
+  { code: "813", name: "Religious, Grantmaking, Civic and Professional Organizations" },
+].map(o => ({ ...o, label: `${o.code} — ${o.name}` }));
+
+const NOT_LISTED = "Not listed — enter industry";
+const NaicsCombobox = ({ value, onChange, notListed, onNotListed }: { value: string; onChange: (v: string) => void; notListed: boolean; onNotListed: (typed: string) => void }) => {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const query = q.trim().toLowerCase();
+  const results = NAICS_OPTIONS.filter(o => !query || o.code.startsWith(query) || o.label.toLowerCase().includes(query));
+  return (
+    <Popover open={open} onOpenChange={o => { setOpen(o); if (!o) setQ(""); }}>
+      <PopoverTrigger asChild>
+        <button type="button" role="combobox" aria-expanded={open}
+          className={`input-double-border flex items-center justify-between gap-2 h-9 px-3 w-full rounded-[10px] border text-sm text-left transition-all duration-200 bg-white dark:bg-card border-[#C3CBD6] dark:border-[hsl(220_15%_30%)] hover:border-[hsl(210_25%_75%)] dark:hover:border-[hsl(220_15%_40%)] ${value || notListed ? "text-foreground" : "text-muted-foreground/70"}`}>
+          <span className="truncate">{notListed ? NOT_LISTED : (value || "Search by code or name")}</span>
+          <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="p-2 w-[--radix-popover-trigger-width] min-w-[280px]" align="start">
+        <div className="relative mb-2">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input autoFocus placeholder="Search code or name" value={q} onChange={e => setQ(e.target.value)} className="pl-8 h-8 text-sm" />
+        </div>
+        <div className="max-h-56 overflow-y-auto">
+          {results.length === 0 && (
+            <button type="button" onClick={() => { onNotListed(q.trim()); setOpen(false); setQ(""); }}
+              className="w-full text-left px-2 py-1.5 text-sm rounded hover:bg-muted transition-colors text-muted-foreground">
+              No match — add as not listed
+            </button>
+          )}
+          {results.map(o => (
+            <button key={o.code} type="button" onClick={() => { onChange(o.label); setOpen(false); setQ(""); }}
+              className="w-full text-left px-2 py-1.5 text-sm rounded hover:bg-muted transition-colors">
+              {o.label}
+            </button>
+          ))}
+        </div>
+        <div className="border-t border-border mt-1 pt-1">
+          <button type="button" onClick={() => { onNotListed(""); setOpen(false); setQ(""); }}
+            className="w-full text-left px-2 py-1.5 text-sm rounded hover:bg-muted transition-colors">
+            {NOT_LISTED}
+          </button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+};
 
 export default function AddNewClientV2() {
   const navigate = useNavigate();
@@ -652,6 +711,7 @@ export default function AddNewClientV2() {
   const [country, setCountry] = useState<string>("ca");
   const [entityType, setEntityType] = useState<string>("");
   const [subCorpType, setSubCorpType] = useState<string>("");
+  const [jurisdiction, setJurisdiction] = useState("");
   const [showDba, setShowDba] = useState<boolean>(false);
   const [dbaName, setDbaName] = useState<string>("");
   const [dbaDisplay, setDbaDisplay] = useState<string>("legal-only");
@@ -672,8 +732,10 @@ export default function AddNewClientV2() {
 
   // ── Business & Tax ──────────────────────────────────────────────────────────
   const [gstRegistered, setGstRegistered] = useState<string>("");
-  const [industryType, setIndustryType] = useState<string>("");
-  const [industryOther, setIndustryOther] = useState("");
+  const [naics, setNaics] = useState("");
+  const [naicsNotListed, setNaicsNotListed] = useState(false);
+  const [industryDescription, setIndustryDescription] = useState("");
+  const [naicsCode, setNaicsCode] = useState("");
   const [hasQuebecPersonalInfo, setHasQuebecPersonalInfo] = useState<boolean>(false);
   const [isUsTaxpayer, setIsUsTaxpayer] = useState<boolean>(false);
   const [fiscalYearEnd, setFiscalYearEnd] = useState<string>("");
@@ -687,6 +749,7 @@ export default function AddNewClientV2() {
   const cfg = entityType ? ENTITY_CONFIG[entityType] : null;
   const taxCfg = COUNTRY_TAX_CONFIG[country];
   const regions = REGION_OPTIONS[country] ?? [];
+  const jurisdictionOptions = country === "ca" ? [{ value: "federal", label: "Federal — CBCA" }, ...regions] : regions;
   const showSections = !!entityType;
 
   const incLabel: Record<string, string> = {
@@ -735,16 +798,16 @@ export default function AddNewClientV2() {
   };
 
   const isDirty =
-    !!(clientId || legalEntityName || entityType || subCorpType || showDba || dbaName || groupName || engagementPartner ||
+    !!(clientId || legalEntityName || entityType || subCorpType || showDba || dbaName || jurisdiction || groupName || engagementPartner ||
       firstName || lastName || email || businessPhone || cellPhone || addressLine1 || city || province || postalCode || website ||
-      gstRegistered || industryType || industryOther || hasQuebecPersonalInfo || isUsTaxpayer || fiscalYearEnd || incorporationDate || businessNumber ||
+      gstRegistered || naics || naicsNotListed || industryDescription || naicsCode || hasQuebecPersonalInfo || isUsTaxpayer || fiscalYearEnd || incorporationDate || businessNumber ||
       showPrefillBanner || selectedSource) || country !== "ca";
 
   const resetForm = () => {
-    setClientId(""); setCountry("ca"); setEntityType(""); setSubCorpType(""); setShowDba(false); setDbaName(""); setDbaDisplay("legal-only");
+    setClientId(""); setCountry("ca"); setEntityType(""); setSubCorpType(""); setJurisdiction(""); setShowDba(false); setDbaName(""); setDbaDisplay("legal-only");
     setEngagementPartner(""); setLegalEntityName(""); setFirstName(""); setLastName(""); setEmail("");
     setBusinessPhone(""); setCellPhone(""); setAddressLine1(""); setCity(""); setProvince(""); setPostalCode(""); setWebsite("");
-    setGstRegistered(""); setIndustryType(""); setIndustryOther(""); setHasQuebecPersonalInfo(false); setIsUsTaxpayer(false);
+    setGstRegistered(""); setNaics(""); setNaicsNotListed(false); setIndustryDescription(""); setNaicsCode(""); setHasQuebecPersonalInfo(false); setIsUsTaxpayer(false);
     setFiscalYearEnd(""); setIncorporationDate(""); setBusinessNumber(""); setGroupName(""); setNewGroupInput("");
     setShowPrefillBanner(false); setSelectedSource(""); setFetching(false);
     setEntryOption("manual");
@@ -756,8 +819,8 @@ export default function AddNewClientV2() {
   };
 
   const handleAdd = (mode: "add" | "invite") => {
-    if (industryType === INDUSTRY_OTHER && !industryOther.trim()) {
-      toast.error("Describe the industry or choose one from the list");
+    if (naicsNotListed && !industryDescription.trim()) {
+      toast.error("Enter an industry description or choose one from the list");
       return;
     }
     const resolvedGroup = groupName === "__new__" ? newGroupInput.trim() : groupName;
@@ -784,8 +847,10 @@ export default function AddNewClientV2() {
       businessPhone: businessPhone || null,
       cellPhone: cellPhone || null,
       clientCountry: country as 'ca' | 'us',
-      industryType: industryType === INDUSTRY_OTHER ? "Other" : (industryType || undefined),
-      industryOther: industryType === INDUSTRY_OTHER ? industryOther.trim() : undefined,
+      jurisdiction: jurisdiction || undefined,
+      naics: naicsNotListed ? undefined : (naics || undefined),
+      industryDescription: naicsNotListed ? industryDescription.trim() : undefined,
+      naicsCode: naicsNotListed && naicsCode.trim() ? naicsCode.trim() : undefined,
       groupName: resolvedGroup || undefined,
       incorporationDate: cfg?.hasIncorporation && incorporationDate ? incorporationDate : undefined,
       engagements: [],
@@ -856,43 +921,45 @@ export default function AddNewClientV2() {
 
         <div ref={scrollRef} className="flex-1 overflow-auto px-6 pb-8 pt-4 space-y-4">
 
-            {/* How to start */}
-            <div className="grid grid-cols-3 gap-3">
-              <button type="button" role="radio" aria-checked={entryOption === "manual"} onClick={handleAddManually}
-                className={`flex flex-col gap-1 rounded-[10px] border px-4 py-3 text-left transition-colors ${entryOption === "manual" ? "border-[#1C63A6] bg-[#1C63A6]/5" : "border-border bg-card hover:bg-muted/40"}`}>
-                <span className="flex items-center gap-2">
-                  <span className={`h-4 w-4 shrink-0 rounded-full border flex items-center justify-center ${entryOption === "manual" ? "border-[#1C63A6]" : "border-[#C3CBD6]"}`}>
-                    {entryOption === "manual" && <span className="h-2 w-2 rounded-full bg-[#1C63A6]" />}
+            {/* How to start — hidden for now, manual add only until integrations are built (SHOW_ENTRY_OPTIONS) */}
+            {SHOW_ENTRY_OPTIONS && (
+              <div className="grid grid-cols-3 gap-3">
+                <button type="button" role="radio" aria-checked={entryOption === "manual"} onClick={handleAddManually}
+                  className={`flex flex-col gap-1 rounded-[10px] border px-4 py-3 text-left transition-colors ${entryOption === "manual" ? "border-[#1C63A6] bg-[#1C63A6]/5" : "border-border bg-card hover:bg-muted/40"}`}>
+                  <span className="flex items-center gap-2">
+                    <span className={`h-4 w-4 shrink-0 rounded-full border flex items-center justify-center ${entryOption === "manual" ? "border-[#1C63A6]" : "border-[#C3CBD6]"}`}>
+                      {entryOption === "manual" && <span className="h-2 w-2 rounded-full bg-[#1C63A6]" />}
+                    </span>
+                    <span className="text-sm font-semibold text-foreground">Add manually</span>
                   </span>
-                  <span className="text-sm font-semibold text-foreground">Add manually</span>
-                </span>
-                <span className="text-xs text-muted-foreground pl-6">Fill in the client profile below</span>
-              </button>
-              <button type="button" role="radio" aria-checked={entryOption === "integration"} onClick={() => setShowConnectModal(true)}
-                className={`flex flex-col gap-1 rounded-[10px] border px-4 py-3 text-left transition-colors ${entryOption === "integration" ? "border-[#1C63A6] bg-[#1C63A6]/5" : "border-border bg-card hover:bg-muted/40"}`}>
-                <span className="flex items-center gap-2">
-                  <span className={`h-4 w-4 shrink-0 rounded-full border flex items-center justify-center ${entryOption === "integration" ? "border-[#1C63A6]" : "border-[#C3CBD6]"}`}>
-                    {entryOption === "integration" && <span className="h-2 w-2 rounded-full bg-[#1C63A6]" />}
-                  </span>
-                  <span className="text-sm font-semibold text-foreground">Import via integration</span>
-                </span>
-                <span className="text-xs text-muted-foreground pl-6">Karbon, QuickBooks Online, Xero or Sage</span>
-              </button>
-              <div
-                className="flex items-center justify-between gap-3 rounded-[10px] border-2 border-dashed border-[#8649F1]/50 bg-[#8649F1]/[0.03] px-4 py-3"
-                onDragOver={e => e.preventDefault()}
-                onDrop={e => { e.preventDefault(); toast.info("Luka will fill the profile from your files"); }}
-              >
-                <div className="min-w-0">
-                  <p className="flex items-center gap-2 text-sm font-semibold text-foreground"><Sparkles className="h-4 w-4 text-[#8649F1]" />Let Luka fill this in</p>
-                  <p className="text-xs text-muted-foreground">Drop last year's financial statements, T2 or articles</p>
-                </div>
-                <button type="button" onClick={() => toast.info("Luka will fill the profile from your files")}
-                  className="shrink-0 h-9 px-3 rounded-lg border border-[#8649F1]/50 bg-card hover:bg-[#8649F1]/5 text-sm font-semibold text-[#8649F1] transition-colors">
-                  Drop files here
+                  <span className="text-xs text-muted-foreground pl-6">Fill in the client profile below</span>
                 </button>
+                <button type="button" role="radio" aria-checked={entryOption === "integration"} onClick={() => setShowConnectModal(true)}
+                  className={`flex flex-col gap-1 rounded-[10px] border px-4 py-3 text-left transition-colors ${entryOption === "integration" ? "border-[#1C63A6] bg-[#1C63A6]/5" : "border-border bg-card hover:bg-muted/40"}`}>
+                  <span className="flex items-center gap-2">
+                    <span className={`h-4 w-4 shrink-0 rounded-full border flex items-center justify-center ${entryOption === "integration" ? "border-[#1C63A6]" : "border-[#C3CBD6]"}`}>
+                      {entryOption === "integration" && <span className="h-2 w-2 rounded-full bg-[#1C63A6]" />}
+                    </span>
+                    <span className="text-sm font-semibold text-foreground">Import via integration</span>
+                  </span>
+                  <span className="text-xs text-muted-foreground pl-6">Karbon, QuickBooks Online, Xero or Sage</span>
+                </button>
+                <div
+                  className="flex items-center justify-between gap-3 rounded-[10px] border-2 border-dashed border-[#8649F1]/50 bg-[#8649F1]/[0.03] px-4 py-3"
+                  onDragOver={e => e.preventDefault()}
+                  onDrop={e => { e.preventDefault(); toast.info("Luka will fill the profile from your files"); }}
+                >
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-2 text-sm font-semibold text-foreground"><Sparkles className="h-4 w-4 text-[#8649F1]" />Let Luka fill this in</p>
+                    <p className="text-xs text-muted-foreground">Drop last year's financial statements, T2 or articles</p>
+                  </div>
+                  <button type="button" onClick={() => toast.info("Luka will fill the profile from your files")}
+                    className="shrink-0 h-9 px-3 rounded-lg border border-[#8649F1]/50 bg-card hover:bg-[#8649F1]/5 text-sm font-semibold text-[#8649F1] transition-colors">
+                    Drop files here
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
             {fetching && (
               <div className="flex items-center justify-center py-16">
@@ -934,7 +1001,7 @@ export default function AddNewClientV2() {
                   <Input placeholder="e.g., CLI-0042" value={clientId} onChange={e => setClientId(e.target.value)} />
                 </InlineField>
                 <InlineField label="Country">
-                  <Select value={country} onValueChange={v => { setCountry(v); setGstRegistered(""); setSubCorpType(""); }}>
+                  <Select value={country} onValueChange={v => { setCountry(v); setGstRegistered(""); setSubCorpType(""); setJurisdiction(""); }}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ca">Canada</SelectItem>
@@ -1053,7 +1120,6 @@ export default function AddNewClientV2() {
                     <SelectContent>
                       <SelectItem value="corporation">Corporation</SelectItem>
                       <SelectItem value="partnership">Partnership</SelectItem>
-                      <SelectItem value="sole-proprietor">Sole Proprietor</SelectItem>
                       <SelectItem value="trust">Trust</SelectItem>
                     </SelectContent>
                   </Select>
@@ -1071,22 +1137,31 @@ export default function AddNewClientV2() {
                   </InlineField>
                 )}
                 {entityType && (
-                  <InlineField label="Industry Type" hint="Used to filter engagements by sector and seed industry-specific risks in the risk register.">
-                    <Select value={industryType} onValueChange={v => { setIndustryType(v); if (v !== INDUSTRY_OTHER) setIndustryOther(""); }}>
-                      <SelectTrigger><SelectValue placeholder="Select industry" /></SelectTrigger>
-                      <SelectContent>
-                        {INDUSTRY_TYPES.map(i => (
-                          <SelectItem key={i} value={i}>{i}</SelectItem>
-                        ))}
-                        <SelectItem value={INDUSTRY_OTHER}>{INDUSTRY_OTHER}</SelectItem>
+                  <InlineField label="Jurisdiction of incorporation">
+                    <Select value={jurisdiction} onValueChange={setJurisdiction}>
+                      <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
+                      <SelectContent className="max-h-72">
+                        {jurisdictionOptions.map(r => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
                       </SelectContent>
                     </Select>
                   </InlineField>
                 )}
-                {entityType && industryType === INDUSTRY_OTHER && (
-                  <InlineField label="Describe industry" required invalid={!industryOther.trim()}>
-                    <Input placeholder="e.g. Cannabis retail" value={industryOther} onChange={e => setIndustryOther(e.target.value)} />
+                {entityType && (
+                  <InlineField label="Industry (NAICS)" hint="Used to filter engagements by sector and seed industry-specific risks in the risk register.">
+                    <NaicsCombobox value={naics} notListed={naicsNotListed}
+                      onChange={v => { setNaics(v); setNaicsNotListed(false); setIndustryDescription(""); setNaicsCode(""); }}
+                      onNotListed={t => { setNaics(""); setNaicsNotListed(true); setIndustryDescription(t); }} />
                   </InlineField>
+                )}
+                {entityType && naicsNotListed && (
+                  <>
+                    <InlineField label="Industry description" required invalid={!industryDescription.trim()}>
+                      <Input placeholder="e.g. Cannabis retail" value={industryDescription} onChange={e => setIndustryDescription(e.target.value)} />
+                    </InlineField>
+                    <InlineField label="NAICS code">
+                      <Input placeholder="Optional" inputMode="numeric" value={naicsCode} onChange={e => setNaicsCode(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+                    </InlineField>
+                  </>
                 )}
                 {entityType && (
                   <InlineField label="Engagement Partner" required invalid={!engagementPartner}>
@@ -1262,14 +1337,16 @@ export default function AddNewClientV2() {
             </>)}
           </div>
 
-        <SourceConnectionModal
-          open={showConnectModal}
-          onOpenChange={setShowConnectModal}
-          clientName={legalEntityName.trim() || "New client"}
-          persist={false}
-          providers={["karbon", "quickbooks", "xero", "sage"]}
-          onConnected={handleConnected}
-        />
+        {SHOW_ENTRY_OPTIONS && (
+          <SourceConnectionModal
+            open={showConnectModal}
+            onOpenChange={setShowConnectModal}
+            clientName={legalEntityName.trim() || "New client"}
+            persist={false}
+            providers={["karbon", "quickbooks", "xero", "sage"]}
+            onConnected={handleConnected}
+          />
+        )}
         <AlertDialog open={showClearConfirm} onOpenChange={setShowClearConfirm}>
           <AlertDialogContent>
             <AlertDialogHeader>
