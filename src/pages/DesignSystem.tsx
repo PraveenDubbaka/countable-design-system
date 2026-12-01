@@ -31,6 +31,8 @@ import { WordDocIcon } from "@/components/icons/WordDocIcon";
 import { AddItemAboveIcon, AddItemBelowIcon } from "@/components/icons/AddItemIcons";
 import { FolderSolidIcon, FolderPlusIcon, FolderMinusIcon } from "@/components/icons/FolderIcons";
 import { countableLogos, type CountableLogoAsset } from "@/data/countableLogos";
+import { EditButtonMicrosoft365 } from "@/components/ui/edit-button-microsoft-365";
+import { MICROSOFT_365_APPS, MICROSOFT_365_ICON_DIR, getMicrosoft365IconUrl, type Microsoft365FileType } from "@/data/microsoft365Icons";
 
 /* ─── Token data ─── */
 interface Token { css: string; label: string; hsl: string; hex: string; }
@@ -577,6 +579,77 @@ function TablePaginationDemo() {
    sticky thead · divide-y rows · hover:bg-muted/40 · pill status badge · Button outline/default pagination with ellipsis
   </p>
   </>
+ );
+}
+
+
+/* ─── Edit button – Microsoft 365 ─── */
+const MS365_STATES = [
+ { key: "default", label: "Default" },
+ { key: "hover", label: "Hover" },
+ { key: "focus", label: "Focus" },
+ { key: "disabled", label: "Disabled" },
+] as const;
+
+// Hover and focus are pinned (static) so every state is visible at once. They mirror the
+// outline Button variant's hover: and focus-visible: classes in components/ui/button.tsx.
+const MS365_PINNED_CLASS = {
+ hover: "bg-primary/[0.14]",
+ focus: "ring-2 ring-ring ring-offset-0",
+} as const;
+
+function ms365StateProps(state: (typeof MS365_STATES)[number]["key"]) {
+ if (state === "disabled") return { disabled: true };
+ if (state === "hover" || state === "focus") {
+  return { className: `pointer-events-none ${MS365_PINNED_CLASS[state]}`, tabIndex: -1 };
+ }
+ return {};
+}
+
+function EditButtonMicrosoft365Demo() {
+ const fileTypes = Object.keys(MICROSOFT_365_APPS) as Microsoft365FileType[];
+ const missing = fileTypes.filter((t) => !getMicrosoft365IconUrl(t));
+
+ return (
+  <SampleCard title="Variants & states">
+   {missing.length > 0 && (
+    <PageBanner
+     variant="warning"
+     title="Official Microsoft icons not added yet"
+     description={`Dashed squares are placeholders. Add ${missing.map((t) => MICROSOFT_365_APPS[t].file).join(", ")} to ${MICROSOFT_365_ICON_DIR}/ (see the README there) and they are replaced automatically.`}
+    />
+   )}
+   <div className="overflow-x-auto">
+    <table className="w-full" aria-label="Edit button – Microsoft 365, every file type in every state">
+     <thead>
+      <tr className="border-b border-border">
+       <th scope="col" className="text-left pr-6 pb-3 text-label-sm text-muted-foreground">State</th>
+       {fileTypes.map((t) => (
+        <th key={t} scope="col" className="text-left pr-6 pb-3 font-normal">
+         <span className="block text-body-sm font-semibold text-foreground">{MICROSOFT_365_APPS[t].appName}</span>
+         <span className="block text-label-sm font-mono text-muted-foreground">
+          {MICROSOFT_365_APPS[t].file}{getMicrosoft365IconUrl(t) ? "" : " · placeholder"}
+         </span>
+        </th>
+       ))}
+      </tr>
+     </thead>
+     <tbody className="divide-y divide-border">
+      {MS365_STATES.map((s) => (
+       <tr key={s.key}>
+        <th scope="row" className="text-left pr-6 py-3 text-label-sm text-muted-foreground whitespace-nowrap">{s.label}</th>
+        {fileTypes.map((t) => (
+         <td key={t} className="pr-6 py-3 align-middle">
+          <EditButtonMicrosoft365 fileType={t} {...ms365StateProps(s.key)} />
+         </td>
+        ))}
+       </tr>
+      ))}
+     </tbody>
+    </table>
+   </div>
+   <p className="text-label-sm text-muted-foreground mt-2">h-9 · 10px radius · outline variant states · 20px official icon, unmodified · label names the app</p>
+  </SampleCard>
  );
 }
 
@@ -1144,6 +1217,11 @@ export default function DesignSystem() {
  </SampleCard>
  </div>
  </div>
+
+ {/* Edit button – Microsoft 365 — full width */}
+ <Section title="Edit button – Microsoft 365" description="Use when opening a file in Microsoft 365 for the web (WOPI).">
+ <EditButtonMicrosoft365Demo />
+ </Section>
 
  {/* Table & Pagination — full width */}
  <TablePaginationDemo />
