@@ -13964,7 +13964,8 @@ export const generateForm408InitialAuditEngagements = (): Checklist => {
 // ─────────────────────────────────────────────────────────────────────────────
 // FORM 408 — VERSION 2 (CPA Canada PEG)
 // The same form as above as a blank checklist: lists of items become one multiple-choice row, and a few rows change answer
-// type. Existing answer types only. Every answer, explanation and reference is empty (the sign-off rows stay as in version 1).
+// type. Existing answer types only. Every answer, explanation and reference is empty. There is no Conclusion section (version 1's
+// Prepared by / Reviewed by sign-off rows are not carried over).
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const generateForm408InitialAuditEngagementsV2 = (): Checklist => {
@@ -14106,16 +14107,6 @@ export const generateForm408InitialAuditEngagementsV2 = (): Checklist => {
  la('f408-pC-ob-5a', '<p>Explain why it was not possible to obtain sufficient appropriate evidence or plausibility regarding the opening balances.</p>'),
  dd('f408-pC-ob-5b', '<p>Express qualified opinion or disclaim an opinion on the F/S, as appropriate.</p>', ['Qualified opinion', 'Disclaimer of opinion', 'NA']),
  ]),
- ],
- isExpanded: true,
- },
- {
- id: 'f408-conc',
- title: 'Conclusion',
- note: 'We have obtained sufficient appropriate audit evidence regarding whether:\n1. To accept the new audit client or new engagement (see Form 410).\n2. Opening balances contain misstatements that materially affect the current period\'s F/S.\n3. Appropriate accounting policies were reflected in the opening balances and consistently applied in the current period\'s F/S. Where accounting policy changes have occurred, they have been appropriately accounted for and adequately presented/disclosed in accordance with the applicable financial reporting framework.',
- questions: [
- { id: 'f408-conc-pb', text: '', answerType: 'none' as const, options: [], required: false, answer: '', columnLayout: { columns: 2, cells: [{ id: 'f408-conc-pb-c1', content: 'Prepared by', blockType: 'text' as const }, { id: 'f408-conc-pb-c2', content: '2024-04-05', blockType: 'date' as const }], columnWidths: [0.35, 0.65] } },
- { id: 'f408-conc-rb', text: '', answerType: 'none' as const, options: [], required: false, answer: '', columnLayout: { columns: 2, cells: [{ id: 'f408-conc-rb-c1', content: 'Reviewed by', blockType: 'text' as const }, { id: 'f408-conc-rb-c2', content: '2024-04-08', blockType: 'date' as const }], columnWidths: [0.35, 0.65] } },
  ],
  isExpanded: true,
  },
