@@ -1027,8 +1027,6 @@ export default function CreateNewEngagement() {
                     <Settings2 className="h-4 w-4 text-primary" />
                     <h3 className="text-sm font-semibold text-foreground">Audit Configuration</h3>
                   </div>
-                  <p className="text-xs text-muted-foreground mt-0.5">Answer each question to configure your engagement.</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">Forms can still be added, removed or switched at any time in the engagement.</p>
                 </div>
                 {engagementDetailsValid ? (
                   <div>
@@ -1037,21 +1035,18 @@ export default function CreateNewEngagement() {
                       <div className="flex items-start justify-between gap-3 max-w-sm">
                         <div>
                           <p className="text-sm text-foreground leading-snug">Condensed audit forms?</p>
-                          <p className="text-xs text-muted-foreground mt-0.5">Shortened checklists for simpler engagements.</p>
                         </div>
                         <BoolToggle value={condensedForms} onChange={setCondensedForms} />
                       </div>
                       <div className="flex items-start justify-between gap-3 max-w-sm">
                         <div>
                           <p className="text-sm text-foreground leading-snug">First-time adoption of standard?</p>
-                          <p className="text-xs text-muted-foreground mt-0.5">Adds opening balance testing procedures.</p>
                         </div>
                         <BoolToggle value={firstTimeAdoption} onChange={setFirstTimeAdoption} />
                       </div>
                       <div className="flex items-start justify-between gap-3 max-w-sm">
                         <div>
                           <p className="text-sm text-foreground leading-snug">Using an expert?</p>
-                          <p className="text-xs text-muted-foreground mt-0.5">e.g. valuator or actuary · adds expert letters and checklists</p>
                         </div>
                         <BoolToggle value={usingExpert} onChange={setUsingExpert} />
                       </div>
