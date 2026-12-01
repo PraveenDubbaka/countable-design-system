@@ -10,7 +10,7 @@
 export type Microsoft365FileType = "word" | "excel" | "powerpoint";
 
 export interface Microsoft365App {
-  /** Product name used in the button label ("Edit in Word"). */
+  /** Product name that follows "Microsoft" in the label ("Edit in Microsoft Word for the web"). Also the docs column heading. */
   appName: string;
   /** File name expected in MICROSOFT_365_ICON_DIR. */
   file: string;

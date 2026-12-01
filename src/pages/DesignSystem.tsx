@@ -648,7 +648,7 @@ function EditButtonMicrosoft365Demo() {
      </tbody>
     </table>
    </div>
-   <p className="text-label-sm text-muted-foreground mt-2">h-9 · 10px radius · secondary variant states · 20px official icon, unmodified · label names the app</p>
+   <p className="text-label-sm text-muted-foreground mt-2">h-9 · 10px radius · secondary variant states · 20px official icon, unmodified · label: Edit in Microsoft Word / Excel / PowerPoint for the web</p>
   </SampleCard>
  );
 }

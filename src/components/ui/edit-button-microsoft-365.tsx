@@ -11,7 +11,11 @@ export interface EditButtonMicrosoft365Props
   extends Omit<ButtonProps, "variant" | "size" | "asChild" | "children"> {
   /** Which Microsoft 365 app the file opens in. Picks the official icon and the label. */
   fileType: Microsoft365FileType;
-  /** Visible label. Defaults to "Edit in Word" / "Edit in Excel" / "Edit in PowerPoint". */
+  /**
+   * Visible label. Defaults to the full Microsoft 365 product name:
+   * "Edit in Microsoft Word for the web", "Edit in Microsoft Excel for the web",
+   * "Edit in Microsoft PowerPoint for the web".
+   */
   label?: React.ReactNode;
 }
 
@@ -51,7 +55,7 @@ const EditButtonMicrosoft365 = React.forwardRef<HTMLButtonElement, EditButtonMic
             className="h-5 w-5 shrink-0 rounded-sm border border-dashed border-muted-foreground/60"
           />
         )}
-        {label ?? `Edit in ${appName}`}
+        {label ?? `Edit in Microsoft ${appName} for the web`}
       </Button>
     );
   },

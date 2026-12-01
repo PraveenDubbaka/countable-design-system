@@ -11,6 +11,13 @@ import { MICROSOFT_365_APPS, type Microsoft365FileType } from "@/data/microsoft3
 
 const FILE_TYPES = Object.keys(MICROSOFT_365_APPS) as Microsoft365FileType[];
 
+// Written out in full on purpose: these are the exact labels the product asked for.
+const EXPECTED_LABELS: Record<Microsoft365FileType, string> = {
+  word: "Edit in Microsoft Word for the web",
+  excel: "Edit in Microsoft Excel for the web",
+  powerpoint: "Edit in Microsoft PowerPoint for the web",
+};
+
 const mounted: { root: Root; container: HTMLElement }[] = [];
 
 function mount(props: EditButtonMicrosoft365Props) {
@@ -31,9 +38,14 @@ afterEach(() => {
 });
 
 describe("EditButtonMicrosoft365", () => {
-  it.each(FILE_TYPES)("%s: the visible label names the Microsoft 365 app", (fileType) => {
+  it.each(FILE_TYPES)("%s: the default label is the full Microsoft 365 product name", (fileType) => {
     const { button } = mount({ fileType });
-    expect(button.textContent).toBe(`Edit in ${MICROSOFT_365_APPS[fileType].appName}`);
+    expect(button.textContent).toBe(EXPECTED_LABELS[fileType]);
+  });
+
+  it.each(FILE_TYPES)("%s: the label stays on one line (no wrapping)", (fileType) => {
+    const { button } = mount({ fileType });
+    expect(button.className).toContain("whitespace-nowrap");
   });
 
   it.each(FILE_TYPES)(
@@ -77,8 +89,8 @@ describe("EditButtonMicrosoft365", () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  it("accepts a label override", () => {
-    const { button } = mount({ fileType: "word", label: "Edit in Microsoft Word for the web" });
-    expect(button.textContent).toBe("Edit in Microsoft Word for the web");
+  it("still accepts a custom label (the default is only a default)", () => {
+    const { button } = mount({ fileType: "word", label: "Open in Word" });
+    expect(button.textContent).toBe("Open in Word");
   });
 });
