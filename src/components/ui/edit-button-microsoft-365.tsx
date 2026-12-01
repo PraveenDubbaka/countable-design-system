@@ -19,12 +19,13 @@ export interface EditButtonMicrosoft365Props
  * Edit button – Microsoft 365.
  * Use when opening a file in Microsoft 365 for the web (WOPI).
  *
- * Built on the outline Button, so size (h-9), radius (10px), typography and the default /
- * hover / focus / disabled states all come from the existing design-system tokens.
+ * Built on the secondary Button variant, with no style overrides, so size (h-9), radius
+ * (10px), typography and the default / hover / focus / disabled states all come from the
+ * existing design-system tokens.
  *
- * The icon is Microsoft's own application icon, rendered as an unmodified <img>: never
- * inlined, redrawn, recolored, cropped or filtered. While the asset file has not been
- * added to src/assets/microsoft-365/, a dashed placeholder slot is rendered instead.
+ * The icon is Microsoft's own application icon (src/assets/microsoft-365/, see its README),
+ * rendered as an unmodified <img>: never inlined, redrawn, recolored, cropped or filtered.
+ * If an icon file is ever missing, a dashed placeholder slot is rendered instead.
  */
 const EditButtonMicrosoft365 = React.forwardRef<HTMLButtonElement, EditButtonMicrosoft365Props>(
   ({ fileType, label, className, ...props }, ref) => {
@@ -35,7 +36,7 @@ const EditButtonMicrosoft365 = React.forwardRef<HTMLButtonElement, EditButtonMic
       <Button
         ref={ref}
         type="button"
-        variant="outline"
+        variant="secondary"
         className={className}
         data-file-type={fileType}
         {...props}

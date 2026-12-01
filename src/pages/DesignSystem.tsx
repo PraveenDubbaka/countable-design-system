@@ -592,10 +592,10 @@ const MS365_STATES = [
 ] as const;
 
 // Hover and focus are pinned (static) so every state is visible at once. They mirror the
-// outline Button variant's hover: and focus-visible: classes in components/ui/button.tsx.
+// secondary Button variant's hover: and focus-visible: classes in components/ui/button.tsx.
 const MS365_PINNED_CLASS = {
- hover: "bg-primary/[0.14]",
- focus: "ring-2 ring-ring ring-offset-0",
+ hover: "bg-secondary-button-hover border-secondary-button-border-hover",
+ focus: "bg-secondary-button border-secondary-button-foreground ring-2 ring-secondary-button-foreground/30 ring-offset-0",
 } as const;
 
 function ms365StateProps(state: (typeof MS365_STATES)[number]["key"]) {
@@ -648,7 +648,7 @@ function EditButtonMicrosoft365Demo() {
      </tbody>
     </table>
    </div>
-   <p className="text-label-sm text-muted-foreground mt-2">h-9 · 10px radius · outline variant states · 20px official icon, unmodified · label names the app</p>
+   <p className="text-label-sm text-muted-foreground mt-2">h-9 · 10px radius · secondary variant states · 20px official icon, unmodified · label names the app</p>
   </SampleCard>
  );
 }

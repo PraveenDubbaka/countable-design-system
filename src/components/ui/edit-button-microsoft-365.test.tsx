@@ -2,6 +2,8 @@ import { afterEach, describe, it, expect, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { EditButtonMicrosoft365, type EditButtonMicrosoft365Props } from "./edit-button-microsoft-365";
+import { buttonVariants } from "./button";
+import { cn } from "@/lib/utils";
 import { MICROSOFT_365_APPS, type Microsoft365FileType } from "@/data/microsoft365Icons";
 
 // React's act() only works with this flag set (Testing Library normally sets it).
@@ -35,16 +37,25 @@ describe("EditButtonMicrosoft365", () => {
   });
 
   it.each(FILE_TYPES)(
-    "%s: has one decorative icon slot (official file or placeholder) and no hand-drawn <svg>",
+    "%s: shows Microsoft's official icon file (not a placeholder), decorative, never an inline <svg>",
     (fileType) => {
       const { container } = mount({ fileType });
-      const slots = container.querySelectorAll("img, [data-placeholder]");
-      expect(slots).toHaveLength(1);
-      expect(slots[0].getAttribute("aria-hidden")).toBe("true");
-      // The official artwork must come from Microsoft's file, never from inline SVG.
+      const icons = container.querySelectorAll("img");
+      expect(icons).toHaveLength(1);
+      // The official file must be present in src/assets/microsoft-365/ (a missing file
+      // would silently fall back to the dashed placeholder, which must never ship).
+      expect(container.querySelector("[data-placeholder]")).toBeNull();
+      expect(icons[0].getAttribute("src")?.endsWith(`/${MICROSOFT_365_APPS[fileType].file}`)).toBe(true);
+      expect(icons[0].getAttribute("aria-hidden")).toBe("true");
+      // The artwork must come from Microsoft's file, never from hand-drawn inline SVG.
       expect(container.querySelector("svg")).toBeNull();
     },
   );
+
+  it("is exactly the secondary Button variant, with no style overrides", () => {
+    const { button } = mount({ fileType: "word" });
+    expect(button.className).toBe(cn(buttonVariants({ variant: "secondary" })));
+  });
 
   it("does not submit a surrounding form by default", () => {
     const { button } = mount({ fileType: "word" });

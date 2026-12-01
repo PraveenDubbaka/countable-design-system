@@ -23,4 +23,10 @@ export default defineConfig(({ mode }) => ({
   optimizeDeps: {
     include: ['react', 'react-dom'],
   },
+  build: {
+    // Ship Microsoft's icon files byte-for-byte. Vite would otherwise rewrite small SVGs
+    // (whitespace, quotes) when inlining them as data URIs. Returning undefined keeps
+    // Vite's default for every other asset. See src/assets/microsoft-365/README.md.
+    assetsInlineLimit: (file) => (file.includes("/src/assets/microsoft-365/") ? false : undefined),
+  },
 }));

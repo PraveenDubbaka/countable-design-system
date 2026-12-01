@@ -1,10 +1,11 @@
 // Registry for the official Microsoft 365 application icons used by
 // <EditButtonMicrosoft365 />.
 //
-// The artwork is NOT in this repo yet. Microsoft's own, unmodified SVG files go in
-// src/assets/microsoft-365/ under the file names below; Vite picks them up at build
-// time, so no code change is needed. Until then the button shows a dashed placeholder.
-// Never draw, trace, recolor or crop these icons — see that folder's README.md.
+// The icons are Microsoft's own, unmodified SVG files in src/assets/microsoft-365/ under
+// the file names below; the source URLs and checksums are in that folder's README.md. Vite
+// picks them up at build time. If one is ever missing, the button shows a dashed
+// placeholder instead of failing the build.
+// Never draw, trace, recolor, optimize or crop these icons.
 
 export type Microsoft365FileType = "word" | "excel" | "powerpoint";
 
@@ -25,14 +26,14 @@ export const MICROSOFT_365_APPS: Record<Microsoft365FileType, Microsoft365App> =
 };
 
 // import.meta.glob needs a literal pattern, so this path repeats MICROSOFT_365_ICON_DIR.
-// While the folder has no SVGs the result is simply an empty object — the build never fails.
+// If the folder has no SVGs the result is simply an empty object — the build never fails.
 const officialIcons = import.meta.glob<string>("/src/assets/microsoft-365/*.svg", {
   eager: true,
   query: "?url",
   import: "default",
 });
 
-/** URL of the official icon for a file type, or undefined while the asset has not been added. */
+/** URL of the official icon for a file type, or undefined if the file is missing. */
 export function getMicrosoft365IconUrl(fileType: Microsoft365FileType): string | undefined {
   const { file } = MICROSOFT_365_APPS[fileType];
   const path = Object.keys(officialIcons).find((p) => p.endsWith(`/${file}`));
