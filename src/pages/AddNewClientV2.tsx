@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { canSendInvites } from "@/lib/permissions";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Building2, User, FileText, ChevronLeft, ChevronDown, CalendarDays, Plus, CheckCircle2, X, Sparkles, Search } from "lucide-react";
+import { ArrowLeft, Building2, User, FileText, ChevronLeft, ChevronDown, CalendarDays, Plus, CheckCircle2, X, Sparkles, Search, SlidersHorizontal } from "lucide-react";
 import { Layout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -715,7 +715,11 @@ export default function AddNewClientV2() {
   const [showDba, setShowDba] = useState<boolean>(false);
   const [dbaName, setDbaName] = useState<string>("");
   const [dbaDisplay, setDbaDisplay] = useState<string>("legal-only");
+
+  // ── Firm Defaults ───────────────────────────────────────────────────────────
   const [engagementPartner, setEngagementPartner] = useState<string>("");
+  const [engagementManager, setEngagementManager] = useState("");
+  const [reportingFramework, setReportingFramework] = useState("");
 
   // ── Primary Contact ─────────────────────────────────────────────────────────
   const [legalEntityName, setLegalEntityName] = useState("");
@@ -798,14 +802,14 @@ export default function AddNewClientV2() {
   };
 
   const isDirty =
-    !!(clientId || legalEntityName || entityType || subCorpType || showDba || dbaName || jurisdiction || groupName || engagementPartner ||
+    !!(clientId || legalEntityName || entityType || subCorpType || showDba || dbaName || jurisdiction || groupName || engagementPartner || engagementManager || reportingFramework ||
       firstName || lastName || email || businessPhone || cellPhone || addressLine1 || city || province || postalCode || website ||
       gstRegistered || naics || naicsNotListed || industryDescription || naicsCode || hasQuebecPersonalInfo || isUsTaxpayer || fiscalYearEnd || incorporationDate || businessNumber ||
       showPrefillBanner || selectedSource) || country !== "ca";
 
   const resetForm = () => {
     setClientId(""); setCountry("ca"); setEntityType(""); setSubCorpType(""); setJurisdiction(""); setShowDba(false); setDbaName(""); setDbaDisplay("legal-only");
-    setEngagementPartner(""); setLegalEntityName(""); setFirstName(""); setLastName(""); setEmail("");
+    setEngagementPartner(""); setEngagementManager(""); setReportingFramework(""); setLegalEntityName(""); setFirstName(""); setLastName(""); setEmail("");
     setBusinessPhone(""); setCellPhone(""); setAddressLine1(""); setCity(""); setProvince(""); setPostalCode(""); setWebsite("");
     setGstRegistered(""); setNaics(""); setNaicsNotListed(false); setIndustryDescription(""); setNaicsCode(""); setHasQuebecPersonalInfo(false); setIsUsTaxpayer(false);
     setFiscalYearEnd(""); setIncorporationDate(""); setBusinessNumber(""); setGroupName(""); setNewGroupInput("");
@@ -840,6 +844,8 @@ export default function AddNewClientV2() {
       contactName: `${firstName} ${lastName}`.trim(),
       contactPerson: `${firstName} ${lastName}`.trim(),
       engagementPartner,
+      engagementManager: engagementManager || undefined,
+      reportingFramework: reportingFramework || undefined,
       email,
       repository: 'Repository',
       assignedPartner: '',
@@ -1001,7 +1007,7 @@ export default function AddNewClientV2() {
                   <Input placeholder="e.g., CLI-0042" value={clientId} onChange={e => setClientId(e.target.value)} />
                 </InlineField>
                 <InlineField label="Country">
-                  <Select value={country} onValueChange={v => { setCountry(v); setGstRegistered(""); setSubCorpType(""); setJurisdiction(""); }}>
+                  <Select value={country} onValueChange={v => { setCountry(v); setGstRegistered(""); setSubCorpType(""); setJurisdiction(""); setReportingFramework(""); }}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ca">Canada</SelectItem>
@@ -1163,19 +1169,6 @@ export default function AddNewClientV2() {
                     </InlineField>
                   </>
                 )}
-                {entityType && (
-                  <InlineField label="Engagement Partner" required invalid={!engagementPartner}>
-                    <Select value={engagementPartner} onValueChange={setEngagementPartner}>
-                      <SelectTrigger><SelectValue placeholder="Select partner" /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Cpt Group">Cpt Group</SelectItem>
-                        <SelectItem value="Monte Heilig">Monte Heilig</SelectItem>
-                        <SelectItem value="Jangaiah Arige">Jangaiah Arige</SelectItem>
-                        <SelectItem value="Jude Law">Jude Law</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </InlineField>
-                )}
               </div>
             </SectionCard>
 
@@ -1194,9 +1187,47 @@ export default function AddNewClientV2() {
               </div>
             )}
 
-            {/* Sections 2 & 3 appear after entity type is selected */}
+            {/* Firm Defaults and sections 2 & 3 appear after entity type is selected */}
             {showSections && (
               <div className="space-y-4">
+
+                {/* ── Firm Defaults ──────────────────────────────────────────── */}
+                <SectionCard icon={SlidersHorizontal} title="Firm Defaults">
+                  <div className="space-y-4 max-w-[50%]">
+                    <InlineField label="Engagement Partner" required invalid={!engagementPartner}>
+                      <Select value={engagementPartner} onValueChange={setEngagementPartner}>
+                        <SelectTrigger><SelectValue placeholder="Select partner" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Cpt Group">Cpt Group</SelectItem>
+                          <SelectItem value="Monte Heilig">Monte Heilig</SelectItem>
+                          <SelectItem value="Jangaiah Arige">Jangaiah Arige</SelectItem>
+                          <SelectItem value="Jude Law">Jude Law</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </InlineField>
+                    <InlineField label="Engagement Manager">
+                      <Select value={engagementManager} onValueChange={setEngagementManager}>
+                        <SelectTrigger><SelectValue placeholder="Select manager" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Cpt Group">Cpt Group</SelectItem>
+                          <SelectItem value="Monte Heilig">Monte Heilig</SelectItem>
+                          <SelectItem value="Jangaiah Arige">Jangaiah Arige</SelectItem>
+                          <SelectItem value="Jude Law">Jude Law</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </InlineField>
+                    {country === "ca" && (
+                      <InlineField label="Reporting Framework">
+                        <Select value={reportingFramework} onValueChange={setReportingFramework}>
+                          <SelectTrigger><SelectValue placeholder="Select framework" /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="ASPE">Accounting Standards for Private Enterprises (ASPE)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </InlineField>
+                    )}
+                  </div>
+                </SectionCard>
 
                 {/* ── Section 2: Primary Contact & Business Address ──────────── */}
                 <SectionCard
