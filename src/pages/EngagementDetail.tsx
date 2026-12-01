@@ -959,13 +959,44 @@ const LEGACY_COMPILATION_CHECKLIST_IDS = new Set([
  "default-compilation-mgmt-responsibility",
 ]);
 
+// What was taken out of a seeded default after copies of it were saved: whole sections (by id) and text inside rows.
+const SEED_REMOVALS: Record<string, { sections: string[]; text?: RegExp }> = {
+ 'default-audit-form-408-v2': { sections: ['f408-conc'] }, // Prepared by / Reviewed by rows; the conclusion text is the sign-off header now
+ 'default-audit-form-410-v2': {
+ sections: ['f410-appB'],
+ text: /(?:<br\s*\/?>\s*){1,2}<a\b[^>]*href="#f410-appB"[^>]*>[\s\S]*?<\/a>/g, // 1.2's "See Appendix B for additional guidance." link
+ },
+};
+
+// The row itself when the text has nothing to remove, so an untouched copy keeps its identity and is not rewritten.
+const stripRowText = (q: Question, text: RegExp): Question => {
+ if (!q || typeof q.text !== 'string') return q;
+ const stripped = q.text.replace(text, '');
+ const subQuestions = q.subQuestions?.map(s => stripRowText(s, text));
+ const unchanged = stripped === q.text && (subQuestions ?? []).every((s, i) => s === q.subQuestions?.[i]);
+ return unchanged ? q : { ...q, text: stripped, subQuestions };
+};
+
 // An unedited stored copy is replaced by the fresh seed on load, but a copy with edits is kept as it is, so it cannot pick up what
-// its seed gained after it was saved. This adds that to a kept copy; it only fills what is missing, so nothing entered changes.
-const catchUpKeptCopy = (c: { data?: Checklist }, def: { data?: Checklist }) => {
- const conclusionTitle = def.data?.conclusionTitle; // sign-off header text (Form 408 V2)
- return conclusionTitle && c.data && c.data.conclusionTitle === undefined
- ? { ...c, data: { ...c.data, conclusionTitle } }
- : c;
+// its seed changed after it was saved. This brings a kept copy up to date: it fills what the seed gained (the sign-off header text of
+// Form 408 V2) and drops what the seed lost (SEED_REMOVALS). Answers and other edits stay.
+const catchUpKeptCopy = (c: { id?: string; data?: Checklist }, def: { data?: Checklist }) => {
+ let data = c.data;
+ if (!data) return c;
+ if (def.data?.conclusionTitle && data.conclusionTitle === undefined) data = { ...data, conclusionTitle: def.data.conclusionTitle };
+ const removal = c.id ? SEED_REMOVALS[c.id] : undefined;
+ if (removal && Array.isArray(data.sections)) {
+ const before = data.sections;
+ const sections = before
+.filter(s => !removal.sections.includes(s?.id))
+.map(s => {
+ if (!removal.text || !Array.isArray(s?.questions)) return s;
+ const questions = s.questions.map(q => stripRowText(q, removal.text!));
+ return questions.every((q, i) => q === s.questions[i]) ? s : { ...s, questions };
+ });
+ if (sections.length !== before.length || sections.some((s, i) => s !== before[i])) data = { ...data, sections };
+ }
+ return data === c.data ? c : { ...c, data };
 };
 
 function FSCommentsBridge({ open, currentScreen }: { open: boolean; currentScreen: string }) {

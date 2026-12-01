@@ -14365,7 +14365,7 @@ export const generateForm410AcceptanceContinuanceV2 = (): Checklist => {
  title: 'Engagement risk assessment',
  questions: [
  q('f410-era-1', '<p>Quality management - Determine whether accepting or continuing with this engagement would contravene any of the firm\'s quality management policies or requirements.</p>'),
- h('f410-era-2', '<p>Group audit evaluation — Gain an initial understanding of the organization that is sufficient to determine:<br/><br/><em>Note: Under the revised CAS 600, a group audit is the audit of F/S that include the financial information of more than one entity or business unit through a consolidation process. For the purposes of CAS 600, a consolidation process includes: consolidation, proportionate consolidation, or an equity method of accounting; the presentation in combined F/S of entities or business units that have no parent but are under common control or common management; the aggregation of the financial information of entities or business units.</em><br/><br/><a href="#f410-appB" class="text-primary underline text-xs font-medium hover:opacity-80">See Appendix B for additional guidance.</a></p>', [
+ h('f410-era-2', '<p>Group audit evaluation — Gain an initial understanding of the organization that is sufficient to determine:<br/><br/><em>Note: Under the revised CAS 600, a group audit is the audit of F/S that include the financial information of more than one entity or business unit through a consolidation process. For the purposes of CAS 600, a consolidation process includes: consolidation, proportionate consolidation, or an equity method of accounting; the presentation in combined F/S of entities or business units that have no parent but are under common control or common management; the aggregation of the financial information of entities or business units.</em></p>', [
  yn('f410-era-2a', '<p>If the audit is a group audit</p>'),
  yn('f410-era-2b', '<p>Whether to accept/continue the audit engagement.</p>'),
  ]),
@@ -14535,15 +14535,6 @@ export const generateForm410AcceptanceContinuanceV2 = (): Checklist => {
  'Organization is dependent on government grants.',
  'Other (specify)',
  ]),
- ],
- isExpanded: true,
- },
- // ── Appendix B ────────────────────────────────────────────────────────────
- {
- id: 'f410-appB',
- title: 'Appendix B – FAQ for Auditors',
- questions: [
- h('f410-appB-1', '<p>Guidance on determining whether the audit engagement is a group audit under revised CAS 600.</p>'),
  ],
  isExpanded: true,
  },
