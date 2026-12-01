@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { StyledCard } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
@@ -694,6 +695,9 @@ const NaicsCombobox = ({ value, onChange, notListed, onNotListed }: { value: str
   );
 };
 
+// CRA program accounts a Canadian client can have, in the order they are saved
+const CRA_PROGRAMS = ["RC", "RT", "RP"];
+
 export default function AddNewClientV2() {
   const navigate = useNavigate();
 
@@ -745,6 +749,7 @@ export default function AddNewClientV2() {
   const [fiscalYearEnd, setFiscalYearEnd] = useState<string>("");
   const [incorporationDate, setIncorporationDate] = useState<string>("");
   const [businessNumber, setBusinessNumber] = useState("");
+  const [craPrograms, setCraPrograms] = useState<string[]>([]); // "RC" | "RT" | "RP", Canada only
   const [groupName, setGroupName] = useState<string>("");
   const [clientGroups, setClientGroups] = useState<string[]>(() => loadClientGroups());
   const [newGroupInput, setNewGroupInput] = useState<string>("");
@@ -762,6 +767,10 @@ export default function AddNewClientV2() {
     trust: "Date of Trust Formation",
     "sole-proprietor": "Date of Registration",
   };
+
+  // Ticking a CRA program keeps the list in RC, RT, RP order, whatever order they were ticked in
+  const toggleCraProgram = (code: string, on: boolean) =>
+    setCraPrograms(prev => CRA_PROGRAMS.filter(c => (c === code ? on : prev.includes(c))));
 
   // ── Source prefill simulation ────────────────────────────────────────────────
   const applySourcePrefill = () => {
@@ -804,7 +813,7 @@ export default function AddNewClientV2() {
   const isDirty =
     !!(clientId || legalEntityName || entityType || subCorpType || showDba || dbaName || jurisdiction || groupName || engagementPartner || engagementManager || reportingFramework ||
       firstName || lastName || email || businessPhone || cellPhone || addressLine1 || city || province || postalCode || website ||
-      gstRegistered || naics || naicsNotListed || industryDescription || naicsCode || hasQuebecPersonalInfo || isUsTaxpayer || fiscalYearEnd || incorporationDate || businessNumber ||
+      gstRegistered || naics || naicsNotListed || industryDescription || naicsCode || hasQuebecPersonalInfo || isUsTaxpayer || fiscalYearEnd || incorporationDate || businessNumber || craPrograms.length ||
       showPrefillBanner || selectedSource) || country !== "ca";
 
   const resetForm = () => {
@@ -812,7 +821,7 @@ export default function AddNewClientV2() {
     setEngagementPartner(""); setEngagementManager(""); setReportingFramework(""); setLegalEntityName(""); setFirstName(""); setLastName(""); setEmail("");
     setBusinessPhone(""); setCellPhone(""); setAddressLine1(""); setCity(""); setProvince(""); setPostalCode(""); setWebsite("");
     setGstRegistered(""); setNaics(""); setNaicsNotListed(false); setIndustryDescription(""); setNaicsCode(""); setHasQuebecPersonalInfo(false); setIsUsTaxpayer(false);
-    setFiscalYearEnd(""); setIncorporationDate(""); setBusinessNumber(""); setGroupName(""); setNewGroupInput("");
+    setFiscalYearEnd(""); setIncorporationDate(""); setBusinessNumber(""); setCraPrograms([]); setGroupName(""); setNewGroupInput("");
     setShowPrefillBanner(false); setSelectedSource(""); setFetching(false);
     setEntryOption("manual");
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
@@ -857,6 +866,11 @@ export default function AddNewClientV2() {
       naics: naicsNotListed ? undefined : (naics || undefined),
       industryDescription: naicsNotListed ? industryDescription.trim() : undefined,
       naicsCode: naicsNotListed && naicsCode.trim() ? naicsCode.trim() : undefined,
+      businessNumber: businessNumber.trim() || undefined,
+      fiscalYearEnd: fiscalYearEnd || undefined,
+      craAccounts: country === "ca" && craPrograms.length
+        ? craPrograms.map(code => ({ number: businessNumber.trim() ? `${businessNumber.trim()} ${code}0001` : "", label: code }))
+        : undefined,
       groupName: resolvedGroup || undefined,
       incorporationDate: cfg?.hasIncorporation && incorporationDate ? incorporationDate : undefined,
       engagements: [],
@@ -1007,7 +1021,7 @@ export default function AddNewClientV2() {
                   <Input placeholder="e.g., CLI-0042" value={clientId} onChange={e => setClientId(e.target.value)} />
                 </InlineField>
                 <InlineField label="Country">
-                  <Select value={country} onValueChange={v => { setCountry(v); setGstRegistered(""); setSubCorpType(""); setJurisdiction(""); setReportingFramework(""); }}>
+                  <Select value={country} onValueChange={v => { setCountry(v); setGstRegistered(""); setSubCorpType(""); setJurisdiction(""); setReportingFramework(""); setCraPrograms([]); }}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ca">Canada</SelectItem>
@@ -1120,6 +1134,7 @@ export default function AddNewClientV2() {
                       setDbaDisplay("legal-only");
                       setGstRegistered("");
                       setSubCorpType("");
+                      setCraPrograms([]);
                     }}
                   >
                     <SelectTrigger><SelectValue placeholder="Select entity type" /></SelectTrigger>
@@ -1300,29 +1315,53 @@ export default function AddNewClientV2() {
                     <InlineField label={taxCfg.businessNumberLabel} hint={taxCfg.businessNumberHint}>
                       <Input placeholder={taxCfg.businessNumberPlaceholder} value={businessNumber} onChange={e => setBusinessNumber(e.target.value)} />
                     </InlineField>
-                    {cfg?.hasCorporateTax && (
-                      <InlineField label={taxCfg.corporateTaxLabel}>
-                        <Input placeholder={taxCfg.corporateTaxPlaceholder} />
+                    {country === "ca" && (
+                      <InlineField label="CRA program accounts">
+                        <div className="space-y-2 pt-2">
+                          {cfg?.hasCorporateTax && (
+                            <label className="flex items-center gap-2 cursor-pointer text-sm text-foreground">
+                              <Checkbox checked={craPrograms.includes("RC")} onCheckedChange={v => toggleCraProgram("RC", v === true)} />
+                              Corporate income tax (RC)
+                            </label>
+                          )}
+                          <label className="flex items-center gap-2 cursor-pointer text-sm text-foreground">
+                            <Checkbox checked={craPrograms.includes("RT")} onCheckedChange={v => toggleCraProgram("RT", v === true)} />
+                            GST/HST (RT)
+                          </label>
+                          <label className="flex items-center gap-2 cursor-pointer text-sm text-foreground">
+                            <Checkbox checked={craPrograms.includes("RP")} onCheckedChange={v => toggleCraProgram("RP", v === true)} />
+                            Payroll (RP)
+                          </label>
+                        </div>
                       </InlineField>
                     )}
-                    {cfg?.hasPayroll && (
-                      <InlineField label={taxCfg.payrollLabel}>
-                        <Input placeholder={taxCfg.payrollPlaceholder} />
-                      </InlineField>
-                    )}
-                    <InlineField label={taxCfg.salesTaxLabel} hint="Informational — helps with sales tax treatment in future engagements.">
-                      <Select value={gstRegistered} onValueChange={setGstRegistered}>
-                        <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="yes">Yes</SelectItem>
-                          <SelectItem value="no">No</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </InlineField>
-                    {gstRegistered === "yes" && (
-                      <InlineField label={taxCfg.salesTaxNumberLabel}>
-                        <Input placeholder={taxCfg.salesTaxNumberPlaceholder} />
-                      </InlineField>
+                    {country !== "ca" && (
+                      <>
+                        {cfg?.hasCorporateTax && (
+                          <InlineField label={taxCfg.corporateTaxLabel}>
+                            <Input placeholder={taxCfg.corporateTaxPlaceholder} />
+                          </InlineField>
+                        )}
+                        {cfg?.hasPayroll && (
+                          <InlineField label={taxCfg.payrollLabel}>
+                            <Input placeholder={taxCfg.payrollPlaceholder} />
+                          </InlineField>
+                        )}
+                        <InlineField label={taxCfg.salesTaxLabel} hint="Informational — helps with sales tax treatment in future engagements.">
+                          <Select value={gstRegistered} onValueChange={setGstRegistered}>
+                            <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="yes">Yes</SelectItem>
+                              <SelectItem value="no">No</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </InlineField>
+                        {gstRegistered === "yes" && (
+                          <InlineField label={taxCfg.salesTaxNumberLabel}>
+                            <Input placeholder={taxCfg.salesTaxNumberPlaceholder} />
+                          </InlineField>
+                        )}
+                      </>
                     )}
                   </div>
                   {/* ── Compliance flags ──────────────────────────────── */}
