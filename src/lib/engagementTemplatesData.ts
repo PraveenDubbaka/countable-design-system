@@ -173,6 +173,55 @@ export const templateTree: TreeItem[] = [
  },
 ];
 
+// ── Template metadata (drives the Global Templates "Filters" view) ──
+// One entry per file id in templateTree, including the flag-gated audit5101 / audit6200. `framework`
+// follows the country folder (ASPE / US GAAP); the NFP and PCAOB audits name their own. Add an entry
+// here whenever a file is added to templateTree.
+export interface TemplateMeta {
+ entity: "Corporation" | "Partnership" | "Trust";
+ country: "Canada" | "United States";
+ engagementType: "Compilation" | "Review" | "Audit" | "Tax";
+ framework?: string;
+}
+
+const CANADA = { country: "Canada", framework: "ASPE" } as const;
+const UNITED_STATES = { country: "United States", framework: "US GAAP" } as const;
+
+export const TEMPLATE_META: Record<string, TemplateMeta> = {
+ // Corporation · Canada
+ comp4200: { entity: "Corporation", ...CANADA, engagementType: "Compilation" },
+ rev2400: { entity: "Corporation", ...CANADA, engagementType: "Review" },
+ "tax-t2": { entity: "Corporation", ...CANADA, engagementType: "Tax" },
+ audit5100: { entity: "Corporation", ...CANADA, engagementType: "Audit" },
+ audit5101: { entity: "Corporation", ...CANADA, engagementType: "Audit", framework: "ASNPO" },
+ // Corporation · United States
+ "corp-us-comp": { entity: "Corporation", ...UNITED_STATES, engagementType: "Compilation" },
+ "corp-us-review": { entity: "Corporation", ...UNITED_STATES, engagementType: "Review" },
+ "corp-us-tax": { entity: "Corporation", ...UNITED_STATES, engagementType: "Tax" },
+ audit6100: { entity: "Corporation", ...UNITED_STATES, engagementType: "Audit" },
+ audit6200: { entity: "Corporation", ...UNITED_STATES, engagementType: "Audit", framework: "PCAOB" },
+ // Partnership
+ "partnership-ca-comp": { entity: "Partnership", ...CANADA, engagementType: "Compilation" },
+ "partnership-ca-review": { entity: "Partnership", ...CANADA, engagementType: "Review" },
+ "partnership-ca-tax": { entity: "Partnership", ...CANADA, engagementType: "Tax" },
+ "partnership-us-comp": { entity: "Partnership", ...UNITED_STATES, engagementType: "Compilation" },
+ "partnership-us-review": { entity: "Partnership", ...UNITED_STATES, engagementType: "Review" },
+ "partnership-us-tax": { entity: "Partnership", ...UNITED_STATES, engagementType: "Tax" },
+ // Trust
+ "trust-ca-comp": { entity: "Trust", ...CANADA, engagementType: "Compilation" },
+ "trust-ca-review": { entity: "Trust", ...CANADA, engagementType: "Review" },
+ "trust-ca-tax": { entity: "Trust", ...CANADA, engagementType: "Tax" },
+ "trust-us-comp": { entity: "Trust", ...UNITED_STATES, engagementType: "Compilation" },
+ "trust-us-review": { entity: "Trust", ...UNITED_STATES, engagementType: "Review" },
+ "trust-us-tax": { entity: "Trust", ...UNITED_STATES, engagementType: "Tax" },
+};
+
+// File nodes currently in templateTree, in tree order. Reads the live tree, so audit5101 / audit6200
+// appear only while SHOW_NFP_PCAOB_TEMPLATES is on.
+export function getTemplateFileNodes(items: TreeItem[] = templateTree): TreeItem[] {
+ return items.flatMap(item => (item.type === "file" ? [item] : getTemplateFileNodes(item.children ?? [])));
+}
+
 // ── Compilation Section 4200 ──
 const comp4200: TemplateView = {
  id: "comp4200",

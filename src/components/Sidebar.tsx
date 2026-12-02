@@ -25,13 +25,14 @@ const DEFAULT_CA_SO_HIDDEN: Record<string, string[]> = {
 import { createPortal } from "react-dom";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { ChevronDown, ChevronRight, ChevronLeft, Search, Plus, Expand, Trash2, Folder, Check, FileText, FileBarChart, NotebookPen, Table, Copy, Pencil, FolderInput, MoreVertical, GripVertical, X, Save, Files, Send, AlertCircle, MessageSquare, FilePlus2, FolderPlus, ArrowUpDown, Upload, Image, Download, Move, Eye } from "lucide-react";
-import { templateTree, allTemplateViews, type TreeItem, TEMPLATE_CONFIG } from "@/lib/engagementTemplatesData";
+import { templateTree, allTemplateViews, type TreeItem, TEMPLATE_CONFIG, TEMPLATE_META, getTemplateFileNodes } from "@/lib/engagementTemplatesData";
 import { FolderSolidIcon, FolderPlusIcon, FolderMinusIcon } from "@/components/icons/FolderIcons";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent, DropdownMenuCheckboxItem } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { LukaIcon } from "@/components/LukaIcon";
@@ -119,6 +120,22 @@ function SidebarHighlight({ text, query }: { text: string; query: string }) {
  </>
  );
 }
+
+// Global Templates > Filters view: the four filters, each "All" until a value is picked
+type EngFilterKey = "entity" | "country" | "engagementType" | "framework";
+const ENG_FILTER_ALL = "all";
+const ENG_FILTER_FIELDS: { key: EngFilterKey; label: string }[] = [
+ { key: "entity", label: "Entity type" },
+ { key: "country", label: "Country" },
+ { key: "engagementType", label: "Engagement type" },
+ { key: "framework", label: "Framework" },
+];
+const ENG_FILTERS_CLEARED: Record<EngFilterKey, string> = {
+ entity: ENG_FILTER_ALL,
+ country: ENG_FILTER_ALL,
+ engagementType: ENG_FILTER_ALL,
+ framework: ENG_FILTER_ALL,
+};
 
 interface Template {
  id: string;
@@ -757,6 +774,8 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  const [selectedEngTemplates, setSelectedEngTemplates] = useState<Set<string>>(new Set());
  const [engBulkAddDialogOpen, setEngBulkAddDialogOpen] = useState(false);
  const [engActiveTab, setEngActiveTab] = useState<"my" | "global">("global");
+ const [engGlobalView, setEngGlobalView] = useState<"folders" | "filters">("folders");
+ const [engFilters, setEngFilters] = useState<Record<EngFilterKey, string>>(ENG_FILTERS_CLEARED);
  const [myEngagementTemplates, setMyEngagementTemplates] = useState<import("@/lib/engagementTemplatesData").MyEngagementTemplate[]>(() =>
  readJsonFromLocalStorage("myEngagementTemplates", [])
  );
@@ -818,6 +837,21 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  setEngTemplateExpandedFolders(new Set(allEngFolderIds));
  }
  };
+
+ // Filters view: a file matches when every filter that is set equals its TEMPLATE_META value (`skip` leaves
+ // one filter out). Files without metadata only appear while every filter is "All".
+ const matchesEngFilters = (node: TreeItem, skip?: EngFilterKey): boolean => {
+ const meta = TEMPLATE_META[node.id];
+ return ENG_FILTER_FIELDS.every(({ key }) => key === skip || engFilters[key] === ENG_FILTER_ALL || meta?.[key] === engFilters[key]);
+ };
+
+ // Options cascade: a value is offered only when some template has it given the other three filters
+ const engFilterOptions = (key: EngFilterKey): string[] => {
+ const values = getTemplateFileNodes().filter(node => matchesEngFilters(node, key)).map(node => TEMPLATE_META[node.id]?.[key]);
+ return Array.from(new Set(values.filter((v): v is string => !!v)));
+ };
+
+ const engFiltersActive = ENG_FILTER_FIELDS.some(({ key }) => engFilters[key] !== ENG_FILTER_ALL);
 
  const handleEngFolderCheckbox = (item: TreeItem, checked: boolean) => {
  const childIds = getAllEngFileIds(item.children ?? []);
@@ -3520,6 +3554,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  <Search className={cn("absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4", hasDarkSecondary ? "text-white/50" : "text-muted-foreground")} />
  <Input placeholder="Search" className={cn("pl-8 h-8 text-sm border-0 shadow-sm", hasDarkSecondary ? "bg-white/10 text-white placeholder:text-white/40" : "bg-card/80")} value={engTemplateSearchQuery} onChange={e => setEngTemplateSearchQuery(e.target.value)} />
  </div>
+ {engGlobalView === "folders" && (
  <Tooltip>
  <TooltipTrigger asChild>
  <button
@@ -3539,6 +3574,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  </TooltipTrigger>
  <TooltipContent>{allEngExpanded ? "Collapse All" : "Expand All"}</TooltipContent>
  </Tooltip>
+ )}
  <Tooltip>
  <TooltipTrigger asChild>
  <Button
@@ -3557,21 +3593,64 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  </TooltipContent>
  </Tooltip>
  </div>
+ <div className="flex mt-2" style={{ borderBottom: hasDarkSecondary ? "1px solid rgba(255,255,255,0.15)" : "1px solid hsl(var(--border))" }}>
+ {(["folders", "filters"] as const).map((view) => (
+ <button
+ key={view}
+ aria-pressed={engGlobalView === view}
+ onClick={() => setEngGlobalView(view)}
+ className={`flex-1 h-7 text-xs font-medium transition-all text-center whitespace-nowrap border-b-[3px] ${engGlobalView === view ? (hasDarkSecondary ? "text-white border-white" : "text-primary border-primary") : (hasDarkSecondary ? "text-white/50 hover:text-white/80" : "text-muted-foreground hover:text-foreground") + " border-transparent"}`}
+ >
+ {view === "folders" ? "Folders" : "Filters"}
+ </button>
+ ))}
+ </div>
+ {engGlobalView === "filters" && (
+ <div className="mt-2 space-y-2">
+ {ENG_FILTER_FIELDS.map(({ key, label }) => (
+ <Select key={key} value={engFilters[key]} onValueChange={(value) => setEngFilters((prev) => ({ ...prev, [key]: value }))}>
+ <SelectTrigger className={cn("h-8 text-sm border-0 shadow-sm", hasDarkSecondary ? "bg-white/10 text-white" : "bg-card/80")}>
+ <SelectValue>
+ <span className={hasDarkSecondary ? "text-white/50" : "text-muted-foreground"}>{label}:</span>{" "}
+ {engFilters[key] === ENG_FILTER_ALL ? "All" : engFilters[key]}
+ </SelectValue>
+ </SelectTrigger>
+ <SelectContent>
+ <SelectItem value={ENG_FILTER_ALL}>All</SelectItem>
+ {engFilterOptions(key).map((option) => (
+ <SelectItem key={option} value={option}>{option}</SelectItem>
+ ))}
+ </SelectContent>
+ </Select>
+ ))}
+ {engFiltersActive && (
+ <button
+ onClick={() => setEngFilters(ENG_FILTERS_CLEARED)}
+ className={cn("text-sm px-1", hasDarkSecondary ? "text-white/60 hover:text-white" : "text-muted-foreground hover:text-foreground")}
+ >
+ Clear
+ </button>
+ )}
+ </div>
+ )}
  </div>
  <div className={`flex-1 overflow-y-auto p-2 pt-0 ${isTemplatesPanelCollapsed ? "hidden" : ""}`}>
  {(() => {
  const etq = engTemplateSearchQuery.trim().toLowerCase();
- const engTreeHasMatch = !etq || templateTree.some(function check(it): boolean {
+ const inFilters = engGlobalView === "filters";
+ // Filters view lists the matching template files flat; Folders view lists the whole tree
+ const engNodes = inFilters ? getTemplateFileNodes().filter((node) => matchesEngFilters(node)) : templateTree;
+ const engTreeHasMatch = engNodes.length > 0 && (!etq || engNodes.some(function check(it): boolean {
  return it.label.toLowerCase().includes(etq) || (it.children?.some(check) ?? false);
- });
+ }));
  if (!engTreeHasMatch) return (
  <div className="flex flex-col items-center justify-center py-10 px-3 text-center">
  <Search className={cn("h-6 w-6 mb-2", hasDarkSecondary ? "text-white/30" : "text-muted-foreground/40")} />
- <p className={cn("text-xs font-medium", hasDarkSecondary ? "text-white/60" : "text-foreground")}>No results for &ldquo;{engTemplateSearchQuery}&rdquo;</p>
+ <p className={cn("text-xs font-medium", hasDarkSecondary ? "text-white/60" : "text-foreground")}>{inFilters ? "No templates match these filters" : <>No results for &ldquo;{engTemplateSearchQuery}&rdquo;</>}</p>
  <p className={cn("text-[10px] mt-0.5", hasDarkSecondary ? "text-white/40" : "text-muted-foreground")}>Try a different term</p>
  </div>
  );
- return templateTree.map((item) => renderEngTemplateTreeNode(item, 0));
+ return engNodes.map((item) => renderEngTemplateTreeNode(item, 0));
  })()}
  </div>
  </>
