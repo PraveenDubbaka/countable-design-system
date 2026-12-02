@@ -1140,7 +1140,7 @@ export default function AddNewClientV2() {
                             </span>
                             <span className="text-sm font-medium text-foreground">{c.label}</span>
                           </span>
-                          <span className="block pl-6 text-xs text-muted-foreground break-words" data-testid="deliverable-preview">Statement of financial position</span>
+                          <span className="block pl-0 xl:pl-6 text-xs text-muted-foreground" data-testid="deliverable-preview">Statement of financial position</span>
                         </button>
                       );
                     })}
