@@ -21,12 +21,16 @@ const reconcile = (saved: string[] | undefined, ids: string[]) => {
 /**
  * Column order + visibility for a list table, persisted to localStorage under `storageKey`
  * and reorderable by dragging headers (see DraggableTh).
+ * `defaultHidden` lists columns that start hidden for anyone who has not seen them yet (no saved layout, or the id
+ * is not in their saved order); a saved layout that already has the column keeps its choice.
  */
-export function useColumnLayout(storageKey: string, ids: string[]) {
+export function useColumnLayout(storageKey: string, ids: string[], defaultHidden: string[] = []) {
   const [columnOrder, setColumnOrder] = useState<string[]>(() => reconcile(read(storageKey).order, ids));
-  const [hiddenColumns, setHiddenColumns] = useState<Set<string>>(
-    () => new Set((read(storageKey).hidden ?? []).filter(id => ids.includes(id))),
-  );
+  const [hiddenColumns, setHiddenColumns] = useState<Set<string>>(() => {
+    const saved = read(storageKey);
+    const unseen = defaultHidden.filter(id => ids.includes(id) && !(saved.order ?? []).includes(id));
+    return new Set([...(saved.hidden ?? []).filter(id => ids.includes(id)), ...unseen]);
+  });
   const [dragId, setDragId] = useState<string | null>(null);
   const [drop, setDrop] = useState<{ id: string; side: "left" | "right" } | null>(null);
   const idsRef = useRef(ids);

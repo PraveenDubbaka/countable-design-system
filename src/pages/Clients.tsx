@@ -38,6 +38,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { ScrollArea } from "@/components/ui/scroll-area";
 import intuitQuickbooksLogo from "@/assets/intuit-quickbooks-logo.svg";
 import { clientsData, loadClients, Client } from "@/data/clientsData";
+import { REGION_OPTIONS } from "@/data/regionOptions";
 import { getClientSourceIntegration, CLIENT_CONNECTION_EVENT } from "@/lib/clientSource";
 import { SourceConnectionModal } from "@/components/SourceConnectionModal";
 import { accountingProviders } from "@/lib/accountingProviders";
@@ -64,7 +65,8 @@ const partners = [
  { id: "jd-1", name: "Joey doem", email: "joey.team@yopmail.com", role: "", color: "bg-teal-500" },
 ];
 
-const allIndustries = Array.from(new Set(clientsData.map(c => c.industryType).filter(Boolean))).sort() as string[];
+// What the Industry column shows and filters on: the NAICS pick, else the typed industry, else the older industry type.
+const industryOf = (c: Client) => c.naics || c.industryDescription || c.industryType || "";
 
 const acceptedCount = clientsData.filter(c => c.status === 'Accepted').length;
 const pendingCount = clientsData.filter(c => c.status === 'Invite Now' || c.status === 'Pending').length;
@@ -138,6 +140,55 @@ function ColFilterHeader({ label, active, children }: { label: string; active: b
  );
 }
 
+const FRAMEWORK_LABELS: Record<string, string> = { ASPE: "Accounting Standards for Private Enterprises (ASPE)" };
+
+// "Federal — CBCA", or the province / state name from the list Add Client uses.
+const jurisdictionLabel = (c: Client) => {
+ if (!c.jurisdiction) return "";
+ if (c.jurisdiction === "federal") return "Federal — CBCA";
+ return REGION_OPTIONS[c.clientCountry]?.find(r => r.value === c.jurisdiction)?.label ?? c.jurisdiction;
+};
+
+const capitalize = (s?: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
+
+const textCell = (value?: string | null) => (
+ <td className="px-6 py-2 text-sm text-foreground whitespace-nowrap">{value || '—'}</td>
+);
+
+// "{n} User" that opens the client's team (read-only). The row is clickable (selects the client),
+// so clicks on the trigger and inside the list must not bubble up to it.
+const ClientTeamCell = ({ people }: { people: Client["people"] }) => {
+ const list = people ?? [];
+ if (list.length === 0) return <span className="text-sm text-foreground">—</span>;
+ return (
+  <Popover>
+   <PopoverTrigger asChild>
+    <button type="button" onClick={e => e.stopPropagation()} className="inline-flex items-center gap-1 text-sm text-link cursor-pointer hover:underline">
+     {list.length} User
+     <ChevronDown className="h-3 w-3" />
+    </button>
+   </PopoverTrigger>
+   <PopoverContent className="w-72 p-1 bg-card max-h-[60vh] overflow-y-auto" align="start" onClick={e => e.stopPropagation()}>
+    {list.map(p => {
+     const access = [capitalize(p.userType), capitalize(p.access), p.portalAccess ? "Portal" : ""].filter(Boolean).join(" · ");
+     return (
+      <div key={p.id} className="px-2.5 py-2 border-b border-border/40 last:border-b-0">
+       <p className="text-sm font-medium text-foreground">{p.name}</p>
+       {p.roles.length > 0 && (
+        <div className="flex flex-wrap gap-1 mt-1">
+         {p.roles.map(r => <span key={r} className="inline-flex items-center px-2 py-0.5 bg-primary/10 text-primary text-xs rounded-full">{r}</span>)}
+        </div>
+       )}
+       <p className="text-xs text-primary mt-1 truncate">{p.email}</p>
+       {access && <p className="text-xs text-muted-foreground">{access}</p>}
+      </div>
+     );
+    })}
+   </PopoverContent>
+  </Popover>
+ );
+};
+
 // One entry per movable table column: header (optionally a filter header), and the cell for a client.
 // Checkbox (first) and Actions (last) are fixed and are not part of this list.
 type ClientColumn = {
@@ -149,6 +200,9 @@ type ClientColumn = {
 
 // The unique-ID column: always shown, cannot be hidden in Manage grid.
 const LOCKED_COLUMNS = ["clientId"];
+
+// The extra Add Client fields: in Manage grid, but off until someone turns them on.
+const DEFAULT_HIDDEN_COLUMNS = ["legalEntityName", "dbaName", "jurisdiction", "incorporationDate", "fiscalYearEnd", "businessNumber", "reportingFramework", "businessPhone", "website"];
 
 export default function Clients() {
  const navigate = useNavigate();
@@ -181,10 +235,11 @@ export default function Clients() {
  }, []);
 
  const allGroups = Array.from(new Set(clientList.map(c => c.groupName).filter((g): g is string => !!g))).sort();
+ const allIndustries = Array.from(new Set(clientList.map(industryOf).filter(Boolean))).sort();
 
  const filteredClients = clientList
   .filter(c => countryFilter === "all" || c.clientCountry === countryFilter)
-  .filter(c => industryFilter === "all" || c.industryType === industryFilter)
+  .filter(c => industryFilter === "all" || industryOf(c) === industryFilter)
   .filter(c => groupFilter === "__all__" || (groupFilter === "__none__" ? !c.groupName : c.groupName === groupFilter))
   .filter(c =>
    c.entityName.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -283,7 +338,7 @@ export default function Clients() {
      {allIndustries.map(ind => filterOption(ind, ind, industryFilter, () => setIndustryFilter(ind)))}
     </ColFilterHeader>
    ),
-   cell: client => <td className="px-6 py-2 text-sm text-foreground whitespace-nowrap">{client.industryType || '—'}</td> },
+   cell: client => textCell(industryOf(client)) },
   { id: "status", label: "Status", cell: client => (
    <td className="px-6 py-2 whitespace-nowrap"><StatusBadge status={client.status} /></td>
   ) },
@@ -298,6 +353,9 @@ export default function Clients() {
   { id: "contactName", label: "Contact Name", cell: client => (
    <td className="px-6 py-2 text-sm text-foreground whitespace-nowrap">{client.contactName}</td>
   ) },
+  { id: "clientTeam", label: "Client Team", cell: client => (
+   <td className="px-6 py-2 whitespace-nowrap"><ClientTeamCell people={client.people} /></td>
+  ) },
   { id: "email", label: "Email", cell: client => (
    <td className="px-6 py-2 text-sm text-link cursor-pointer hover:underline whitespace-nowrap"><Highlight text={client.email} query={searchQuery} /></td>
   ) },
@@ -309,32 +367,30 @@ export default function Clients() {
   { id: "assignedPartner", label: "Assigned Partner", cell: client => (
    <td className="px-6 py-2 whitespace-nowrap">
     <div className="flex items-center gap-1">
-     <span className="text-sm text-primary">{client.assignedPartner}</span>
+     <span className="text-sm text-primary">{client.assignedPartner || client.engagementPartner || '—'}</span>
      <Users className="h-3.5 w-3.5 text-primary" />
     </div>
    </td>
   ) },
-  { id: "assignedTeam", label: "Assigned Team", cell: client => (
-   <td className="px-6 py-2 whitespace-nowrap">
-    {client.assignedTeam ? (
-     <div className="flex items-center gap-1">
-      <span className="text-sm text-foreground">{client.assignedTeam}</span>
-      <Users className="h-3.5 w-3.5 text-muted-foreground" />
-     </div>
-    ) : (
-     <Users className="h-3.5 w-3.5 text-primary" />
-    )}
-   </td>
-  ) },
+  { id: "assignedTeam", label: "Assigned Manager", cell: client => textCell(client.engagementManager) },
   { id: "cellPhone", label: "Cell Phone", cell: client => (
    <td className="px-6 py-2 text-sm text-foreground whitespace-nowrap">{client.cellPhone || '-'}</td>
   ) },
   { id: "engagements", label: "Engagements", cell: client => (
    <td className="px-6 py-2 text-sm text-primary font-medium text-center whitespace-nowrap">{client.engagements.length}</td>
   ) },
+  { id: "legalEntityName", label: "Legal Entity Name", cell: client => textCell(client.legalEntityName) },
+  { id: "dbaName", label: "Operating Name", cell: client => textCell(client.dbaName) },
+  { id: "jurisdiction", label: "Jurisdiction", cell: client => textCell(jurisdictionLabel(client)) },
+  { id: "incorporationDate", label: "Incorporation Date", cell: client => textCell(client.incorporationDate) },
+  { id: "fiscalYearEnd", label: "Fiscal Year-End", cell: client => textCell(client.fiscalYearEnd) },
+  { id: "businessNumber", label: "Business Number", cell: client => textCell(client.businessNumber) },
+  { id: "reportingFramework", label: "Reporting Framework", cell: client => textCell(client.reportingFramework && (FRAMEWORK_LABELS[client.reportingFramework] ?? client.reportingFramework)) },
+  { id: "businessPhone", label: "Business Phone", cell: client => textCell(client.businessPhone) },
+  { id: "website", label: "Website", cell: client => textCell(client.website) },
  ];
 
- const layout = useColumnLayout("clients-columns-v1", columns.map(c => c.id));
+ const layout = useColumnLayout("clients-columns-v1", columns.map(c => c.id), DEFAULT_HIDDEN_COLUMNS);
  const { columnOrder, hiddenColumns } = layout;
 
  const visibleColumns = columnOrder
