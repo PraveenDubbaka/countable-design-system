@@ -53,7 +53,7 @@ const PhoneInput = ({ value, onChange, placeholder = "(000) 000-0000" }: { value
   return (
     <div className="flex gap-2">
       <Select value={dialCode} onValueChange={v => { setDialCode(v); emit((DIAL_CODES.find(d => d.value === v) ?? sel).code, national); }}>
-        <SelectTrigger className="w-24 shrink-0 [&>span]:shrink-0">
+        <SelectTrigger className="w-24 shrink-0 [&>span]:shrink-0 data-[placeholder]:text-muted-foreground/70">
           <span className="flex items-center gap-1 text-sm">{sel.code}</span>
         </SelectTrigger>
         <SelectContent className="max-h-72">
@@ -713,7 +713,7 @@ const PersonEditRow = ({
     <td className="px-4 py-2 min-w-[160px]"><Input className="h-8 text-sm" placeholder="(000) 000-0000" value={draft.phone} onChange={e => onChange({ ...draft, phone: formatNational(e.target.value) })} /></td>
     <td className="px-4 py-2 min-w-[120px]">
       <Select value={draft.userType} onValueChange={v => onChange({ ...draft, userType: v as Person["userType"] })}>
-        <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+        <SelectTrigger className="h-8 text-sm data-[placeholder]:text-muted-foreground/70"><SelectValue /></SelectTrigger>
         <SelectContent>
           {USER_TYPES.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
         </SelectContent>
@@ -721,7 +721,7 @@ const PersonEditRow = ({
     </td>
     <td className="px-4 py-2 min-w-[120px]">
       <Select value={draft.access} onValueChange={v => onChange({ ...draft, access: v as Person["access"] })}>
-        <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+        <SelectTrigger className="h-8 text-sm data-[placeholder]:text-muted-foreground/70"><SelectValue /></SelectTrigger>
         <SelectContent>
           {ACCESS_TYPES.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
         </SelectContent>
@@ -955,6 +955,7 @@ export default function AddNewClientV2() {
     const contactName = primaryContact?.name ?? "";
     const newClient = {
       id: newId,
+      clientCode: clientId.trim(),
       entityName: legalEntityName.split(' ').slice(0, 2).join(' '),
       legalEntityName,
       dbaName: showDba && dbaName ? dbaName : undefined,
@@ -1131,11 +1132,11 @@ export default function AddNewClientV2() {
             >
               <div className="space-y-4 max-w-[50%]">
                 <InlineField label="Client ID">
-                  <Input placeholder="Auto-generated if left blank" value={clientId} onChange={e => setClientId(e.target.value)} />
+                  <Input value={clientId} onChange={e => setClientId(e.target.value)} />
                 </InlineField>
-                <InlineField label="Country">
+                <InlineField label="Where is the legal entity located?">
                   <Select value={country} onValueChange={v => { setCountry(v); setGstRegistered(""); setSubCorpType(""); setJurisdiction(""); setReportingFramework(""); setCraPrograms([]); setProvince(""); setMailProvince(""); }}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ca">Canada</SelectItem>
                       <SelectItem value="us">United States</SelectItem>
@@ -1198,7 +1199,7 @@ export default function AddNewClientV2() {
                         if (resolved !== "__new__") setNewGroupInput("");
                       }}
                     >
-                      <SelectTrigger className={groupName === "__new__" ? "flex-none w-44" : "flex-1"}>
+                      <SelectTrigger className={`${groupName === "__new__" ? "flex-none w-44" : "flex-1"} data-[placeholder]:text-muted-foreground/70`}>
                         <SelectValue placeholder="Select a group (optional)" />
                       </SelectTrigger>
                       <SelectContent>
@@ -1243,7 +1244,7 @@ export default function AddNewClientV2() {
                       setCraPrograms([]);
                     }}
                   >
-                    <SelectTrigger><SelectValue placeholder="Select entity type" /></SelectTrigger>
+                    <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue placeholder="Select entity type" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="corporation">Corporation</SelectItem>
                       <SelectItem value="partnership">Partnership</SelectItem>
@@ -1254,7 +1255,7 @@ export default function AddNewClientV2() {
                 {subTypeCfg && (
                   <InlineField label={subTypeCfg.label} required invalid={!subCorpType}>
                     <Select value={subCorpType} onValueChange={setSubCorpType}>
-                      <SelectTrigger><SelectValue placeholder={`Select ${subTypeCfg.label.toLowerCase()}`} /></SelectTrigger>
+                      <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue placeholder={`Select ${subTypeCfg.label.toLowerCase()}`} /></SelectTrigger>
                       <SelectContent>
                         {subTypeCfg.options.map(o => (
                           <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
@@ -1266,7 +1267,7 @@ export default function AddNewClientV2() {
                 {entityType && (
                   <InlineField label="Jurisdiction of incorporation">
                     <Select value={jurisdiction} onValueChange={setJurisdiction}>
-                      <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
+                      <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue placeholder="Select" /></SelectTrigger>
                       <SelectContent className="max-h-72">
                         {jurisdictionOptions.map(r => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
                       </SelectContent>
@@ -1314,7 +1315,7 @@ export default function AddNewClientV2() {
                   <div className="space-y-4 max-w-[50%]">
                     <InlineField label="Engagement Partner" required invalid={!engagementPartner}>
                       <Select value={engagementPartner} onValueChange={setEngagementPartner}>
-                        <SelectTrigger><SelectValue placeholder="Select partner" /></SelectTrigger>
+                        <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue placeholder="Select partner" /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="Cpt Group">Cpt Group</SelectItem>
                           <SelectItem value="Monte Heilig">Monte Heilig</SelectItem>
@@ -1325,7 +1326,7 @@ export default function AddNewClientV2() {
                     </InlineField>
                     <InlineField label="Engagement Manager">
                       <Select value={engagementManager} onValueChange={setEngagementManager}>
-                        <SelectTrigger><SelectValue placeholder="Select manager" /></SelectTrigger>
+                        <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue placeholder="Select manager" /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="Cpt Group">Cpt Group</SelectItem>
                           <SelectItem value="Monte Heilig">Monte Heilig</SelectItem>
@@ -1337,7 +1338,7 @@ export default function AddNewClientV2() {
                     {country === "ca" && (
                       <InlineField label="Reporting Framework">
                         <Select value={reportingFramework} onValueChange={setReportingFramework}>
-                          <SelectTrigger><SelectValue placeholder="Select framework" /></SelectTrigger>
+                          <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue placeholder="Select framework" /></SelectTrigger>
                           <SelectContent>
                             <SelectItem value="ASPE">Accounting Standards for Private Enterprises (ASPE)</SelectItem>
                           </SelectContent>
@@ -1361,7 +1362,7 @@ export default function AddNewClientV2() {
                     </InlineField>
                     <InlineField label={taxCfg.regionLabel}>
                       <Select value={province} onValueChange={setProvince}>
-                        <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
+                        <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue placeholder="Select" /></SelectTrigger>
                         <SelectContent>
                           {regions.map(r => (
                             <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
@@ -1398,7 +1399,7 @@ export default function AddNewClientV2() {
                         </InlineField>
                         <InlineField label={`Mailing ${taxCfg.regionLabel}`}>
                           <Select value={mailProvince} onValueChange={setMailProvince}>
-                            <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
+                            <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue placeholder="Select" /></SelectTrigger>
                             <SelectContent>
                               {regions.map(r => (
                                 <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
@@ -1476,7 +1477,7 @@ export default function AddNewClientV2() {
                         )}
                         <InlineField label={taxCfg.salesTaxLabel}>
                           <Select value={gstRegistered} onValueChange={setGstRegistered}>
-                            <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
+                            <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue placeholder="Select" /></SelectTrigger>
                             <SelectContent>
                               <SelectItem value="yes">Yes</SelectItem>
                               <SelectItem value="no">No</SelectItem>

@@ -9,6 +9,7 @@ export interface ClientEngagement {
 
 export interface Client {
  id: string;
+ clientCode?: string; // typed on Add New Client ("" when left blank); the Client ID column shows it, id stays the internal route key
  entityName: string;
  legalEntityName: string;
  entityType: string;

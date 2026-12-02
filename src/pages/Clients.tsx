@@ -292,7 +292,7 @@ export default function Clients() {
  // Column config drives both the header and the row cells; order and visibility live in state (not persisted).
  const columns: ClientColumn[] = [
   { id: "clientId", label: "Client ID", cell: client => (
-   <td className="px-6 py-2 text-sm text-foreground whitespace-nowrap"><Highlight text={client.id} query={searchQuery} /></td>
+   <td className="px-6 py-2 text-sm text-foreground whitespace-nowrap"><Highlight text={client.clientCode ?? client.id} query={searchQuery} /></td>
   ) },
   { id: "entityName", label: "Entity Name", cell: client => (
    <td className="px-6 py-2 whitespace-nowrap">
