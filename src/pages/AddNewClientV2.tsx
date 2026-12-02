@@ -1136,13 +1136,13 @@ export default function AddNewClientV2() {
                         <button key={c.value} type="button" role="radio" aria-checked={selected} disabled={!showDba}
                           onClick={() => setDbaDisplay(c.value)}
                           className={`flex min-w-0 flex-col gap-1.5 rounded-[10px] border px-3 py-3 text-left transition-colors disabled:cursor-not-allowed ${selected ? "border-[#1C63A6] bg-[#1C63A6]/5" : "border-border bg-card hover:bg-muted/40"}`}>
-                          <span className="flex items-center gap-2">
-                            <span className={`h-4 w-4 shrink-0 rounded-full border flex items-center justify-center ${selected ? "border-[#1C63A6]" : "border-[#C3CBD6]"}`}>
+                          <span className="flex items-start gap-2">
+                            <span className={`mt-0.5 h-4 w-4 shrink-0 rounded-full border flex items-center justify-center ${selected ? "border-[#1C63A6]" : "border-[#C3CBD6]"}`}>
                               {selected && <span className="h-2 w-2 rounded-full bg-[#1C63A6]" />}
                             </span>
                             <span className="text-sm font-medium text-foreground">{c.label}</span>
                           </span>
-                          <span className="block pl-6 text-xs text-muted-foreground truncate" data-testid="deliverable-preview">{c.title}</span>
+                          <span className="block pl-6 text-xs text-muted-foreground break-words" data-testid="deliverable-preview">{c.title}</span>
                         </button>
                       );
                     })}
