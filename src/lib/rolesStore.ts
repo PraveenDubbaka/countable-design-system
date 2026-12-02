@@ -13,15 +13,21 @@ export interface Role {
   signoffLevel: SignoffLevel;
   appliesTo: EngagementType[];
   recommendedFor: EngagementType[];
+  // Firm titles (Team members) this role is limited to; empty = any title.
+  allowedTitles: string[];
   active: boolean;
   order: number;
 }
 
 export const ROLES_KEY = "firm-roles-v1";
 
+// The four production roles: always first, in this order, and never edited, moved or deleted.
+export const LOCKED_ROLE_IDS = ["role-preparer", "role-1st-reviewer", "role-2nd-reviewer", "role-admin"];
+export const isLockedRole = (id: string) => LOCKED_ROLE_IDS.includes(id);
+
 const ALL: EngagementType[] = [...ENGAGEMENT_TYPES];
 const mk = (id: string, name: string, defaultRate: number, signoffLevel: SignoffLevel, opts: { appliesTo?: EngagementType[]; recommendedFor?: EngagementType[] } = {}): Omit<Role, "order"> =>
-  ({ id, name, defaultRate, signoffLevel, appliesTo: opts.appliesTo ?? [...ALL], recommendedFor: opts.recommendedFor ?? [], active: true });
+  ({ id, name, defaultRate, signoffLevel, appliesTo: opts.appliesTo ?? [...ALL], recommendedFor: opts.recommendedFor ?? [], allowedTitles: [], active: true });
 
 // The four production roles first, then the firm titles.
 const SEED: Role[] = ([
@@ -38,11 +44,20 @@ const SEED: Role[] = ([
   mk("role-qc-reviewer", "Quality Control Reviewer", 350, "2nd Reviewer"),
 ] as Omit<Role, "order">[]).map((r, i) => ({ ...r, order: i + 1 }));
 
-const normalise = (list: Role[]): Role[] =>
-  [...list].sort((a, b) => a.order - b.order).map((r, i) => ({ ...r, order: i + 1 }));
+// Sorted by order, then renumbered. The locked roles are always 1-4 in their fixed order (wherever saved data had them);
+// every other role follows in its existing relative order.
+const normalise = (list: Role[]): Role[] => {
+  const sorted = [...list].sort((a, b) => a.order - b.order);
+  const locked = LOCKED_ROLE_IDS.map(id => sorted.find(r => r.id === id)).filter((r): r is Role => !!r);
+  return [...locked, ...sorted.filter(r => !isLockedRole(r.id))].map((r, i) => ({ ...r, order: i + 1 }));
+};
 
 const types = (v: unknown): EngagementType[] =>
   Array.isArray(v) ? ENGAGEMENT_TYPES.filter(t => v.includes(t)) : [];
+
+// Saved titles: text only, trimmed, no blanks or repeats.
+const titleList = (v: unknown): string[] =>
+  Array.isArray(v) ? Array.from(new Set(v.filter((t): t is string => typeof t === "string").map(t => t.trim()).filter(Boolean))) : [];
 
 // Roles saved before sign-off levels existed: keep the firm's rate/active edits on roles that are still in the seed and
 // keep user-added roles (Preparer level, all types); inRecommended true becomes all four types.
@@ -63,7 +78,7 @@ const migrate = (old: Record<string, unknown>[]): Role[] => {
     if (!name || out.some(r => r.id === o.id || r.name.toLowerCase() === name.toLowerCase())) return;
     out.push({
       id: String(o.id), name, defaultRate: Number.isFinite(Number(o.defaultRate)) ? Number(o.defaultRate) : 0,
-      signoffLevel: "Preparer", appliesTo: [...ALL], recommendedFor: recAll(o), active: o.active !== false, order: out.length + 1,
+      signoffLevel: "Preparer", appliesTo: [...ALL], recommendedFor: recAll(o), allowedTitles: [], active: o.active !== false, order: out.length + 1,
     });
   });
   return out;
@@ -107,6 +122,7 @@ const read = (): Role[] => {
             signoffLevel: (SIGNOFF_LEVELS as readonly string[]).includes(String(r.signoffLevel)) ? (r.signoffLevel as SignoffLevel) : "Preparer",
             appliesTo: applies,
             recommendedFor: types(r.recommendedFor).filter(t => applies.includes(t)),
+            allowedTitles: titleList(r.allowedTitles),
             active: r.active !== false,
             order: Number.isFinite(Number(r.order)) ? Number(r.order) : i + 1,
           };
@@ -167,34 +183,39 @@ const insertAt = (list: Role[], role: Role, position: number) => {
   return next.map((r, i) => ({ ...r, order: i + 1 }));
 };
 
-export const addRole = (input: { name: string; defaultRate: number; position?: number; signoffLevel?: SignoffLevel; appliesTo?: EngagementType[]; recommendedFor?: EngagementType[] }) => {
+// A new role always goes last (applies to every type, not recommended anywhere, any title unless limited); reorder it by dragging.
+export const addRole = (input: { name: string; defaultRate: number; signoffLevel?: SignoffLevel; appliesTo?: EngagementType[]; recommendedFor?: EngagementType[]; allowedTitles?: string[] }) => {
   const applies = input.appliesTo ?? [...ALL];
   const role: Role = {
     id: `role-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
     name: input.name.trim(), defaultRate: input.defaultRate, signoffLevel: input.signoffLevel ?? "Preparer",
     appliesTo: applies, recommendedFor: (input.recommendedFor ?? []).filter(t => applies.includes(t)),
+    allowedTitles: titleList(input.allowedTitles),
     active: true, order: roles.length + 1,
   };
-  commit(insertAt(roles, role, input.position ?? roles.length + 1));
+  commit([...roles, role]);
 };
 
-export const updateRole = (id: string, patch: Partial<Pick<Role, "name" | "defaultRate" | "signoffLevel" | "appliesTo" | "recommendedFor" | "active">>, position?: number) => {
-  let next = roles.map(r => {
+// Editing never changes the order. The locked roles are left as they are.
+export const updateRole = (id: string, patch: Partial<Pick<Role, "name" | "defaultRate" | "signoffLevel" | "appliesTo" | "recommendedFor" | "allowedTitles" | "active">>) => {
+  if (isLockedRole(id)) return;
+  commit(roles.map(r => {
     if (r.id !== id) return r;
     const merged = { ...r, ...patch, name: (patch.name ?? r.name).trim() };
-    return { ...merged, recommendedFor: merged.recommendedFor.filter(t => merged.appliesTo.includes(t)) };
-  });
-  const updated = next.find(r => r.id === id);
-  if (updated && position != null) next = insertAt(next, updated, position);
-  commit(next);
+    return { ...merged, recommendedFor: merged.recommendedFor.filter(t => merged.appliesTo.includes(t)), allowedTitles: titleList(merged.allowedTitles) };
+  }));
 };
 
+// Locked roles never move, and no other role can be placed above them.
 export const moveRole = (id: string, toPosition: number) => {
+  if (isLockedRole(id)) return;
   const role = roles.find(r => r.id === id);
-  if (role) commit(insertAt(roles, role, toPosition));
+  if (!role) return;
+  const lockedCount = roles.filter(r => isLockedRole(r.id)).length;
+  commit(insertAt(roles, role, Math.max(toPosition, lockedCount + 1)));
 };
 
-export const deleteRole = (id: string) => commit(roles.filter(r => r.id !== id));
+export const deleteRole = (id: string) => { if (!isLockedRole(id)) commit(roles.filter(r => r.id !== id)); };
 
 // Splits 100% across `count` recommended rows (given in store order, junior first): more for junior roles.
 // The first four get 35/30/20/10, any further rows share the remaining 5, then everything is normalised to a whole-number total of 100.

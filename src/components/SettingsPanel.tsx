@@ -1,5 +1,5 @@
-import { useState, useEffect, type ReactNode } from "react";
-import { ArrowLeft, X, Zap, Bell, Shield, ChevronDown, ChevronUp, Sparkles, CheckSquare, Database, CircleHelp, MessageSquare, FileOutput, RotateCcw, Check, Info, Clock, Pencil, Trash2, Plus, Upload, Building2, Search, AlignLeft, AlignCenter, AlignRight, CircleUser, Signature, ShieldCheck, PanelLeft, Layers, UserMinus, UserPlus, UserCog, GripVertical } from "lucide-react";
+import { useState, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { ArrowLeft, X, Zap, Bell, Shield, ChevronDown, ChevronUp, Sparkles, CheckSquare, Database, CircleHelp, MessageSquare, FileOutput, RotateCcw, Check, Info, Clock, Pencil, Trash2, Plus, Upload, Building2, Search, AlignLeft, AlignCenter, AlignRight, CircleUser, Signature, ShieldCheck, PanelLeft, Layers, UserMinus, UserPlus, UserCog, GripVertical, Lock } from "lucide-react";
 import { getEnabled, setEnabled, subscribeEnabled } from "@/lib/timeTrackerStore";
 import { toast } from "sonner";
 import * as SheetPrimitive from "@radix-ui/react-dialog";
@@ -23,7 +23,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { getEngagementMeta } from "@/store/engagementsStore";
-import { useRoles, addRole, updateRole, moveRole, deleteRole, isRoleNameTaken, ENGAGEMENT_TYPES, SIGNOFF_LEVELS, type Role, type EngagementType, type SignoffLevel } from "@/lib/rolesStore";
+import { useRoles, addRole, updateRole, moveRole, deleteRole, isRoleNameTaken, isLockedRole, SIGNOFF_LEVELS, type Role, type SignoffLevel } from "@/lib/rolesStore";
 import { canManageFirmSettings, isSuperAdmin, USER_PERMS_KEY } from "@/lib/permissions";
 import { SHOW_MULTI_OFFICE, activeFirmIdOrMain } from "@/lib/featureFlags";
 
@@ -1872,10 +1872,74 @@ function TimeTrackingContent() {
 
 // ── Roles ────────────────────────────────────────────────────────────────────
 
-type RoleForm = { id: string | null; name: string; rate: string; position: string; active: boolean; signoffLevel: SignoffLevel; appliesTo: EngagementType[]; recommendedFor: EngagementType[] };
+type RoleForm = { id: string | null; name: string; rate: string; active: boolean; signoffLevel: SignoffLevel; allowedTitles: string[] };
 
-// "All" when every type is ticked, "—" when none.
-const typesLabel = (list: EngagementType[]) => list.length === ENGAGEMENT_TYPES.length ? "All" : list.length === 0 ? "—" : list.join(", ");
+// Copied from MultiSelectDropdown on Create Engagement (without its "Add custom…" box): chips sit inside the trigger.
+const TitleMultiSelect = ({
+ options, selected, onChange, placeholder,
+}: {
+ options: string[]; selected: string[]; onChange: (v: string[]) => void; placeholder: string;
+}) => {
+ const [open, setOpen] = useState(false);
+ const ref = useRef<HTMLDivElement>(null);
+ useEffect(() => {
+  // Capture phase, so it still fires when a Radix Select/Popover swallows the event. Also closes on focus moving elsewhere.
+  const handler = (e: Event) => {
+   if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+  };
+  document.addEventListener("pointerdown", handler, true);
+  document.addEventListener("mousedown", handler, true);
+  document.addEventListener("focusin", handler);
+  return () => {
+   document.removeEventListener("pointerdown", handler, true);
+   document.removeEventListener("mousedown", handler, true);
+   document.removeEventListener("focusin", handler);
+  };
+ }, []);
+ const toggle = (u: string) => onChange(selected.includes(u) ? selected.filter(x => x !== u) : [...selected, u]);
+ // A title saved on the role that no team member holds any more stays listed so it can be unticked.
+ const all = [...options, ...selected.filter(u => !options.includes(u))];
+ return (
+  <div className="relative" ref={ref}>
+   <div
+    role="button" tabIndex={0} aria-haspopup="listbox" aria-expanded={open}
+    onClick={() => setOpen(o => !o)}
+    onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen(o => !o); } }}
+    className="input-double-border w-full min-h-9 px-3 py-1 text-sm text-left rounded-[10px] outline-none transition-all bg-white border border-[#C3CBD6] dark:border-[hsl(220_15%_30%)] dark:bg-card hover:border-[hsl(210_25%_75%)] dark:hover:border-[hsl(220_15%_40%)] flex items-center justify-between gap-2 cursor-pointer"
+   >
+    <span className="flex flex-wrap items-center gap-1 min-w-0">
+     {selected.length === 0 ? (
+      <span className="text-muted-foreground">{placeholder}</span>
+     ) : selected.map(u => (
+      <span key={u} className="inline-flex items-center gap-1 px-2 py-0.5 bg-primary/10 text-primary text-xs rounded-full">
+       {u}
+       <button type="button" aria-label={`Remove ${u}`}
+        onClick={e => { e.stopPropagation(); toggle(u); }}
+        className="hover:text-destructive transition-colors">
+        <X className="h-2.5 w-2.5" />
+       </button>
+      </span>
+     ))}
+    </span>
+    <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
+   </div>
+   {open && (
+    <div className="absolute z-50 top-full mt-1 left-0 right-0 bg-white dark:bg-card border border-border rounded-lg shadow-lg py-1 max-h-60 overflow-y-auto">
+     {all.length === 0 && <p className="px-3 py-2 text-sm text-muted-foreground">No titles found</p>}
+     {all.map(u => (
+      <button key={u} type="button" onClick={() => toggle(u)}
+       className="w-full px-3 py-2 text-sm text-left flex items-center gap-2.5 hover:bg-muted transition-colors">
+       <div className={`h-4 w-4 rounded border flex items-center justify-center shrink-0 transition-colors ${selected.includes(u) ? "bg-primary border-primary" : "border-border"}`}>
+        {selected.includes(u) && <Check className="h-2.5 w-2.5 text-white" />}
+       </div>
+       <span className={selected.includes(u) ? "text-foreground" : "text-muted-foreground"}>{u}</span>
+      </button>
+     ))}
+    </div>
+   )}
+  </div>
+ );
+};
 
 function RolesContent() {
  const roles = useRoles();
@@ -1888,28 +1952,31 @@ function RolesContent() {
  const [showErrors, setShowErrors] = useState(false);
  const [dragId, setDragId] = useState<string | null>(null);
  const [dropAt, setDropAt] = useState<{ id: string; side: "above" | "below" } | null>(null);
+ // Titles held by the firm's team members (distinct, no blanks or "-"), sorted.
+ const titleOptions = useMemo(() => Array.from(new Set(loadMembers().map(m => m.title.trim()).filter(t => t && t !== "-"))).sort((a, b) => a.localeCompare(b)), []);
 
  const editing = form?.id ? roles.find(r => r.id === form.id) : undefined;
 
- const openAdd = () => { setShowErrors(false); setForm({ id: null, name: "", rate: "", position: String(roles.length + 1), active: true, signoffLevel: "Preparer", appliesTo: [...ENGAGEMENT_TYPES], recommendedFor: [] }); };
- const openEdit = (r: Role) => { setShowErrors(false); setForm({ id: r.id, name: r.name, rate: String(r.defaultRate), position: String(r.order), active: r.active, signoffLevel: r.signoffLevel, appliesTo: r.appliesTo, recommendedFor: r.recommendedFor }); };
+ // Applies to / Recommended for are not edited here: a new role applies to every type and is recommended for none; an edit keeps what the role already has.
+ const openAdd = () => { setShowErrors(false); setForm({ id: null, name: "", rate: "", active: true, signoffLevel: "Preparer", allowedTitles: [] }); };
+ const openEdit = (r: Role) => { setShowErrors(false); setForm({ id: r.id, name: r.name, rate: r.defaultRate === 0 ? "" : String(r.defaultRate), active: r.active, signoffLevel: r.signoffLevel, allowedTitles: r.allowedTitles }); };
 
  const nameError = !form ? "" : !form.name.trim() ? "Required" : isRoleNameTaken(form.name, form.id ?? undefined) ? "A role with this name already exists" : "";
+ // The rate is optional: empty is stored as 0.
  const rateNum = form ? Number(form.rate) : NaN;
- const rateError = !form ? "" : form.rate.trim() === "" ? "Required" : !Number.isFinite(rateNum) || rateNum < 0 ? "Enter a valid rate" : "";
+ const rateError = !form || form.rate.trim() === "" ? "" : !Number.isFinite(rateNum) || rateNum < 0 ? "Enter a valid rate" : "";
 
  const save = () => {
   if (!form) return;
   setShowErrors(true);
   if (nameError || rateError) return;
-  const position = Number(form.position);
-  if (form.id) { updateRole(form.id, { name: form.name, defaultRate: rateNum, active: form.active, signoffLevel: form.signoffLevel, appliesTo: form.appliesTo, recommendedFor: form.recommendedFor }, position); toast.success("Role updated"); }
-  else { addRole({ name: form.name, defaultRate: rateNum, position, signoffLevel: form.signoffLevel, appliesTo: form.appliesTo, recommendedFor: form.recommendedFor }); toast.success("Role added"); }
+  if (form.id) { updateRole(form.id, { name: form.name, defaultRate: rateNum, active: form.active, signoffLevel: form.signoffLevel, allowedTitles: form.allowedTitles }); toast.success("Role updated"); }
+  else { addRole({ name: form.name, defaultRate: rateNum, signoffLevel: form.signoffLevel, allowedTitles: form.allowedTitles }); toast.success("Role added"); }
   setForm(null);
  };
 
  const onDropRow = () => {
-  if (dragId && dropAt && dragId !== dropAt.id) {
+  if (dragId && dropAt && dragId !== dropAt.id && !isLockedRole(dragId) && !isLockedRole(dropAt.id)) {
    const target = roles.find(r => r.id === dropAt.id);
    const from = roles.find(r => r.id === dragId);
    if (target && from) {
@@ -1953,23 +2020,10 @@ function RolesContent() {
        {showErrors && nameError && <p className="text-xs text-destructive">{nameError}</p>}
       </div>
       <div className="space-y-1.5">
-       <Label className="text-xs">Default hourly rate ($)</Label>
+       <Label className="text-xs">Hourly rate ($)</Label>
        <Input inputMode="decimal" value={form.rate} onChange={e => setForm({ ...form, rate: e.target.value })} placeholder="0.00" className={cn(showErrors && rateError && "!border-destructive")} />
        {showErrors && rateError && <p className="text-xs text-destructive">{rateError}</p>}
       </div>
-      <div className="space-y-1.5">
-       <Label className="text-xs">Position</Label>
-       <Select value={form.position} onValueChange={v => setForm({ ...form, position: v })}>
-        <SelectTrigger><SelectValue /></SelectTrigger>
-        <SelectContent>
-         {Array.from({ length: roles.length + (form.id ? 0 : 1) }, (_, i) => i + 1).map(n => (
-          <SelectItem key={n} value={String(n)}>{n}{!form.id && n === roles.length + 1 ? " (last)" : ""}</SelectItem>
-         ))}
-        </SelectContent>
-       </Select>
-      </div>
-     </div>
-     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
       <div className="space-y-1.5">
        <Label className="text-xs">Sign-off level</Label>
        <Select value={form.signoffLevel} onValueChange={v => setForm({ ...form, signoffLevel: v as SignoffLevel })}>
@@ -1980,36 +2034,8 @@ function RolesContent() {
        </Select>
       </div>
       <div className="space-y-1.5">
-       <Label className="text-xs">Applies to</Label>
-       <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-        {ENGAGEMENT_TYPES.map(t => (
-         <label key={t} className="flex items-center gap-2 text-sm cursor-pointer">
-          <Checkbox checked={form.appliesTo.includes(t)} onCheckedChange={v => setForm({
-           ...form,
-           appliesTo: v === true ? ENGAGEMENT_TYPES.filter(x => x === t || form.appliesTo.includes(x)) : form.appliesTo.filter(x => x !== t),
-           recommendedFor: v === true ? form.recommendedFor : form.recommendedFor.filter(x => x !== t),
-          })} />
-          {t}
-         </label>
-        ))}
-       </div>
-      </div>
-      <div className="space-y-1.5">
-       <Label className="text-xs">Recommended for</Label>
-       <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-        {ENGAGEMENT_TYPES.map(t => {
-         const applies = form.appliesTo.includes(t);
-         return (
-          <label key={t} className={cn("flex items-center gap-2 text-sm", applies ? "cursor-pointer" : "opacity-50 cursor-not-allowed")}>
-           <Checkbox disabled={!applies} checked={applies && form.recommendedFor.includes(t)} onCheckedChange={v => setForm({
-            ...form,
-            recommendedFor: v === true ? ENGAGEMENT_TYPES.filter(x => x === t || form.recommendedFor.includes(x)) : form.recommendedFor.filter(x => x !== t),
-           })} />
-           {t}
-          </label>
-         );
-        })}
-       </div>
+       <Label className="text-xs">Allowed titles</Label>
+       <TitleMultiSelect options={titleOptions} selected={form.allowedTitles} onChange={v => setForm({ ...form, allowedTitles: v })} placeholder="Any title" />
       </div>
      </div>
      {editing && (
@@ -2032,9 +2058,8 @@ function RolesContent() {
        <th className={cn(thCls, "w-20")}>Order</th>
        <th className={thCls}>Role</th>
        <th className={thCls}>Sign-off level</th>
-       <th className={thCls}>Default hourly rate ($)</th>
-       <th className={thCls}>Applies to</th>
-       <th className={thCls}>Recommended for</th>
+       <th className={thCls}>Allowed titles</th>
+       <th className={thCls}>Hourly rate ($)</th>
        <th className={thCls}>Status</th>
        {canEdit && <th className={cn(thCls, "text-center w-24")}>Actions</th>}
       </tr>
@@ -2042,6 +2067,7 @@ function RolesContent() {
      <tbody>
       {roles.map(r => {
        const off = !r.active;
+       const locked = isLockedRole(r.id);
        const above = dropAt?.id === r.id && dropAt.side === "above" && dragId !== r.id;
        const below = dropAt?.id === r.id && dropAt.side === "below" && dragId !== r.id;
        return (
@@ -2049,18 +2075,22 @@ function RolesContent() {
          key={r.id}
          onDragOver={e => {
           if (!dragId) return;
+          // Locked rows are not drop targets (nothing can go above or between them): no drop line, and the drop is refused.
+          if (locked) { if (dropAt) setDropAt(null); return; }
           e.preventDefault();
           const rect = e.currentTarget.getBoundingClientRect();
           const side = e.clientY < rect.top + rect.height / 2 ? "above" : "below";
           if (dropAt?.id !== r.id || dropAt.side !== side) setDropAt({ id: r.id, side });
          }}
-         onDrop={e => { e.preventDefault(); onDropRow(); }}
+         onDrop={e => { if (locked) return; e.preventDefault(); onDropRow(); }}
          className={cn("border-t border-border hover:bg-muted/10 transition-colors", dragId === r.id && "opacity-50")}
          style={above ? { boxShadow: "inset 0 2px 0 hsl(var(--primary))" } : below ? { boxShadow: "inset 0 -2px 0 hsl(var(--primary))" } : undefined}
         >
          <td className="px-2.5 py-2.5 whitespace-nowrap">
           <div className="flex items-center gap-1.5 text-muted-foreground">
-           {canEdit ? (
+           {canEdit && locked ? (
+            <Lock className="h-4 w-4" aria-label="Locked" />
+           ) : canEdit ? (
             <span
              draggable
              onDragStart={e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", r.id); setDragId(r.id); }}
@@ -2076,35 +2106,36 @@ function RolesContent() {
          </td>
          <td className={cn("px-2.5 py-2.5 whitespace-nowrap text-foreground", off && "opacity-50")}>{r.name}</td>
          <td className={cn("px-2.5 py-2.5 whitespace-nowrap text-foreground", off && "opacity-50")}>{r.signoffLevel}</td>
-         <td className={cn("px-2.5 py-2.5 whitespace-nowrap text-foreground", off && "opacity-50")}>{r.defaultRate.toFixed(2)}</td>
-         <td className={cn("px-2.5 py-2.5 whitespace-nowrap text-foreground", off && "opacity-50")}>{typesLabel(r.appliesTo)}</td>
-         <td className={cn("px-2.5 py-2.5 whitespace-nowrap text-foreground", off && "opacity-50")}>{typesLabel(r.recommendedFor)}</td>
+         <td className={cn("px-2.5 py-2.5 text-foreground", off && "opacity-50")}>{r.allowedTitles.length ? r.allowedTitles.join(", ") : "Any"}</td>
+         <td className={cn("px-2.5 py-2.5 whitespace-nowrap text-foreground", off && "opacity-50")}>{r.defaultRate === 0 ? "—" : r.defaultRate.toFixed(2)}</td>
          <td className="px-2.5 py-2.5 whitespace-nowrap">
           <Badge variant={off ? "secondary" : "accepted"}>{off ? "Inactive" : "Active"}</Badge>
          </td>
          {canEdit && (
           <td className="px-2.5 py-2.5 text-center">
-           <div className="flex items-center justify-center gap-1">
-            <button type="button" className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors" aria-label={`Edit ${r.name}`} onClick={() => openEdit(r)}>
-             <Pencil className="h-4 w-4" />
-            </button>
-            {rolesInUse.has(r.name) ? (
-             <Tooltip>
-              <TooltipTrigger asChild>
-               <span tabIndex={0} className="inline-flex">
-                <button type="button" disabled className="p-1 rounded text-muted-foreground opacity-40 cursor-not-allowed" aria-label={`Delete ${r.name}`}>
-                 <Trash2 className="h-4 w-4" />
-                </button>
-               </span>
-              </TooltipTrigger>
-              <TooltipContent>In use on engagements, deactivate instead</TooltipContent>
-             </Tooltip>
-            ) : (
-             <button type="button" className="p-1 rounded text-muted-foreground hover:text-destructive hover:bg-muted transition-colors" aria-label={`Delete ${r.name}`} onClick={() => setDeleteTarget(r)}>
-              <Trash2 className="h-4 w-4" />
+           {!locked && (
+            <div className="flex items-center justify-center gap-1">
+             <button type="button" className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors" aria-label={`Edit ${r.name}`} onClick={() => openEdit(r)}>
+              <Pencil className="h-4 w-4" />
              </button>
-            )}
-           </div>
+             {rolesInUse.has(r.name) ? (
+              <Tooltip>
+               <TooltipTrigger asChild>
+                <span tabIndex={0} className="inline-flex">
+                 <button type="button" disabled className="p-1 rounded text-muted-foreground opacity-40 cursor-not-allowed" aria-label={`Delete ${r.name}`}>
+                  <Trash2 className="h-4 w-4" />
+                 </button>
+                </span>
+               </TooltipTrigger>
+               <TooltipContent>In use on engagements, deactivate instead</TooltipContent>
+              </Tooltip>
+             ) : (
+              <button type="button" className="p-1 rounded text-muted-foreground hover:text-destructive hover:bg-muted transition-colors" aria-label={`Delete ${r.name}`} onClick={() => setDeleteTarget(r)}>
+               <Trash2 className="h-4 w-4" />
+              </button>
+             )}
+            </div>
+           )}
           </td>
          )}
         </tr>
