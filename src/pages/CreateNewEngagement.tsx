@@ -9,7 +9,6 @@ import xeroLogoFull from "@/assets/xero-logo-full.svg";
 import {
   ArrowLeft, Briefcase, Calendar, Users, Plus, Pencil, Trash2,
   Search, ExternalLink, X, Settings2, Check, UserPlus, User, AlertTriangle, Info,
-  ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -104,21 +103,6 @@ const ENGAGEMENT_TYPES = [
 // Same options as CreateNewEngagementV3.tsx
 const DELIVERABLE_NAME_OPTIONS = ["Both — from client default", "Legal name", "Operating name"];
 
-// Contextual help for fields that have it, shown in the right-hand panel (inline under the field's section below lg).
-// To give another field a panel: add an entry here, an info button on the field (InlineRow labelAfter), and an entry in
-// infoValues in the component. `options` are the field's choices; the one matching the field's current value is highlighted.
-type FieldInfo = { title: string; section: string; options: { value: string; text: string }[] };
-const FIELD_INFO: Record<string, FieldInfo> = {
-  purpose: {
-    title: "Purpose of the financial statements",
-    section: "details",
-    options: [
-      { value: "General purpose", text: "Prepared under the standard reporting framework for a broad range of users." },
-      { value: "Special purpose", text: "Prepared for a specific use. A separate report may be needed, and checklists and reports can differ." },
-    ],
-  },
-};
-
 const ACCOUNTING_FRAMEWORKS = [
   "ASPE — Canadian Accounting Standards for Private Enterprises",
   "IFRS — International Financial Reporting Standards",
@@ -207,57 +191,34 @@ const uid = () => String(++_uid);
 
 const ic = "input-double-border w-full h-9 px-3 py-2 text-sm text-foreground rounded-[10px] outline-none transition-all duration-200 bg-white border border-[#C3CBD6] dark:border-[hsl(220_15%_30%)] dark:bg-card hover:border-[hsl(210_25%_75%)] dark:hover:border-[hsl(220_15%_40%)]";
 
-// `labelAfter` sits right after the label (and its required star), e.g. an info button.
-const InlineRow = ({ label, required, labelAfter, children }: { label: string; required?: boolean; labelAfter?: React.ReactNode; children: React.ReactNode }) => (
+const InlineRow = ({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) => (
   <div className="flex items-center gap-4 py-2.5">
     <span className="text-sm text-foreground w-44 shrink-0">
-      {label}{required && <span className="text-destructive ml-0.5">*</span>}{labelAfter}
+      {label}{required && <span className="text-destructive ml-0.5">*</span>}
     </span>
     <div className="flex-1 min-w-0 max-w-sm">{children}</div>
   </div>
 );
 
-// `collapsible`: the header row toggles the card body (open by default; same chevron as the Templates sections). The title
-// button is the accessible toggle and fills the row up to the header actions (headerRight), which are not part of it; the
-// chevron button at the far right only widens the click target.
 const SectionCard = ({
-  icon, title, children, badge, headerRight, collapsible = false,
+  icon, title, children, badge, headerRight,
 }: {
   icon: React.ReactNode;
   title: string;
   children: React.ReactNode;
   badge?: string;
   headerRight?: React.ReactNode;
-  collapsible?: boolean;
-}) => {
-  const [open, setOpen] = useState(true);
-  const toggle = () => setOpen(o => !o);
-  const heading = (
-    <>
+}) => (
+  <div className="bg-card rounded-lg shadow-sm p-6 border border-border">
+    <div className="flex items-center gap-2 mb-5">
       <span className="text-primary">{icon}</span>
       <h2 className="text-base font-semibold text-foreground">{title}</h2>
       {badge && <span className="text-xs px-2 py-0.5 bg-muted text-muted-foreground rounded-full">{badge}</span>}
-    </>
-  );
-  return (
-    <div className="bg-card rounded-lg shadow-sm p-6 border border-border">
-      <div className={`flex items-center gap-2 ${collapsible && !open ? "" : "mb-5"}`}>
-        {collapsible ? (
-          <button type="button" aria-expanded={open} onClick={toggle} className="flex flex-1 items-center gap-2 text-left select-none">
-            {heading}
-          </button>
-        ) : heading}
-        {headerRight && <div className="ml-auto">{headerRight}</div>}
-        {collapsible && (
-          <button type="button" tabIndex={-1} aria-hidden="true" onClick={toggle}>
-            <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${open ? "rotate-0" : "-rotate-90"}`} />
-          </button>
-        )}
-      </div>
-      {(!collapsible || open) && children}
+      {headerRight && <div className="ml-auto">{headerRight}</div>}
     </div>
-  );
-};
+    {children}
+  </div>
+);
 
 interface TeamMember {
   id: string;
@@ -491,7 +452,7 @@ export default function CreateNewEngagement() {
   const [engagementType, setEngagementType] = useState("");
 
   // CLIENT_DATA mirrors three clients and has no NAICS or industry description, so those two come from the stored client
-  // record (same lookup as Edit client). The Industry row then follows the Clients grid's order: NAICS, description, type.
+  // record (same lookup as Edit client). The industry in the client bar then follows the Clients grid's order: NAICS, description, type.
   const storedClient = useMemo(() => {
     const base = CLIENT_DATA[clientName];
     return base ? loadClients().find(c => c.entityName === clientName || c.legalEntityName === clientName || c.legalEntityName === base.entityLegalName) : undefined;
@@ -512,14 +473,11 @@ export default function CreateNewEngagement() {
   // Same types and defaults as CreateNewEngagementV3.tsx
   const [purpose, setPurpose] = useState<"General purpose" | "Special purpose">("General purpose");
   const [deliverableName, setDeliverableName] = useState("Both — from client default");
-  // Field whose info panel is open (key of FIELD_INFO), or null
-  const [infoField, setInfoField] = useState<string | null>(null);
 
   // Section 3: Audit Configuration
   const [condensedForms, setCondensedForms] = useState(false); // "Audit type" in Engagement Details: Condensed = true
   const [firstYearAudit, setFirstYearAudit] = useState(false);
   const [sevenSixteenConsented, setSevenSixteenConsented] = useState<boolean>(false);
-  const [auditConfigOpen, setAuditConfigOpen] = useState(true);
 
   // Section 4: Engagement Period
   const [periodType, setPeriodType] = useState("Full year");
@@ -688,7 +646,7 @@ export default function CreateNewEngagement() {
   const cyIsFutureYearEnd = isFutureYearEnd(currentYearEnd);
   const cyRowIsSource = !isPartialYear && !!activeProvider && !!yearSources[0]?.startsWith("source:");
 
-  // Client Information > Fiscal year-end: "Mon D" from the Current Year end, "—" when that date is not complete (same logic as CreateNewEngagementV3.tsx)
+  // Client bar > Fiscal year-end: "Mon D" from the Current Year end, "—" when that date is not complete (same logic as CreateNewEngagementV3.tsx)
   const fyeParts = currentYearEnd.split("/");
   const fye = fyeParts.length === 3 && MONTHS_SHORT[parseInt(fyeParts[0]) - 1] ? `${MONTHS_SHORT[parseInt(fyeParts[0]) - 1]} ${parseInt(fyeParts[1])}` : "—";
 
@@ -822,35 +780,9 @@ export default function CreateNewEngagement() {
     navigate("/engagements");
   };
 
-  // Info panel for the open field (see FIELD_INFO): a side column on lg+, inline under the field's section below lg.
-  // infoValues holds each field's current value, which picks the highlighted option.
-  const infoValues: Record<string, string> = { purpose };
-  const activeInfo = infoField ? FIELD_INFO[infoField] : null;
-  const activeInfoValue = infoField ? infoValues[infoField] : undefined;
-  const infoPanel = activeInfo && (
-    <div className="bg-card rounded-lg shadow-sm p-6 border border-border">
-      <div className="flex items-center gap-2 mb-5">
-        <h2 className="text-base font-semibold text-foreground">{activeInfo.title}</h2>
-        <button type="button" aria-label="Close" onClick={() => setInfoField(null)} className="ml-auto text-muted-foreground hover:text-foreground">
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-      <div className="flex flex-col gap-3">
-        {activeInfo.options.map(o => (
-          <div key={o.value} className={`rounded-lg border p-3 text-sm ${o.value === activeInfoValue ? "border-primary" : "border-border"}`}>
-            <span className="font-medium text-foreground">{o.value}</span>
-            <span className="text-muted-foreground"> — {o.text}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-
   return (
     <Layout title="Create Engagement">
-      {/* No overflow-y-auto on this wrapper: it never scrolls (the layout's <main> does), but it would still become the
-          scroll container the sticky info panel measures against, and the panel could not stay in view while scrolling. */}
-      <div className="flex-1 bg-background">
+      <div className="flex-1 overflow-y-auto bg-background">
         <div className="p-6">
           <div className="flex items-center gap-3 mb-6">
             <button
@@ -862,12 +794,10 @@ export default function CreateNewEngagement() {
             </button>
           </div>
 
-          {/* Two columns on lg+: the form and, while a field's info is open, the info panel */}
-          <div className="lg:flex lg:items-start lg:gap-6">
-          <div className="flex flex-col gap-5 lg:flex-1 lg:min-w-0">
+          <div className="flex flex-col gap-5">
 
-            {/* SECTION 1: CLIENT INFORMATION — always visible */}
-            <SectionCard icon={<User className="h-5 w-5" />} title="Client Information" collapsible>
+            {/* SECTION 1: CLIENT — Client Name only, then the client information bar */}
+            <SectionCard icon={<User className="h-5 w-5" />} title="Client">
               <InlineRow label="Client Name" required>
                 <Select value={clientName} onValueChange={setClientName}>
                   <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Select client" /></SelectTrigger>
@@ -876,54 +806,58 @@ export default function CreateNewEngagement() {
                   </SelectContent>
                 </Select>
               </InlineRow>
-
-              {clientName && clientInfo && (
-                <div className="mt-1 pt-1 border-t border-border/40">
-                  <InlineRow label="Entity legal name"><span className="text-sm text-foreground">{clientInfo.entityLegalName}</span></InlineRow>
-                  <InlineRow label="Entity type"><span className="text-sm text-foreground">{clientInfo.entityType}</span></InlineRow>
-                  <InlineRow label="Client country"><span className="text-sm text-foreground">{clientInfo.clientCountry === "ca" ? "🇨🇦 Canada" : "🇺🇸 United States"}</span></InlineRow>
-                  <InlineRow label="Industry"><span className="text-sm text-foreground">{clientInfo.naics || clientInfo.industryDescription || clientInfo.industryType || "—"}</span></InlineRow>
-                  <InlineRow label="Fiscal year-end"><span className="text-sm text-foreground">{fye}</span></InlineRow>
-                  <InlineRow label="Contact person"><span className="text-sm text-foreground">{clientInfo.contactPerson}</span></InlineRow>
-                  <InlineRow label="Engagement partner"><span className="text-sm text-link font-medium cursor-pointer hover:underline">{clientInfo.engagementPartner}</span></InlineRow>
-                  <InlineRow label="Integrations">
-                    <div className="flex items-center gap-1.5">
-                      {clientInfo.integrations.includes("quickbooks") && <img src={intuitQuickbooksLogo} alt="QuickBooks" className="h-5 object-contain" />}
-                    </div>
-                  </InlineRow>
-                  <InlineRow label="Business phone"><span className="text-sm text-foreground">{clientInfo.businessPhone}</span></InlineRow>
-                  <InlineRow label="Cell phone"><span className="text-sm text-foreground">{clientInfo.cellPhone}</span></InlineRow>
-                  <InlineRow label="Quebec personal info">
-                    <span className={`text-sm font-medium ${clientInfo.hasQuebecPersonalInfo ? "text-amber-600" : "text-muted-foreground"}`}>
-                      {clientInfo.hasQuebecPersonalInfo ? "Yes" : "No"}
-                    </span>
-                  </InlineRow>
-                  <InlineRow label="US taxpayer">
-                    <span className={`text-sm font-medium ${clientInfo.isUsTaxpayer ? "text-amber-600" : "text-muted-foreground"}`}>
-                      {clientInfo.isUsTaxpayer ? "Yes" : "No"}
-                    </span>
-                  </InlineRow>
-                  <div className="flex justify-end pt-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => {
-                        // Same lookup as CreateNewEngagementV3.tsx, run on click instead of on every render
-                        const clientRecord = loadClients().find(c => c.entityName === clientName || c.legalEntityName === clientName || c.legalEntityName === clientInfo?.entityLegalName);
-                        navigate(clientRecord ? `/clients/${clientRecord.id}` : "/clients");
-                      }}
-                      className="h-9 px-3 gap-1.5 text-sm"
-                    >
-                      Edit client <ExternalLink className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </div>
-              )}
             </SectionCard>
+
+            {clientName && (() => {
+              const dash = "—";
+              const val = (v?: string | null) => (v && v.trim() && v.trim() !== "-" ? v : dash);
+              const countryLabel = clientInfo ? (clientInfo.clientCountry === "ca" ? "Canada" : "United States") : dash;
+              const sub = [clientInfo?.entityType, clientInfo ? countryLabel : undefined, clientInfo?.naics || clientInfo?.industryDescription || clientInfo?.industryType].filter(Boolean).join(" · ") || dash;
+              const Item = ({ label, children }: { label: string; children: React.ReactNode }) => (
+                <div className="min-w-0">
+                  <div className="text-xs text-muted-foreground">{label}</div>
+                  <div className="text-sm text-foreground">{children}</div>
+                </div>
+              );
+              return (
+                <div className="rounded-lg border border-border bg-muted/40 px-5 py-4 flex flex-wrap items-start gap-x-8 gap-y-3">
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-foreground">{clientInfo?.entityLegalName || clientName}</div>
+                    <div className="text-xs text-muted-foreground">{sub}</div>
+                  </div>
+                  <Item label="Fiscal year-end">{fye}</Item>
+                  <Item label="Contact person">{val(clientInfo?.contactPerson)}</Item>
+                  <Item label="Engagement partner">
+                    {clientInfo?.engagementPartner ? <span className="text-link font-medium">{clientInfo.engagementPartner}</span> : dash}
+                  </Item>
+                  <Item label="Data">
+                    {clientInfo?.integrations.includes("quickbooks")
+                      ? <img src={intuitQuickbooksLogo} alt="QuickBooks" className="h-5 object-contain" />
+                      : "Not connected"}
+                  </Item>
+                  <Item label="Business phone">{val(clientInfo?.businessPhone)}</Item>
+                  <Item label="Flags">
+                    {clientInfo ? `QC info: ${clientInfo.hasQuebecPersonalInfo ? "Yes" : "No"} · US taxpayer: ${clientInfo.isUsTaxpayer ? "Yes" : "No"}` : dash}
+                  </Item>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      // Same lookup as CreateNewEngagementV3.tsx, run on click instead of on every render
+                      const clientRecord = loadClients().find(c => c.entityName === clientName || c.legalEntityName === clientName || c.legalEntityName === clientInfo?.entityLegalName);
+                      navigate(clientRecord ? `/clients/${clientRecord.id}` : "/clients");
+                    }}
+                    className="ml-auto self-center h-9 px-3 gap-1.5 text-sm"
+                  >
+                    Edit client <ExternalLink className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              );
+            })()}
 
             {/* SECTION 2: ENGAGEMENT DETAILS — gated on client */}
             {showDetails && (
-              <SectionCard icon={<Briefcase className="h-5 w-5" />} title="Engagement Details" collapsible>
+              <SectionCard icon={<Briefcase className="h-5 w-5" />} title="Engagement Details">
                 <InlineRow label="Engagement Type" required>
                   <Select value={engagementType} onValueChange={handleEngagementTypeChange}>
                     <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Select engagement type" /></SelectTrigger>
@@ -970,15 +904,8 @@ export default function CreateNewEngagement() {
                         </SelectContent>
                       </Select>
                     </InlineRow>
-                    <InlineRow
-                      label="Purpose of the financial statements"
-                      labelAfter={
-                        <button type="button" aria-label="About this field" onClick={() => setInfoField("purpose")} className="ml-1 inline-flex align-middle text-muted-foreground hover:text-foreground">
-                          <Info className="h-3.5 w-3.5" />
-                        </button>
-                      }
-                    >
-                      <Select value={purpose} onValueChange={v => { setPurpose(v as "General purpose" | "Special purpose"); setInfoField("purpose"); }}>
+                    <InlineRow label="Purpose of the financial statements">
+                      <Select value={purpose} onValueChange={v => setPurpose(v as "General purpose" | "Special purpose")}>
                         <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="General purpose">General purpose</SelectItem>
@@ -1009,21 +936,17 @@ export default function CreateNewEngagement() {
               </SectionCard>
             )}
 
-            {/* Info panel for a field in Engagement Details: inline here below lg, in the side column on lg+ */}
-            {infoField && FIELD_INFO[infoField]?.section === "details" && <div className="lg:hidden">{infoPanel}</div>}
-
             {/* SECTION 3: AUDIT CONFIGURATION — gated on isAudit + showDetails + type selected, and only for a client with
                 compliance requirements (US taxpayer or Quebec personal info) */}
             {isAudit && showDetails && engagementType !== "" && (clientInfo?.isUsTaxpayer || clientInfo?.hasQuebecPersonalInfo) && (
               <div className="bg-card rounded-lg border border-border shadow-sm overflow-hidden">
-                <div className={`px-5 py-4 bg-muted/30 ${auditConfigOpen ? "border-b border-border" : ""}`}>
-                  <button type="button" aria-expanded={auditConfigOpen} onClick={() => setAuditConfigOpen(o => !o)} className="flex w-full items-center gap-2 text-left select-none">
+                <div className="px-5 py-4 border-b border-border bg-muted/30">
+                  <div className="flex items-center gap-2">
                     <Settings2 className="h-4 w-4 text-primary" />
                     <h3 className="text-sm font-semibold text-foreground">Audit Configuration</h3>
-                    <ChevronDown className={`ml-auto h-4 w-4 text-muted-foreground transition-transform ${auditConfigOpen ? "rotate-0" : "-rotate-90"}`} />
-                  </button>
+                  </div>
                 </div>
-                {auditConfigOpen && (engagementDetailsValid ? (
+                {engagementDetailsValid ? (
                   <div>
                     {(clientInfo?.isUsTaxpayer || clientInfo?.hasQuebecPersonalInfo) && (
                       <div className="px-5 pt-4 pb-3 border-b border-border/30 space-y-3">
@@ -1077,13 +1000,13 @@ export default function CreateNewEngagement() {
                   <div className="px-5 py-8 text-center">
                     <p className="text-xs text-muted-foreground italic">Complete the engagement details to unlock configuration options.</p>
                   </div>
-                ))}
+                )}
               </div>
             )}
 
             {/* SECTION 4: ENGAGEMENT PERIOD — gated on showDetails + type selected */}
             {showDetails && engagementType !== "" && (
-              <SectionCard icon={<Calendar className="h-5 w-5" />} title="Engagement Period" collapsible>
+              <SectionCard icon={<Calendar className="h-5 w-5" />} title="Engagement Period">
                 {/* Source Data status (TB also shows a "Previous · Disconnected" badge here; intentionally skipped) */}
                 <div className="mt-3 pb-4 mb-2 border-b border-border/50 flex items-center gap-4">
                   <span className="text-sm text-foreground w-[160px] shrink-0">Source Data</span>
@@ -1188,7 +1111,6 @@ export default function CreateNewEngagement() {
               <SectionCard
                 icon={<Users className="h-5 w-5" />}
                 title="Assigned team"
-                collapsible
                 badge={`${teamMembers.length + recommendedPending.length} User`}
                 headerRight={
                   <div className="flex items-center gap-2">
@@ -1280,13 +1202,6 @@ export default function CreateNewEngagement() {
               </SectionCard>
             )}
 
-          </div>
-
-          {infoField && (
-            <aside className="hidden lg:block w-80 shrink-0 sticky top-6">
-              {infoPanel}
-            </aside>
-          )}
           </div>
 
           <TemplatePickerPanel
