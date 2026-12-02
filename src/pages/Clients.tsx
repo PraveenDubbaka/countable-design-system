@@ -22,8 +22,9 @@ function Highlight({ text, query }: { text: string; query: string }) {
 }
 import { useNavigate, Link } from "react-router-dom";
 import { toast } from "sonner";
-import { Search, ChevronDown, Columns3, Pencil, Trash2, Download, Mail, ClipboardPlus, UserPlus, RefreshCw, Users, UserX, UserCheck, Clock, UsersRound, Globe2, ListFilter, Check } from "lucide-react";
+import { Search, ChevronDown, Pencil, Trash2, Download, Mail, ClipboardPlus, UserPlus, RefreshCw, Users, UserX, UserCheck, Clock, UsersRound, Globe2, ListFilter, Check } from "lucide-react";
 import { ExpandableIconButton } from "@/components/ui/expandable-icon-button";
+import { ManageGridPopover } from "@/components/ManageGridPopover";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -145,6 +146,9 @@ type ClientColumn = {
  header?: React.ReactNode;
  cell: (client: Client) => React.ReactNode;
 };
+
+// The unique-ID column: always shown, cannot be hidden in Manage grid.
+const LOCKED_COLUMNS = ["clientId"];
 
 export default function Clients() {
  const navigate = useNavigate();
@@ -331,10 +335,10 @@ export default function Clients() {
  ];
 
  const layout = useColumnLayout("clients-columns-v1", columns.map(c => c.id));
- const { columnOrder, hiddenColumns, toggleColumn } = layout;
+ const { columnOrder, hiddenColumns } = layout;
 
  const visibleColumns = columnOrder
-  .filter(id => !hiddenColumns.has(id))
+  .filter(id => LOCKED_COLUMNS.includes(id) || !hiddenColumns.has(id))
   .map(id => columns.find(c => c.id === id))
   .filter((c): c is ClientColumn => !!c);
 
@@ -464,25 +468,7 @@ export default function Clients() {
  </Popover>
  {canSendInvites() && <ExpandableIconButton variant="secondary" icon={<Mail className="h-4 w-4" />} label="Invite All" />}
  <ExpandableIconButton variant="secondary" icon={<Download className="h-4 w-4" />} label="Export" />
- <Popover>
- <PopoverTrigger asChild>
- <ExpandableIconButton variant="secondary" icon={<Columns3 className="h-4 w-4" />} label="Columns" />
- </PopoverTrigger>
- <PopoverContent className="p-1 bg-card min-w-max max-h-[70vh] overflow-y-auto" align="end">
-  {columnOrder.map(id => {
-   const col = columns.find(c => c.id === id);
-   if (!col) return null;
-   return (
-    <div key={id} className="flex items-center gap-2 px-2.5 py-1.5 text-xs rounded hover:bg-muted transition-colors">
-     <label className="flex flex-1 items-center gap-2 cursor-pointer whitespace-nowrap text-foreground">
-      <Checkbox checked={!hiddenColumns.has(id)} onCheckedChange={() => toggleColumn(id)} />
-      {col.label}
-     </label>
-    </div>
-   );
-  })}
- </PopoverContent>
- </Popover>
+ <ManageGridPopover layout={layout} columns={columns} lockedIds={LOCKED_COLUMNS} />
  <div className="relative">
  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
  <Input placeholder="Search" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 w-44 h-9 text-sm" />

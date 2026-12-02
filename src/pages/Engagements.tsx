@@ -22,13 +22,12 @@ import { useNavigate } from "react-router-dom";
 import { useEngagements } from "@/store/EngagementsContext";
 import { toast } from "sonner";
 import type { EngagementRecord } from "@/store/engagementsStore";
-import { Search, ChevronDown, ChevronUp, Columns3, Pencil, Trash2, Download, Briefcase, Loader, CheckCircle2, Archive, X, Mail, Phone } from "lucide-react";
+import { Search, ChevronDown, ChevronUp, Pencil, Trash2, Download, Briefcase, Loader, CheckCircle2, Archive, X, Mail, Phone } from "lucide-react";
 import { ExpandableIconButton } from "@/components/ui/expandable-icon-button";
+import { ManageGridPopover } from "@/components/ManageGridPopover";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -135,6 +134,9 @@ type EngagementColumn = {
  headerClassName?: string;
  cell: (engagement: EngagementRecord) => React.ReactNode;
 };
+
+// The unique-ID column: always shown, cannot be hidden in Manage grid.
+const LOCKED_COLUMNS = ["engagementId"];
 
 const filterPeriodOptions = [
  "Last 6 Month Engagements",
@@ -268,10 +270,10 @@ export default function Engagements() {
  ].filter(c => SHOW_REGION_LABELS || c.id !== "cell"); // the Cell (data residency) column is hidden with the region labels
 
  const layout = useColumnLayout("engagements-columns-v1", columns.map(c => c.id));
- const { columnOrder, hiddenColumns, toggleColumn } = layout;
+ const { columnOrder, hiddenColumns } = layout;
 
  const visibleColumns = columnOrder
-  .filter(id => !hiddenColumns.has(id))
+  .filter(id => LOCKED_COLUMNS.includes(id) || !hiddenColumns.has(id))
   .map(id => columns.find(c => c.id === id))
   .filter((c): c is EngagementColumn => !!c);
 
@@ -339,25 +341,7 @@ export default function Engagements() {
  </DropdownMenuContent>
  </DropdownMenu>
  <div className="flex items-center gap-2">
- <Popover>
- <PopoverTrigger asChild>
- <ExpandableIconButton variant="secondary" icon={<Columns3 className="h-4 w-4" />} label="Columns" />
- </PopoverTrigger>
- <PopoverContent className="p-1 bg-card min-w-max max-h-[70vh] overflow-y-auto" align="end">
-  {columnOrder.map(id => {
-   const col = columns.find(c => c.id === id);
-   if (!col) return null;
-   return (
-    <div key={id} className="flex items-center gap-2 px-2.5 py-1.5 text-xs rounded hover:bg-muted transition-colors">
-     <label className="flex flex-1 items-center gap-2 cursor-pointer whitespace-nowrap text-foreground">
-      <Checkbox checked={!hiddenColumns.has(id)} onCheckedChange={() => toggleColumn(id)} />
-      {col.label}
-     </label>
-    </div>
-   );
-  })}
- </PopoverContent>
- </Popover>
+ <ManageGridPopover layout={layout} columns={columns} lockedIds={LOCKED_COLUMNS} />
  <div className="relative">
  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground icon-search" />
  <Input

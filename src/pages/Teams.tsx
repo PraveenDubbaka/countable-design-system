@@ -1,13 +1,13 @@
 import React, { useMemo, useState } from "react";
 import { useColumnLayout, DraggableTh } from "@/hooks/useColumnLayout";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
-import { Search, ChevronDown, Columns3, Pencil, Trash2, Mail, UserPlus, Users, UserCheck, ShieldCheck, UsersRound, KeyRound } from "lucide-react";
+import { Search, ChevronDown, Pencil, Trash2, Mail, UserPlus, Users, UserCheck, ShieldCheck, UsersRound, KeyRound } from "lucide-react";
 import { ExpandableIconButton } from "@/components/ui/expandable-icon-button";
+import { ManageGridPopover } from "@/components/ManageGridPopover";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Layout } from "@/components/Layout";
 import { StyledCard } from "@/components/ui/card";
@@ -66,6 +66,9 @@ type TeamColumn = {
  label: string;
  cell: (member: TeamMember) => React.ReactNode;
 };
+
+// The unique-ID column: always shown, cannot be hidden in Manage grid.
+const LOCKED_COLUMNS = ["memberId"];
 
 // The member types live with the data (src/data/teamMembersData.ts); AddTeamMember.tsx still imports them from here.
 export type { TeamMember, TeamMemberRow } from "@/data/teamMembersData";
@@ -188,10 +191,10 @@ export default function Teams() {
  ];
 
  const layout = useColumnLayout("teams-columns-v1", columns.map(c => c.id));
- const { columnOrder, hiddenColumns, toggleColumn } = layout;
+ const { columnOrder, hiddenColumns } = layout;
 
  const visibleColumns = columnOrder
-  .filter(id => !hiddenColumns.has(id))
+  .filter(id => LOCKED_COLUMNS.includes(id) || !hiddenColumns.has(id))
   .map(id => columns.find(c => c.id === id))
   .filter((c): c is TeamColumn => !!c);
 
@@ -265,25 +268,7 @@ export default function Teams() {
  icon={<KeyRound className="h-4 w-4" />}
  label="Reset 2 FA"
  />
- <Popover>
- <PopoverTrigger asChild>
- <ExpandableIconButton variant="secondary" icon={<Columns3 className="h-4 w-4" />} label="Columns" />
- </PopoverTrigger>
- <PopoverContent className="p-1 bg-card min-w-max max-h-[70vh] overflow-y-auto" align="end">
-  {columnOrder.map(id => {
-   const col = columns.find(c => c.id === id);
-   if (!col) return null;
-   return (
-    <div key={id} className="flex items-center gap-2 px-2.5 py-1.5 text-xs rounded hover:bg-muted transition-colors">
-     <label className="flex flex-1 items-center gap-2 cursor-pointer whitespace-nowrap text-foreground">
-      <Checkbox checked={!hiddenColumns.has(id)} onCheckedChange={() => toggleColumn(id)} />
-      {col.label}
-     </label>
-    </div>
-   );
-  })}
- </PopoverContent>
- </Popover>
+ <ManageGridPopover layout={layout} columns={columns} lockedIds={LOCKED_COLUMNS} />
  <div className="relative">
  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
  <Input

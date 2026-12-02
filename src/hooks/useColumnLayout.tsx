@@ -44,6 +44,12 @@ export function useColumnLayout(storageKey: string, ids: string[]) {
     return next;
   }), []);
 
+  // Replaces order and visibility in one update (the "Manage grid" panel's Save), checked the same way as the initial load.
+  const applyLayout = useCallback((order: string[], hidden: Set<string>) => {
+    setColumnOrder(reconcile(order, idsRef.current));
+    setHiddenColumns(new Set([...hidden].filter(id => idsRef.current.includes(id))));
+  }, []);
+
   const moveTo = useCallback((from: string, target: string, side: "left" | "right") => setColumnOrder(prev => {
     if (from === target) return prev;
     const without = prev.filter(id => id !== from);
@@ -55,7 +61,7 @@ export function useColumnLayout(storageKey: string, ids: string[]) {
 
   const endDrag = useCallback(() => { setDragId(null); setDrop(null); }, []);
 
-  return { columnOrder, hiddenColumns, toggleColumn, dragId, drop, setDragId, setDrop, moveTo, endDrag };
+  return { columnOrder, hiddenColumns, toggleColumn, applyLayout, dragId, drop, setDragId, setDrop, moveTo, endDrag };
 }
 
 export type ColumnLayout = ReturnType<typeof useColumnLayout>;
