@@ -48,7 +48,7 @@ export interface Client {
  mailingSame?: boolean;
  mailingAddress?: { line1: string; line2: string; city: string; region: string; postal: string };
  website?: string;
- people?: { id: string; name: string; title: string; roles: string[]; email: string; phone: string; portalAccess: boolean; userType?: "internal" | "external"; access?: "admin" | "normal" }[];
+ people?: { id: string; name: string; firstName?: string; lastName?: string; title: string; roles: string[]; email: string; phone: string; portalAccess: boolean; userType?: "internal" | "external"; access?: "admin" | "user" | "normal" }[];
 }
 
 export const clientsData: Client[] = [

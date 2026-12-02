@@ -15,7 +15,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { SourceConnectionModal, type ModalProvider } from "@/components/SourceConnectionModal";
-import { loadClientGroups, saveClientGroups, loadClients, saveClients, SEED_GROUPS, type Client } from "@/data/clientsData";
+import { loadClientGroups, saveClientGroups, loadClients, saveClients, SEED_GROUPS } from "@/data/clientsData";
 import { REGION_OPTIONS } from "@/data/regionOptions";
 
 // Shared primitives mirrored from AddNewClient.tsx — keep in sync
@@ -728,7 +728,7 @@ const PersonEditRow = ({
       </Select>
     </td>
     <td className="px-4 py-2"><Switch checked={draft.portalAccess} onCheckedChange={v => onChange({ ...draft, portalAccess: v })} /></td>
-    <td className="px-4 py-2">
+    <td className="sticky right-0 z-10 bg-card bg-[linear-gradient(hsl(var(--primary)/0.03),hsl(var(--primary)/0.03))] dark:bg-[linear-gradient(hsl(var(--primary)/0.05),hsl(var(--primary)/0.05))] shadow-[inset_1px_0_0_hsl(var(--border)/0.4)] px-4 py-2">
       <div className="flex items-center gap-0.5">
         <button type="button" aria-label="Confirm" onClick={onConfirm} disabled={!draft.firstName.trim() || !draft.lastName.trim() || !draft.title.trim() || !draft.email.trim()}
           className="p-1.5 hover:bg-muted rounded-lg transition-colors text-green-600 dark:text-green-400 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent">
@@ -928,6 +928,8 @@ export default function AddNewClientV2() {
   const confirmDeletePeople = () => {
     setPeople(prev => prev.filter(p => !deleteInfo.ids.includes(p.id)));
     setSelectedPeople(prev => { const n = new Set(prev); deleteInfo.ids.forEach(id => n.delete(id)); return n; });
+    // An edit row left open for a person who was just deleted would have nothing to save into, and "Add person" stays disabled while a row is open
+    if (pendingPerson?.mode === "edit" && deleteInfo.ids.includes(pendingPerson.originalId)) setPendingPerson(null);
     setShowDeleteConfirm(false);
   };
   const hasPrimaryContact = people.some(p => p.roles.includes("Primary contact"));
@@ -974,8 +976,7 @@ export default function AddNewClientV2() {
       mailingSame,
       mailingAddress: mailingSame ? undefined : { line1: mailLine1, line2: mailLine2, city: mailCity, region: mailProvince, postal: mailPostal },
       website: website.trim() || undefined,
-      // access is saved as "user" | "admin"; the stored Client type still says "admin" | "normal" (clientsData.ts)
-      people: people as Client["people"],
+      people,
       clientCountry: country as 'ca' | 'us',
       jurisdiction: jurisdiction || undefined,
       naics: naicsNotListed ? undefined : (naics || undefined),
@@ -1564,7 +1565,7 @@ export default function AddNewClientV2() {
                           </th>
                           <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Access type</th>
                           <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Portal access</th>
-                          <th className="text-left px-4 py-3 text-sm font-semibold text-foreground">Actions</th>
+                          <th className="sticky right-0 z-10 bg-card bg-[linear-gradient(hsl(var(--muted)/0.6),hsl(var(--muted)/0.6))] shadow-[inset_1px_0_0_hsl(var(--border))] text-left px-4 py-3 text-sm font-semibold text-foreground">Actions</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1575,7 +1576,7 @@ export default function AddNewClientV2() {
                               onChange={d => setPendingPerson({ ...pendingPerson, draft: d })}
                               onConfirm={confirmPerson} onCancel={() => setPendingPerson(null)} />
                           ) : (
-                            <tr key={p.id} className="hover:bg-muted/40 transition-colors border-b border-border/40">
+                            <tr key={p.id} className="group hover:bg-muted/40 transition-colors border-b border-border/40">
                               <td className="px-4 py-3 w-10">
                                 <Checkbox checked={selectedPeople.has(p.id)}
                                   onCheckedChange={() => setSelectedPeople(prev => { const n = new Set(prev); if (n.has(p.id)) n.delete(p.id); else n.add(p.id); return n; })} />
@@ -1598,7 +1599,7 @@ export default function AddNewClientV2() {
                                 <Switch checked={p.portalAccess} aria-label={`Portal access for ${p.name}`}
                                   onCheckedChange={v => setPeople(prev => prev.map(x => (x.id === p.id ? { ...x, portalAccess: v } : x)))} />
                               </td>
-                              <td className="px-4 py-3">
+                              <td className="sticky right-0 z-10 bg-card group-hover:bg-[linear-gradient(hsl(var(--muted)/0.4),hsl(var(--muted)/0.4))] shadow-[inset_1px_0_0_hsl(var(--border)/0.4)] px-4 py-3">
                                 <div className="flex items-center gap-0.5">
                                   <button type="button" aria-label={`Edit ${p.name}`} onClick={() => startEditPerson(p)} className="p-1.5 hover:bg-muted rounded-lg transition-colors">
                                     <Pencil className="h-4 w-4 text-link" />
