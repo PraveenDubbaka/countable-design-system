@@ -961,12 +961,10 @@ export default function AddNewClientV2() {
   const addDisabled = fetching;
   const canInvite = canSendInvites();
 
-  const legalPreview = legalEntityName.trim() || "Legal entity name";
-  const dbaPreview = dbaName.trim() || "Operating name";
   const deliverableCards = [
-    { value: "legal-only", label: "Legal name", title: legalPreview },
-    { value: "dba-only", label: "Operating name", title: dbaPreview },
-    { value: "both", label: "Both", title: `${legalPreview} o/a ${dbaPreview}` },
+    { value: "legal-only", label: "Legal name" },
+    { value: "dba-only", label: "Operating name" },
+    { value: "both", label: "Both" },
   ];
 
   return (
@@ -1142,7 +1140,7 @@ export default function AddNewClientV2() {
                             </span>
                             <span className="text-sm font-medium text-foreground">{c.label}</span>
                           </span>
-                          <span className="block pl-6 text-xs text-muted-foreground break-words" data-testid="deliverable-preview">{c.title}</span>
+                          <span className="block pl-6 text-xs text-muted-foreground break-words" data-testid="deliverable-preview">Statement of financial position</span>
                         </button>
                       );
                     })}
