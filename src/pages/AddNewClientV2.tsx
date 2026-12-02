@@ -918,6 +918,7 @@ export default function AddNewClientV2() {
       id: newId,
       entityName: legalEntityName.split(' ').slice(0, 2).join(' '),
       legalEntityName,
+      dbaName: showDba && dbaName ? dbaName : undefined,
       entityType: entityType || 'Corporation',
       status: mode === "invite" ? 'Pending' as const : 'Invite Now' as const,
       integration: selectedSource && selectedSource !== 'karbon' ? (selectedSource as 'xero' | 'quickbooks' | 'connect') : 'none' as const,
