@@ -964,8 +964,8 @@ export default function AddNewClientV2() {
   const legalPreview = legalEntityName.trim() || "Legal entity name";
   const dbaPreview = dbaName.trim() || "Operating name";
   const deliverableCards = [
-    { value: "legal-only", label: "Legal name only", title: legalPreview },
-    { value: "dba-only", label: "Operating name only", title: dbaPreview },
+    { value: "legal-only", label: "Legal name", title: legalPreview },
+    { value: "dba-only", label: "Operating name", title: dbaPreview },
     { value: "both", label: "Both", title: `${legalPreview} o/a ${dbaPreview}` },
   ];
 
@@ -1142,10 +1142,7 @@ export default function AddNewClientV2() {
                             </span>
                             <span className="text-sm font-medium text-foreground">{c.label}</span>
                           </span>
-                          <span className="rounded-md bg-muted/50 px-2 py-1.5 text-xs text-muted-foreground">
-                            <span className="block font-semibold text-foreground truncate" data-testid="deliverable-preview">{c.title}</span>
-                            <span className="block">Statement of financial position</span>
-                          </span>
+                          <span className="block pl-6 text-xs text-muted-foreground truncate" data-testid="deliverable-preview">{c.title}</span>
                         </button>
                       );
                     })}
@@ -1313,6 +1310,181 @@ export default function AddNewClientV2() {
                   </div>
                 </SectionCard>
 
+                {/* ── Business Address ──────────────────────────────────────── */}
+                <SectionCard icon={MapPin} title="Business Address">
+                  <div className="space-y-4 max-w-[50%]">
+                    <InlineField label="Address Line 1">
+                      <Input placeholder="Address Line 1" value={addressLine1} onChange={e => setAddressLine1(e.target.value)} />
+                    </InlineField>
+                    <InlineField label="Address Line 2">
+                      <Input placeholder="Address Line 2" value={addressLine2} onChange={e => setAddressLine2(e.target.value)} />
+                    </InlineField>
+                    <InlineField label="City">
+                      <Input placeholder="City" value={city} onChange={e => setCity(e.target.value)} />
+                    </InlineField>
+                    <InlineField label={taxCfg.regionLabel}>
+                      <Select value={province} onValueChange={setProvince}>
+                        <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
+                        <SelectContent>
+                          {regions.map(r => (
+                            <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </InlineField>
+                    <InlineField label={taxCfg.postalLabel}>
+                      <Input placeholder={taxCfg.postalPlaceholder} value={postalCode} onChange={e => setPostalCode(e.target.value)} />
+                    </InlineField>
+                    <div className="flex items-start gap-4">
+                      <span className="text-sm font-medium text-foreground shrink-0 w-52 pt-0.5 leading-snug">
+                        Same as mailing address
+                      </span>
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3">
+                          <Switch checked={mailingSame} onCheckedChange={setMailingSame} />
+                          <span className="text-sm text-foreground">
+                            {mailingSame ? "Yes" : "No"}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    {!mailingSame && (
+                      <>
+                        <InlineField label="Mailing Address Line 1">
+                          <Input placeholder="Address Line 1" value={mailLine1} onChange={e => setMailLine1(e.target.value)} />
+                        </InlineField>
+                        <InlineField label="Mailing Address Line 2">
+                          <Input placeholder="Address Line 2" value={mailLine2} onChange={e => setMailLine2(e.target.value)} />
+                        </InlineField>
+                        <InlineField label="Mailing City">
+                          <Input placeholder="City" value={mailCity} onChange={e => setMailCity(e.target.value)} />
+                        </InlineField>
+                        <InlineField label={`Mailing ${taxCfg.regionLabel}`}>
+                          <Select value={mailProvince} onValueChange={setMailProvince}>
+                            <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
+                            <SelectContent>
+                              {regions.map(r => (
+                                <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </InlineField>
+                        <InlineField label={`Mailing ${taxCfg.postalLabel}`}>
+                          <Input placeholder={taxCfg.postalPlaceholder} value={mailPostal} onChange={e => setMailPostal(e.target.value)} />
+                        </InlineField>
+                      </>
+                    )}
+                    <InlineField label="Business Phone">
+                      <PhoneInput value={businessPhone} onChange={setBusinessPhone} />
+                    </InlineField>
+                    <InlineField label="Cell Phone">
+                      <PhoneInput value={cellPhone} onChange={setCellPhone} />
+                    </InlineField>
+                    <InlineField label="Website">
+                      <Input type="url" placeholder="https://example.com" value={website} onChange={e => setWebsite(e.target.value)} />
+                    </InlineField>
+                  </div>
+                </SectionCard>
+
+                {/* ── Section 3: Business & Tax Details ─────────────────────── */}
+                <SectionCard
+                  icon={FileText}
+                  title="Business & Tax Details"
+                >
+                  <div className="space-y-4 max-w-[50%]">
+                    <InlineField label="Fiscal Year-End (Month/Day)">
+                      <div className="w-44">
+                        <MonthDayPicker value={fiscalYearEnd} onChange={setFiscalYearEnd} />
+                      </div>
+                    </InlineField>
+                    {cfg?.hasIncorporation && (
+                      <InlineField label={incLabel[entityType] ?? "Date of Incorporation"} required invalid={!incorporationDate}>
+                        <Input type="date" className="w-44" value={incorporationDate} onChange={e => setIncorporationDate(e.target.value)} />
+                      </InlineField>
+                    )}
+                    <InlineField label={taxCfg.businessNumberLabel}>
+                      <Input placeholder={taxCfg.businessNumberPlaceholder} value={businessNumber} onChange={e => setBusinessNumber(e.target.value)} />
+                    </InlineField>
+                    {country === "ca" && (
+                      <InlineField label="CRA program accounts">
+                        <div className="space-y-2 pt-2">
+                          {cfg?.hasCorporateTax && (
+                            <label className="flex items-center gap-2 cursor-pointer text-sm text-foreground">
+                              <Checkbox checked={craPrograms.includes("RC")} onCheckedChange={v => toggleCraProgram("RC", v === true)} />
+                              Corporate income tax (RC)
+                            </label>
+                          )}
+                          <label className="flex items-center gap-2 cursor-pointer text-sm text-foreground">
+                            <Checkbox checked={craPrograms.includes("RT")} onCheckedChange={v => toggleCraProgram("RT", v === true)} />
+                            GST/HST (RT)
+                          </label>
+                          <label className="flex items-center gap-2 cursor-pointer text-sm text-foreground">
+                            <Checkbox checked={craPrograms.includes("RP")} onCheckedChange={v => toggleCraProgram("RP", v === true)} />
+                            Payroll (RP)
+                          </label>
+                        </div>
+                      </InlineField>
+                    )}
+                    {country !== "ca" && (
+                      <>
+                        {cfg?.hasCorporateTax && (
+                          <InlineField label={taxCfg.corporateTaxLabel}>
+                            <Input placeholder={taxCfg.corporateTaxPlaceholder} />
+                          </InlineField>
+                        )}
+                        {cfg?.hasPayroll && (
+                          <InlineField label={taxCfg.payrollLabel}>
+                            <Input placeholder={taxCfg.payrollPlaceholder} />
+                          </InlineField>
+                        )}
+                        <InlineField label={taxCfg.salesTaxLabel}>
+                          <Select value={gstRegistered} onValueChange={setGstRegistered}>
+                            <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="yes">Yes</SelectItem>
+                              <SelectItem value="no">No</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </InlineField>
+                        {gstRegistered === "yes" && (
+                          <InlineField label={taxCfg.salesTaxNumberLabel}>
+                            <Input placeholder={taxCfg.salesTaxNumberPlaceholder} />
+                          </InlineField>
+                        )}
+                      </>
+                    )}
+                  </div>
+                  {/* ── Compliance flags ──────────────────────────────── */}
+                  <div className="mt-5 pt-5 border-t border-border space-y-4">
+                    <div className="flex items-start gap-4">
+                      <span className="text-sm font-medium text-foreground shrink-0 w-52 pt-0.5 leading-snug">
+                        Quebec Personal Info
+                      </span>
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3">
+                          <Switch checked={hasQuebecPersonalInfo} onCheckedChange={setHasQuebecPersonalInfo} />
+                          <span className="text-sm text-foreground">
+                            {hasQuebecPersonalInfo ? "Yes" : "No"}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-4">
+                      <span className="text-sm font-medium text-foreground shrink-0 w-52 pt-0.5 leading-snug">
+                        US Taxpayer
+                      </span>
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3">
+                          <Switch checked={isUsTaxpayer} onCheckedChange={setIsUsTaxpayer} />
+                          <span className="text-sm text-foreground">
+                            {isUsTaxpayer ? "Yes" : "No"}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </SectionCard>
+
                 {/* ── Client Team ───────────────────────────────────────────── */}
                 <SectionCard
                   icon={Users}
@@ -1401,179 +1573,6 @@ export default function AddNewClientV2() {
                       className="inline-flex items-center gap-1.5 h-9 px-4 text-sm font-semibold rounded-[10px] bg-[#1C63A6] text-white hover:bg-[#1a5a9e] disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
                       <Plus className="h-4 w-4" />Add person
                     </button>
-                  </div>
-                </SectionCard>
-
-                {/* ── Business Address ──────────────────────────────────────── */}
-                <SectionCard icon={MapPin} title="Business Address">
-                  <div className="space-y-4 max-w-[50%]">
-                    <InlineField label="Address Line 1">
-                      <Input placeholder="Address Line 1" value={addressLine1} onChange={e => setAddressLine1(e.target.value)} />
-                    </InlineField>
-                    <InlineField label="Address Line 2">
-                      <Input placeholder="Address Line 2" value={addressLine2} onChange={e => setAddressLine2(e.target.value)} />
-                    </InlineField>
-                    <InlineField label="City">
-                      <Input placeholder="City" value={city} onChange={e => setCity(e.target.value)} />
-                    </InlineField>
-                    <InlineField label={taxCfg.regionLabel}>
-                      <Select value={province} onValueChange={setProvince}>
-                        <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
-                        <SelectContent>
-                          {regions.map(r => (
-                            <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </InlineField>
-                    <InlineField label={taxCfg.postalLabel}>
-                      <Input placeholder={taxCfg.postalPlaceholder} value={postalCode} onChange={e => setPostalCode(e.target.value)} />
-                    </InlineField>
-                    <div className="flex items-start gap-4">
-                      <span className="text-sm font-medium text-foreground shrink-0 w-52 pt-0.5 leading-snug">
-                        Same as mailing address
-                      </span>
-                      <div className="flex-1">
-                        <div className="flex items-center gap-3">
-                          <Switch checked={mailingSame} onCheckedChange={setMailingSame} />
-                          <span className="text-sm text-foreground">
-                            {mailingSame ? "Yes" : "No"}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                    {!mailingSame && (
-                      <>
-                        <InlineField label="Mailing Address Line 1">
-                          <Input placeholder="Address Line 1" value={mailLine1} onChange={e => setMailLine1(e.target.value)} />
-                        </InlineField>
-                        <InlineField label="Mailing Address Line 2">
-                          <Input placeholder="Address Line 2" value={mailLine2} onChange={e => setMailLine2(e.target.value)} />
-                        </InlineField>
-                        <InlineField label="Mailing City">
-                          <Input placeholder="City" value={mailCity} onChange={e => setMailCity(e.target.value)} />
-                        </InlineField>
-                        <InlineField label={`Mailing ${taxCfg.regionLabel}`}>
-                          <Select value={mailProvince} onValueChange={setMailProvince}>
-                            <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
-                            <SelectContent>
-                              {regions.map(r => (
-                                <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </InlineField>
-                        <InlineField label={`Mailing ${taxCfg.postalLabel}`}>
-                          <Input placeholder={taxCfg.postalPlaceholder} value={mailPostal} onChange={e => setMailPostal(e.target.value)} />
-                        </InlineField>
-                      </>
-                    )}
-                    <InlineField label="Business Phone">
-                      <PhoneInput value={businessPhone} onChange={setBusinessPhone} />
-                    </InlineField>
-                    <InlineField label="Cell Phone">
-                      <PhoneInput value={cellPhone} onChange={setCellPhone} />
-                    </InlineField>
-                    <InlineField label="Website">
-                      <Input type="url" placeholder="https://example.com" value={website} onChange={e => setWebsite(e.target.value)} />
-                    </InlineField>
-                  </div>
-                </SectionCard>
-
-                {/* ── Section 3: Business & Tax Details ─────────────────────── */}
-                <SectionCard
-                  icon={FileText}
-                  title="Business & Tax Details"
-                >
-                  <div className="space-y-4 max-w-[50%]">
-                    <InlineField label="Fiscal Year-End (Month/Day)">
-                      <MonthDayPicker value={fiscalYearEnd} onChange={setFiscalYearEnd} />
-                    </InlineField>
-                    {cfg?.hasIncorporation && (
-                      <InlineField label={incLabel[entityType] ?? "Date of Incorporation"} required invalid={!incorporationDate}>
-                        <Input type="date" className="w-44" value={incorporationDate} onChange={e => setIncorporationDate(e.target.value)} />
-                      </InlineField>
-                    )}
-                    <InlineField label={taxCfg.businessNumberLabel}>
-                      <Input placeholder={taxCfg.businessNumberPlaceholder} value={businessNumber} onChange={e => setBusinessNumber(e.target.value)} />
-                    </InlineField>
-                    {country === "ca" && (
-                      <InlineField label="CRA program accounts">
-                        <div className="space-y-2 pt-2">
-                          {cfg?.hasCorporateTax && (
-                            <label className="flex items-center gap-2 cursor-pointer text-sm text-foreground">
-                              <Checkbox checked={craPrograms.includes("RC")} onCheckedChange={v => toggleCraProgram("RC", v === true)} />
-                              Corporate income tax (RC)
-                            </label>
-                          )}
-                          <label className="flex items-center gap-2 cursor-pointer text-sm text-foreground">
-                            <Checkbox checked={craPrograms.includes("RT")} onCheckedChange={v => toggleCraProgram("RT", v === true)} />
-                            GST/HST (RT)
-                          </label>
-                          <label className="flex items-center gap-2 cursor-pointer text-sm text-foreground">
-                            <Checkbox checked={craPrograms.includes("RP")} onCheckedChange={v => toggleCraProgram("RP", v === true)} />
-                            Payroll (RP)
-                          </label>
-                        </div>
-                      </InlineField>
-                    )}
-                    {country !== "ca" && (
-                      <>
-                        {cfg?.hasCorporateTax && (
-                          <InlineField label={taxCfg.corporateTaxLabel}>
-                            <Input placeholder={taxCfg.corporateTaxPlaceholder} />
-                          </InlineField>
-                        )}
-                        {cfg?.hasPayroll && (
-                          <InlineField label={taxCfg.payrollLabel}>
-                            <Input placeholder={taxCfg.payrollPlaceholder} />
-                          </InlineField>
-                        )}
-                        <InlineField label={taxCfg.salesTaxLabel}>
-                          <Select value={gstRegistered} onValueChange={setGstRegistered}>
-                            <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="yes">Yes</SelectItem>
-                              <SelectItem value="no">No</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </InlineField>
-                        {gstRegistered === "yes" && (
-                          <InlineField label={taxCfg.salesTaxNumberLabel}>
-                            <Input placeholder={taxCfg.salesTaxNumberPlaceholder} />
-                          </InlineField>
-                        )}
-                      </>
-                    )}
-                  </div>
-                  {/* ── Compliance flags ──────────────────────────────── */}
-                  <div className="mt-5 pt-5 border-t border-border space-y-4">
-                    <div className="flex items-start gap-4">
-                      <span className="text-sm font-medium text-foreground shrink-0 w-52 pt-0.5 leading-snug">
-                        Quebec Personal Info
-                      </span>
-                      <div className="flex-1">
-                        <div className="flex items-center gap-3">
-                          <Switch checked={hasQuebecPersonalInfo} onCheckedChange={setHasQuebecPersonalInfo} />
-                          <span className="text-sm text-foreground">
-                            {hasQuebecPersonalInfo ? "Yes" : "No"}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-4">
-                      <span className="text-sm font-medium text-foreground shrink-0 w-52 pt-0.5 leading-snug">
-                        US Taxpayer
-                      </span>
-                      <div className="flex-1">
-                        <div className="flex items-center gap-3">
-                          <Switch checked={isUsTaxpayer} onCheckedChange={setIsUsTaxpayer} />
-                          <span className="text-sm text-foreground">
-                            {isUsTaxpayer ? "Yes" : "No"}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
                   </div>
                 </SectionCard>
 
