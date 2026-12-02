@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { canSendInvites } from "@/lib/permissions";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Building2, User, FileText, ChevronLeft, ChevronDown, CalendarDays, Plus, CheckCircle2, X, Sparkles, Search, SlidersHorizontal, MapPin } from "lucide-react";
+import { ArrowLeft, Building2, Users, FileText, ChevronLeft, ChevronDown, CalendarDays, Plus, CheckCircle2, X, Sparkles, Search, SlidersHorizontal, MapPin, Trash2, Pencil, Check } from "lucide-react";
 import { Layout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -68,9 +68,10 @@ const PhoneInput = ({ value, onChange, placeholder = "(000) 000-0000" }: { value
 };
 
 const SectionCard = ({
-  icon: Icon, title, subtitle, children, className,
+  icon: Icon, title, subtitle, children, className, badge, headerRight,
 }: {
   icon: React.ElementType; title: string; subtitle?: string; children: React.ReactNode; className?: string;
+  badge?: string; headerRight?: React.ReactNode;
 }) => (
   <StyledCard className={`p-6 ${className ?? ""}`}>
     <div className="flex items-center gap-3 mb-5">
@@ -81,6 +82,8 @@ const SectionCard = ({
         <h3 className="text-sm font-semibold text-foreground">{title}</h3>
         {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
       </div>
+      {badge && <span className="text-xs px-2 py-0.5 bg-muted text-muted-foreground rounded-full">{badge}</span>}
+      {headerRight && <div className="ml-auto">{headerRight}</div>}
     </div>
     {children}
   </StyledCard>
@@ -695,6 +698,76 @@ const NaicsCombobox = ({ value, onChange, notListed, onNotListed }: { value: str
   );
 };
 
+// ── Client Team ──────────────────────────────────────────────────────────────
+
+const PEOPLE_ROLES = ["Primary contact", "Signing officer"];
+// Labels and defaults (External / Normal) are placeholders until the client-portal access types are confirmed
+const USER_TYPES = [{ value: "internal", label: "Internal" }, { value: "external", label: "External" }] as const;
+const ACCESS_TYPES = [{ value: "admin", label: "Admin" }, { value: "normal", label: "Normal" }] as const;
+type Person = {
+  id: string; name: string; title: string; roles: string[]; email: string; phone: string;
+  userType: (typeof USER_TYPES)[number]["value"]; access: (typeof ACCESS_TYPES)[number]["value"]; portalAccess: boolean;
+};
+type PendingPerson = { mode: "add"; draft: Person } | { mode: "edit"; originalId: string; draft: Person };
+
+let _pid = 0;
+const newPersonId = () => `P${++_pid}`;
+const blankPerson = (roles: string[] = []): Person => ({ id: newPersonId(), name: "", title: "", roles, email: "", phone: "", userType: "external", access: "normal", portalAccess: false });
+
+const PersonEditRow = ({
+  draft, onChange, onConfirm, onCancel,
+}: { draft: Person; onChange: (p: Person) => void; onConfirm: () => void; onCancel: () => void }) => (
+  <tr className="bg-primary/[0.03] dark:bg-primary/[0.05] border-b border-border/40">
+    <td className="px-4 py-2 w-10"><Checkbox disabled /></td>
+    <td className="px-4 py-2 min-w-[160px]"><Input className="h-8 text-sm" placeholder="Name" value={draft.name} onChange={e => onChange({ ...draft, name: e.target.value })} /></td>
+    <td className="px-4 py-2 min-w-[140px]"><Input className="h-8 text-sm" placeholder="Title" value={draft.title} onChange={e => onChange({ ...draft, title: e.target.value })} /></td>
+    <td className="px-4 py-2 min-w-[180px]">
+      <div className="flex flex-wrap gap-1">
+        {PEOPLE_ROLES.map(r => {
+          const on = draft.roles.includes(r);
+          return (
+            <button key={r} type="button"
+              onClick={() => onChange({ ...draft, roles: on ? draft.roles.filter(x => x !== r) : [...draft.roles, r] })}
+              className={`h-7 px-2.5 rounded-full border text-xs font-medium transition-colors ${on ? "border-[#1C63A6] bg-[#1C63A6]/10 text-[#1C63A6]" : "border-border text-muted-foreground hover:bg-muted"}`}>
+              {r}
+            </button>
+          );
+        })}
+      </div>
+    </td>
+    <td className="px-4 py-2 min-w-[200px]"><Input className="h-8 text-sm" type="email" placeholder="name@company.com" value={draft.email} onChange={e => onChange({ ...draft, email: e.target.value })} /></td>
+    <td className="px-4 py-2 min-w-[160px]"><Input className="h-8 text-sm" placeholder="(000) 000-0000" value={draft.phone} onChange={e => onChange({ ...draft, phone: formatNational(e.target.value) })} /></td>
+    <td className="px-4 py-2 min-w-[120px]">
+      <Select value={draft.userType} onValueChange={v => onChange({ ...draft, userType: v as Person["userType"] })}>
+        <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          {USER_TYPES.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </td>
+    <td className="px-4 py-2 min-w-[120px]">
+      <Select value={draft.access} onValueChange={v => onChange({ ...draft, access: v as Person["access"] })}>
+        <SelectTrigger className="h-8 text-sm"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          {ACCESS_TYPES.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </td>
+    <td className="px-4 py-2"><Switch checked={draft.portalAccess} onCheckedChange={v => onChange({ ...draft, portalAccess: v })} /></td>
+    <td className="px-4 py-2">
+      <div className="flex items-center gap-0.5">
+        <button type="button" aria-label="Confirm" onClick={onConfirm} disabled={!draft.name.trim() || !draft.email.trim()}
+          className="p-1.5 hover:bg-muted rounded-lg transition-colors text-green-600 dark:text-green-400 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent">
+          <Check className="h-4 w-4" />
+        </button>
+        <button type="button" aria-label="Cancel" onClick={onCancel} className="p-1.5 hover:bg-muted rounded-lg transition-colors text-destructive">
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+    </td>
+  </tr>
+);
+
 // CRA program accounts a Canadian client can have, in the order they are saved
 const CRA_PROGRAMS = ["RC", "RT", "RP"];
 
@@ -725,11 +798,14 @@ export default function AddNewClientV2() {
   const [engagementManager, setEngagementManager] = useState("");
   const [reportingFramework, setReportingFramework] = useState("");
 
-  // ── Primary Contact ─────────────────────────────────────────────────────────
+  // ── Client Team ─────────────────────────────────────────────────────────────
+  const [people, setPeople] = useState<Person[]>([]);
+  const [pendingPerson, setPendingPerson] = useState<PendingPerson | null>(() => ({ mode: "add", draft: blankPerson(["Primary contact"]) }));
+  const [selectedPeople, setSelectedPeople] = useState<Set<string>>(new Set());
+  const [attemptedAdd, setAttemptedAdd] = useState(false);
+
+  // ── Business Address ────────────────────────────────────────────────────────
   const [legalEntityName, setLegalEntityName] = useState("");
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
-  const [email, setEmail] = useState("");
   const [businessPhone, setBusinessPhone] = useState("");
   const [cellPhone, setCellPhone] = useState("");
   const [addressLine1, setAddressLine1] = useState("");
@@ -787,9 +863,8 @@ export default function AddNewClientV2() {
     setShowDba(false);
     setDbaName("");
     setLegalEntityName("Northline Precision Manufacturing Inc.");
-    setFirstName("David");
-    setLastName("Chen");
-    setEmail("david.chen@northline.ca");
+    setPeople([{ id: newPersonId(), name: "David Chen", title: "", roles: ["Primary contact"], email: "david.chen@northline.ca", phone: formatNational("6045550192"), userType: "external", access: "normal", portalAccess: false }]);
+    setPendingPerson(null);
     setBusinessPhone("+1 (604) 555-0192");
     setAddressLine1("120 Industrial Parkway");
     setCity("Mississauga");
@@ -819,15 +894,16 @@ export default function AddNewClientV2() {
 
   const isDirty =
     !!(clientId || legalEntityName || entityType || subCorpType || showDba || dbaName || jurisdiction || groupName || engagementPartner || engagementManager || reportingFramework ||
-      firstName || lastName || email || businessPhone || cellPhone || addressLine1 || addressLine2 || city || province || postalCode ||
+      people.length || businessPhone || cellPhone || addressLine1 || addressLine2 || city || province || postalCode ||
       !mailingSame || mailLine1 || mailLine2 || mailCity || mailProvince || mailPostal || website ||
       gstRegistered || naics || naicsNotListed || industryDescription || naicsCode || hasQuebecPersonalInfo || isUsTaxpayer || fiscalYearEnd || incorporationDate || businessNumber || craPrograms.length ||
       showPrefillBanner || selectedSource) || country !== "ca";
 
   const resetForm = () => {
     setClientId(""); setCountry("ca"); setEntityType(""); setSubCorpType(""); setJurisdiction(""); setShowDba(false); setDbaName(""); setDbaDisplay("legal-only");
-    setEngagementPartner(""); setEngagementManager(""); setReportingFramework(""); setLegalEntityName(""); setFirstName(""); setLastName(""); setEmail("");
+    setEngagementPartner(""); setEngagementManager(""); setReportingFramework(""); setLegalEntityName("");
     setBusinessPhone(""); setCellPhone(""); setAddressLine1(""); setAddressLine2(""); setCity(""); setProvince(""); setPostalCode(""); setWebsite("");
+    setPeople([]); setPendingPerson({ mode: "add", draft: blankPerson(["Primary contact"]) }); setSelectedPeople(new Set()); setAttemptedAdd(false);
     setMailingSame(true); setMailLine1(""); setMailLine2(""); setMailCity(""); setMailProvince(""); setMailPostal("");
     setGstRegistered(""); setNaics(""); setNaicsNotListed(false); setIndustryDescription(""); setNaicsCode(""); setHasQuebecPersonalInfo(false); setIsUsTaxpayer(false);
     setFiscalYearEnd(""); setIncorporationDate(""); setBusinessNumber(""); setCraPrograms([]); setGroupName(""); setNewGroupInput("");
@@ -840,9 +916,34 @@ export default function AddNewClientV2() {
     resetForm();
   };
 
+  // ── Client Team handlers ────────────────────────────────────────────────────
+  const confirmPerson = () => {
+    if (!pendingPerson) return;
+    if (pendingPerson.mode === "add") setPeople(prev => [...prev, pendingPerson.draft]);
+    else setPeople(prev => prev.map(p => (p.id === pendingPerson.originalId ? pendingPerson.draft : p)));
+    setPendingPerson(null);
+  };
+  const startAddPerson = () => { if (!pendingPerson) setPendingPerson({ mode: "add", draft: blankPerson() }); };
+  const startEditPerson = (p: Person) => { if (!pendingPerson) setPendingPerson({ mode: "edit", originalId: p.id, draft: { ...p } }); };
+  const deletePerson = (id: string) => {
+    setPeople(prev => prev.filter(p => p.id !== id));
+    setSelectedPeople(prev => { const n = new Set(prev); n.delete(id); return n; });
+  };
+  const deleteSelectedPeople = () => {
+    setPeople(prev => prev.filter(p => !selectedPeople.has(p.id)));
+    setSelectedPeople(new Set());
+  };
+  const hasPrimaryContact = people.some(p => p.roles.includes("Primary contact"));
+  const primaryContact = people.find(p => p.roles.includes("Primary contact"));
+
   const handleAdd = (mode: "add" | "invite") => {
+    setAttemptedAdd(true);
     if (naicsNotListed && !industryDescription.trim()) {
       toast.error("Enter an industry description or choose one from the list");
+      return;
+    }
+    if (!hasPrimaryContact) {
+      toast.error("Add at least one person with the Primary contact role");
       return;
     }
     const resolvedGroup = groupName === "__new__" ? newGroupInput.trim() : groupName;
@@ -852,6 +953,7 @@ export default function AddNewClientV2() {
       setClientGroups(updated);
     }
     const newId = clientId.trim() || `CLI-${Date.now()}`;
+    const contactName = primaryContact?.name ?? "";
     const newClient = {
       id: newId,
       entityName: legalEntityName.split(' ').slice(0, 2).join(' '),
@@ -859,12 +961,12 @@ export default function AddNewClientV2() {
       entityType: entityType || 'Corporation',
       status: mode === "invite" ? 'Pending' as const : 'Invite Now' as const,
       integration: selectedSource && selectedSource !== 'karbon' ? (selectedSource as 'xero' | 'quickbooks' | 'connect') : 'none' as const,
-      contactName: `${firstName} ${lastName}`.trim(),
-      contactPerson: `${firstName} ${lastName}`.trim(),
+      contactName,
+      contactPerson: contactName,
       engagementPartner,
       engagementManager: engagementManager || undefined,
       reportingFramework: reportingFramework || undefined,
-      email,
+      email: primaryContact?.email ?? "",
       repository: 'Repository',
       assignedPartner: '',
       assignedTeam: null,
@@ -874,6 +976,7 @@ export default function AddNewClientV2() {
       mailingSame,
       mailingAddress: mailingSame ? undefined : { line1: mailLine1, line2: mailLine2, city: mailCity, region: mailProvince, postal: mailPostal },
       website: website.trim() || undefined,
+      people,
       clientCountry: country as 'ca' | 'us',
       jurisdiction: jurisdiction || undefined,
       naics: naicsNotListed ? undefined : (naics || undefined),
@@ -1249,21 +1352,94 @@ export default function AddNewClientV2() {
                   </div>
                 </SectionCard>
 
-                {/* ── Section 2: Primary Contact ──────────── */}
+                {/* ── Client Team ───────────────────────────────────────────── */}
                 <SectionCard
-                  icon={User}
-                  title="Primary Contact"
+                  icon={Users}
+                  title="Client Team"
+                  badge={`${people.length} User`}
+                  headerRight={
+                    <Button variant="outline" onClick={deleteSelectedPeople} disabled={selectedPeople.size === 0} className="h-9 px-3 gap-1.5 text-sm">
+                      <Trash2 className="h-4 w-4" />Delete
+                    </Button>
+                  }
                 >
-                  <div className="space-y-4 max-w-[50%]">
-                    <InlineField label="First Name" required invalid={!firstName}>
-                      <Input placeholder="First Name" value={firstName} onChange={e => setFirstName(e.target.value)} />
-                    </InlineField>
-                    <InlineField label="Last Name" required invalid={!lastName}>
-                      <Input placeholder="Last Name" value={lastName} onChange={e => setLastName(e.target.value)} />
-                    </InlineField>
-                    <InlineField label="Email">
-                      <Input type="email" placeholder="contact@company.com" value={email} onChange={e => setEmail(e.target.value)} />
-                    </InlineField>
+                  <div className="overflow-x-auto rounded-lg border border-border">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="bg-muted/60 border-b border-border">
+                          <th className="text-left px-4 py-3 w-10">
+                            <Checkbox
+                              checked={people.length > 0 && selectedPeople.size === people.length}
+                              onCheckedChange={v => setSelectedPeople(v ? new Set(people.map(p => p.id)) : new Set())}
+                            />
+                          </th>
+                          <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Name<span className="text-destructive ml-0.5">*</span></th>
+                          <th className="text-left px-4 py-3 text-sm font-semibold text-foreground">Title</th>
+                          <th className="text-left px-4 py-3 text-sm font-semibold text-foreground">Roles</th>
+                          <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Email<span className="text-destructive ml-0.5">*</span></th>
+                          <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Business Phone</th>
+                          <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">User type</th>
+                          <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Access</th>
+                          <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Portal access</th>
+                          <th className="text-left px-4 py-3 text-sm font-semibold text-foreground">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {people.map(p =>
+                          pendingPerson?.mode === "edit" && pendingPerson.originalId === p.id ? (
+                            <PersonEditRow key={p.id} draft={pendingPerson.draft}
+                              onChange={d => setPendingPerson({ mode: "edit", originalId: p.id, draft: d })}
+                              onConfirm={confirmPerson} onCancel={() => setPendingPerson(null)} />
+                          ) : (
+                            <tr key={p.id} className="hover:bg-muted/40 transition-colors border-b border-border/40">
+                              <td className="px-4 py-3 w-10">
+                                <Checkbox checked={selectedPeople.has(p.id)}
+                                  onCheckedChange={() => setSelectedPeople(prev => { const n = new Set(prev); if (n.has(p.id)) n.delete(p.id); else n.add(p.id); return n; })} />
+                              </td>
+                              <td className="px-4 py-3 text-sm font-medium text-foreground whitespace-nowrap">{p.name}</td>
+                              <td className="px-4 py-3 text-sm text-muted-foreground whitespace-nowrap">{p.title || "—"}</td>
+                              <td className="px-4 py-3">
+                                <div className="flex flex-wrap gap-1">
+                                  {p.roles.length === 0 ? <span className="text-muted-foreground">—</span> : p.roles.map(r => (
+                                    <span key={r} className="inline-flex items-center px-2 py-0.5 bg-primary/10 text-primary text-xs rounded-full">{r}</span>
+                                  ))}
+                                </div>
+                              </td>
+                              <td className="px-4 py-3 text-sm text-muted-foreground">{p.email}</td>
+                              <td className="px-4 py-3 text-sm text-muted-foreground whitespace-nowrap">{p.phone || "—"}</td>
+                              <td className="px-4 py-3 text-sm text-muted-foreground whitespace-nowrap">{USER_TYPES.find(o => o.value === p.userType)?.label}</td>
+                              <td className="px-4 py-3 text-sm text-muted-foreground whitespace-nowrap">{ACCESS_TYPES.find(o => o.value === p.access)?.label}</td>
+                              <td className="px-4 py-3">
+                                <Switch checked={p.portalAccess} aria-label={`Portal access for ${p.name}`}
+                                  onCheckedChange={v => setPeople(prev => prev.map(x => (x.id === p.id ? { ...x, portalAccess: v } : x)))} />
+                              </td>
+                              <td className="px-4 py-3">
+                                <div className="flex items-center gap-0.5">
+                                  <button type="button" aria-label={`Edit ${p.name}`} onClick={() => startEditPerson(p)} className="p-1.5 hover:bg-muted rounded-lg transition-colors">
+                                    <Pencil className="h-4 w-4 text-link" />
+                                  </button>
+                                  <button type="button" aria-label={`Delete ${p.name}`} onClick={() => deletePerson(p.id)} className="p-1.5 hover:bg-muted rounded-lg transition-colors">
+                                    <Trash2 className="h-4 w-4 text-destructive" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          )
+                        )}
+                        {pendingPerson?.mode === "add" && (
+                          <PersonEditRow draft={pendingPerson.draft}
+                            onChange={d => setPendingPerson({ mode: "add", draft: d })}
+                            onConfirm={confirmPerson} onCancel={() => setPendingPerson(null)} />
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                  {attemptedAdd && !hasPrimaryContact && <p className="text-xs text-destructive mt-2">At least one Primary contact is required</p>}
+                  <div className="mt-4">
+                    <button type="button" onClick={startAddPerson} disabled={!!pendingPerson}
+                      className="inline-flex items-center gap-1.5 h-9 px-4 text-sm font-semibold rounded-[10px] bg-[#1C63A6] text-white hover:bg-[#1a5a9e] disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+                      <Plus className="h-4 w-4" />Add person
+                    </button>
                   </div>
                 </SectionCard>
 
