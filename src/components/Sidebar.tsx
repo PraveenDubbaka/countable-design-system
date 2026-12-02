@@ -3615,7 +3615,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  </TooltipTrigger>
  <TooltipContent>Filters</TooltipContent>
  </Tooltip>
- <PopoverContent align="end" className="w-72 p-0 bg-card max-h-[min(70vh,var(--radix-popover-content-available-height))] flex flex-col">
+ <PopoverContent align="start" className="w-72 p-0 bg-card max-h-[min(70vh,var(--radix-popover-content-available-height))] flex flex-col">
  <div className="min-h-0 overflow-y-auto p-1">
  {ENG_FILTER_SECTIONS.map(({ key, label }) => {
  const available = engDraftMatches(key);
