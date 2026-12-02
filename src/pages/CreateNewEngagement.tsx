@@ -98,6 +98,11 @@ const ENGAGEMENT_TYPES = [
   { value: "Compilation (COM)", label: "Compilation (COM)" },
   { value: "Review (REV)", label: "Review (REV)" },
   { value: "T2 (Corporations)", label: "T2 (Corporations)" },
+  { value: "1120 (US C-Corporation)", label: "1120 (US C-Corporation)" },
+  { value: "T5013 (Partnerships)", label: "T5013 (Partnerships)" },
+  { value: "1065 (Partnerships)", label: "1065 (Partnerships)" },
+  { value: "T3 (Trusts)", label: "T3 (Trusts)" },
+  { value: "1041 (Trusts)", label: "1041 (Trusts)" },
 ];
 
 // Same options as CreateNewEngagementV3.tsx

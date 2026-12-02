@@ -3578,8 +3578,10 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  {!engFiltersActive && (
  <Tooltip>
  <TooltipTrigger asChild>
- <button
- className={cn("h-9 w-9 rounded-md flex items-center justify-center transition-colors flex-shrink-0", hasDarkSecondary ? "bg-white/10 hover:bg-white/20" : "bg-primary/10 hover:bg-primary/20")}
+ <Button
+ variant="outline"
+ size="icon"
+ className={cn("flex-shrink-0", hasDarkSecondary && "bg-white/10 border-white/20 text-white hover:bg-white/20 hover:text-white")}
  onClick={handleEngExpandCollapseAll}
  >
  {allEngExpanded ? (
@@ -3591,7 +3593,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  <path d="M2.08325 6.94412L2.08325 2.08301M2.08325 2.08301L6.24992 2.08301M2.08325 2.08301L6.94436 6.94412M14.5833 9.7219L14.5833 14.583M14.5833 14.583L10.4166 14.583M14.5833 14.583L9.72214 9.7219" stroke={hasDarkSecondary ? "white" : "#074075"} strokeWidth="1.38889" strokeLinecap="round" strokeLinejoin="round" />
  </svg>
  )}
- </button>
+ </Button>
  </TooltipTrigger>
  <TooltipContent>{allEngExpanded ? "Collapse All" : "Expand All"}</TooltipContent>
  </Tooltip>
