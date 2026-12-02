@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -75,22 +75,47 @@ function TreeNodes({
  );
 }
 
+// Maps a client's entityType to the matching top-level templateTree folder id, so a Partnership/Trust
+// client cannot select a Corporation template (and vice versa). Stored values vary ("Corporation",
+// "Corporation (CCPC)", "partnership"), so this matches case-insensitively on the start of the string;
+// anything else (e.g. a sole proprietor) shows the whole tree rather than guessing.
+function entityFolderId(entityType?: string): string | null {
+ const t = (entityType ?? "").trim().toLowerCase();
+ if (t.startsWith("partnership")) return "partnership";
+ if (t.startsWith("trust")) return "trust";
+ if (t.startsWith("corporation")) return "corporation";
+ return null;
+}
+
+// Folders open by default: the client's entity folder and its Canada folder, or Corporation · Canada
+// when there is no client entity type.
+function defaultExpandedIds(folderId: string | null): string[] {
+ return folderId ? [folderId, `${folderId === "corporation" ? "corp" : folderId}-ca`] : ["corporation", "corp-ca"];
+}
+
 export function TemplatePickerPanel({
  open,
  onClose,
  onSelect,
  suggestedTemplateId,
+ clientEntityType,
 }: {
  open: boolean;
  onClose: () => void;
  onSelect: (id: string, name: string) => void;
  suggestedTemplateId?: string;
+ /** When provided, the tree is restricted to this client's entity-type folder. */
+ clientEntityType?: string;
 }) {
  const [tab, setTab] = useState<"global" | "my">("global");
  const [search, setSearch] = useState("");
- const [expanded, setExpanded] = useState<Set<string>>(
- new Set(["audit", "audit-ca", "compilation", "review"])
- );
+ const folderId = entityFolderId(clientEntityType);
+ const visibleTree = folderId ? templateTree.filter(f => f.id === folderId) : templateTree;
+ const [expanded, setExpanded] = useState<Set<string>>(() => new Set(defaultExpandedIds(folderId)));
+ // The panel stays mounted while the client is chosen, so open the right folders when the entity folder changes
+ useEffect(() => {
+ setExpanded(new Set(defaultExpandedIds(folderId)));
+ }, [folderId]);
 
  const myTemplates = readJsonFromLocalStorage<MyEngagementTemplate[]>("myEngagementTemplates", []);
  const q = search.toLowerCase();
@@ -140,7 +165,7 @@ export function TemplatePickerPanel({
 
  <div className="flex-1 overflow-y-auto p-2">
  {tab === "global" ? (
- <TreeNodes items={templateTree} depth={0} search={q} expanded={expanded} toggle={toggle} onSelect={(id, name) => { onSelect(id, name); onClose(); }} suggestedTemplateId={suggestedTemplateId} />
+ <TreeNodes items={visibleTree} depth={0} search={q} expanded={expanded} toggle={toggle} onSelect={(id, name) => { onSelect(id, name); onClose(); }} suggestedTemplateId={suggestedTemplateId} />
  ) : myTemplates.length === 0 ? (
  <p className="text-sm text-muted-foreground text-center py-8">No custom templates yet</p>
  ) : (

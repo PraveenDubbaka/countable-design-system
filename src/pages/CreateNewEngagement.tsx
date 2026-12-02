@@ -460,6 +460,11 @@ export default function CreateNewEngagement() {
   const clientInfo = CLIENT_DATA[clientName]
     ? { ...CLIENT_DATA[clientName], naics: storedClient?.naics, industryDescription: storedClient?.industryDescription }
     : null;
+  // The template picker narrows its tree to this entity type: the stored client record (also for clients CLIENT_DATA does not mirror), else the mirror
+  const clientEntityType = useMemo(
+    () => (storedClient ?? loadClients().find(c => c.entityName === clientName || c.legalEntityName === clientName))?.entityType ?? CLIENT_DATA[clientName]?.entityType,
+    [clientName, storedClient]
+  );
   const isAudit = engagementType === "Audit (AUD)";
 
   // Section 2: Engagement Details
@@ -1207,6 +1212,7 @@ export default function CreateNewEngagement() {
           <TemplatePickerPanel
             open={showTemplatePicker}
             onClose={() => setShowTemplatePicker(false)}
+            clientEntityType={clientEntityType}
             suggestedTemplateId={
               isAudit && SHOW_NFP_PCAOB_TEMPLATES && accountingStandards.includes("ASNPO") ? "audit5101" :
               isAudit && accountingStandards.includes("US GAAP") ? "audit6100" :
