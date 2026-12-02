@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { canSendInvites } from "@/lib/permissions";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Building2, Users, FileText, ChevronLeft, ChevronDown, CalendarDays, Plus, CheckCircle2, X, Sparkles, Search, SlidersHorizontal, MapPin, Trash2, Pencil, Check } from "lucide-react";
+import { ArrowLeft, Building2, Users, FileText, ChevronLeft, ChevronDown, CalendarDays, Plus, CheckCircle2, X, Sparkles, Search, SlidersHorizontal, MapPin, Trash2, Pencil, Check, Info } from "lucide-react";
 import { Layout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,10 +11,11 @@ import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { SourceConnectionModal, type ModalProvider } from "@/components/SourceConnectionModal";
-import { loadClientGroups, saveClientGroups, loadClients, saveClients, SEED_GROUPS } from "@/data/clientsData";
+import { loadClientGroups, saveClientGroups, loadClients, saveClients, SEED_GROUPS, type Client } from "@/data/clientsData";
 import { REGION_OPTIONS } from "@/data/regionOptions";
 
 // Shared primitives mirrored from AddNewClient.tsx — keep in sync
@@ -661,25 +662,35 @@ const NaicsCombobox = ({ value, onChange, notListed, onNotListed }: { value: str
 // ── Client Team ──────────────────────────────────────────────────────────────
 
 const PEOPLE_ROLES = ["Primary contact", "Signing officer"];
-// Labels and defaults (External / Normal) are placeholders until the client-portal access types are confirmed
+// Team type and Access type mirror the client portal / client app (Atin, Nov 30)
 const USER_TYPES = [{ value: "internal", label: "Internal" }, { value: "external", label: "External" }] as const;
-const ACCESS_TYPES = [{ value: "admin", label: "Admin" }, { value: "normal", label: "Normal" }] as const;
+const ACCESS_TYPES = [{ value: "user", label: "Client User" }, { value: "admin", label: "Client Admin" }] as const;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// `name` is derived (first name + last name, set when a row is confirmed) so everything that reads a person's name keeps working
 type Person = {
-  id: string; name: string; title: string; roles: string[]; email: string; phone: string;
+  id: string; firstName: string; lastName: string; name: string; title: string; roles: string[]; email: string; phone: string;
   userType: (typeof USER_TYPES)[number]["value"]; access: (typeof ACCESS_TYPES)[number]["value"]; portalAccess: boolean;
 };
-type PendingPerson = { mode: "add"; draft: Person } | { mode: "edit"; originalId: string; draft: Person };
+// `attempted` switches the email messages on after the first Confirm click on that row
+type PendingPerson = { mode: "add"; draft: Person; attempted?: boolean } | { mode: "edit"; originalId: string; draft: Person; attempted?: boolean };
 
 let _pid = 0;
 const newPersonId = () => `P${++_pid}`;
-const blankPerson = (roles: string[] = []): Person => ({ id: newPersonId(), name: "", title: "", roles, email: "", phone: "", userType: "external", access: "normal", portalAccess: false });
+const blankPerson = (roles: string[] = []): Person => ({ id: newPersonId(), firstName: "", lastName: "", name: "", title: "", roles, email: "", phone: "", userType: "external", access: "user", portalAccess: false });
+// A person that only has a name is split on the first space: "Mary Ann Smith" -> "Mary" / "Ann Smith"
+const splitName = (name: string) => {
+  const t = name.trim();
+  const i = t.indexOf(" ");
+  return i < 0 ? { firstName: t, lastName: "" } : { firstName: t.slice(0, i), lastName: t.slice(i + 1).trim() };
+};
 
 const PersonEditRow = ({
-  draft, onChange, onConfirm, onCancel,
-}: { draft: Person; onChange: (p: Person) => void; onConfirm: () => void; onCancel: () => void }) => (
+  draft, emailError, onChange, onConfirm, onCancel,
+}: { draft: Person; emailError?: string; onChange: (p: Person) => void; onConfirm: () => void; onCancel: () => void }) => (
   <tr className="bg-primary/[0.03] dark:bg-primary/[0.05] border-b border-border/40">
     <td className="px-4 py-2 w-10"><Checkbox disabled /></td>
-    <td className="px-4 py-2 min-w-[160px]"><Input className="h-8 text-sm" placeholder="Name" value={draft.name} onChange={e => onChange({ ...draft, name: e.target.value })} /></td>
+    <td className="px-4 py-2 min-w-[120px]"><Input className="h-8 text-sm" placeholder="First name" value={draft.firstName} onChange={e => onChange({ ...draft, firstName: e.target.value })} /></td>
+    <td className="px-4 py-2 min-w-[120px]"><Input className="h-8 text-sm" placeholder="Last name" value={draft.lastName} onChange={e => onChange({ ...draft, lastName: e.target.value })} /></td>
     <td className="px-4 py-2 min-w-[140px]"><Input className="h-8 text-sm" placeholder="Title" value={draft.title} onChange={e => onChange({ ...draft, title: e.target.value })} /></td>
     <td className="px-4 py-2 min-w-[180px]">
       <div className="flex flex-wrap gap-1">
@@ -695,7 +706,10 @@ const PersonEditRow = ({
         })}
       </div>
     </td>
-    <td className="px-4 py-2 min-w-[200px]"><Input className="h-8 text-sm" type="email" placeholder="name@company.com" value={draft.email} onChange={e => onChange({ ...draft, email: e.target.value })} /></td>
+    <td className="px-4 py-2 min-w-[200px]">
+      <Input className="h-8 text-sm" type="email" placeholder="name@company.com" value={draft.email} onChange={e => onChange({ ...draft, email: e.target.value })} />
+      {emailError && <p className="text-xs text-destructive mt-1">{emailError}</p>}
+    </td>
     <td className="px-4 py-2 min-w-[160px]"><Input className="h-8 text-sm" placeholder="(000) 000-0000" value={draft.phone} onChange={e => onChange({ ...draft, phone: formatNational(e.target.value) })} /></td>
     <td className="px-4 py-2 min-w-[120px]">
       <Select value={draft.userType} onValueChange={v => onChange({ ...draft, userType: v as Person["userType"] })}>
@@ -716,7 +730,7 @@ const PersonEditRow = ({
     <td className="px-4 py-2"><Switch checked={draft.portalAccess} onCheckedChange={v => onChange({ ...draft, portalAccess: v })} /></td>
     <td className="px-4 py-2">
       <div className="flex items-center gap-0.5">
-        <button type="button" aria-label="Confirm" onClick={onConfirm} disabled={!draft.name.trim() || !draft.email.trim()}
+        <button type="button" aria-label="Confirm" onClick={onConfirm} disabled={!draft.firstName.trim() || !draft.lastName.trim() || !draft.title.trim() || !draft.email.trim()}
           className="p-1.5 hover:bg-muted rounded-lg transition-colors text-green-600 dark:text-green-400 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent">
           <Check className="h-4 w-4" />
         </button>
@@ -763,6 +777,8 @@ export default function AddNewClientV2() {
   const [pendingPerson, setPendingPerson] = useState<PendingPerson | null>(() => ({ mode: "add", draft: blankPerson(["Primary contact"]) }));
   const [selectedPeople, setSelectedPeople] = useState<Set<string>>(new Set());
   const [attemptedAdd, setAttemptedAdd] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteInfo, setDeleteInfo] = useState<{ ids: string[]; title: string; note: string }>({ ids: [], title: "", note: "" });
 
   // ── Business Address ────────────────────────────────────────────────────────
   const [legalEntityName, setLegalEntityName] = useState("");
@@ -823,7 +839,7 @@ export default function AddNewClientV2() {
     setShowDba(false);
     setDbaName("");
     setLegalEntityName("Northline Precision Manufacturing Inc.");
-    setPeople([{ id: newPersonId(), name: "David Chen", title: "", roles: ["Primary contact"], email: "david.chen@northline.ca", phone: formatNational("6045550192"), userType: "external", access: "normal", portalAccess: false }]);
+    setPeople([{ id: newPersonId(), ...splitName("David Chen"), name: "David Chen", title: "", roles: ["Primary contact"], email: "david.chen@northline.ca", phone: formatNational("6045550192"), userType: "external", access: "user", portalAccess: false }]);
     setPendingPerson(null);
     setBusinessPhone("+1 (604) 555-0192");
     setAddressLine1("120 Industrial Parkway");
@@ -877,21 +893,42 @@ export default function AddNewClientV2() {
   };
 
   // ── Client Team handlers ────────────────────────────────────────────────────
+  // Row validation on Confirm, besides the required fields: email format, then unique among the people already in the table
+  const personEmailError = (pp: PendingPerson) => {
+    const email = pp.draft.email.trim().toLowerCase();
+    if (!email) return "";
+    if (!EMAIL_RE.test(email)) return "Enter a valid email";
+    const editingId = pp.mode === "edit" ? pp.originalId : "";
+    return people.some(p => p.id !== editingId && p.email.trim().toLowerCase() === email) ? "Email already added" : "";
+  };
   const confirmPerson = () => {
     if (!pendingPerson) return;
-    if (pendingPerson.mode === "add") setPeople(prev => [...prev, pendingPerson.draft]);
-    else setPeople(prev => prev.map(p => (p.id === pendingPerson.originalId ? pendingPerson.draft : p)));
+    if (personEmailError(pendingPerson)) { setPendingPerson({ ...pendingPerson, attempted: true }); return; }
+    const d = pendingPerson.draft;
+    const person: Person = { ...d, firstName: d.firstName.trim(), lastName: d.lastName.trim(), title: d.title.trim(), email: d.email.trim() };
+    person.name = `${person.firstName} ${person.lastName}`.trim();
+    if (pendingPerson.mode === "add") setPeople(prev => [...prev, person]);
+    else setPeople(prev => prev.map(p => (p.id === pendingPerson.originalId ? person : p)));
     setPendingPerson(null);
   };
   const startAddPerson = () => { if (!pendingPerson) setPendingPerson({ mode: "add", draft: blankPerson() }); };
   const startEditPerson = (p: Person) => { if (!pendingPerson) setPendingPerson({ mode: "edit", originalId: p.id, draft: { ...p } }); };
-  const deletePerson = (id: string) => {
-    setPeople(prev => prev.filter(p => p.id !== id));
-    setSelectedPeople(prev => { const n = new Set(prev); n.delete(id); return n; });
+  // The row trash and the header Delete both ask first: one person shows their name, several show the count
+  const askDeletePeople = (ids: string[]) => {
+    const target = people.filter(p => ids.includes(p.id));
+    if (target.length === 0) return;
+    const one = target.length === 1;
+    setDeleteInfo({
+      ids: target.map(p => p.id),
+      title: one ? `Are you sure you want to delete “${target[0].name}”?` : `Are you sure you want to delete ${target.length} people?`,
+      note: one ? "This person will be removed from the Client Team." : "These people will be removed from the Client Team.",
+    });
+    setShowDeleteConfirm(true);
   };
-  const deleteSelectedPeople = () => {
-    setPeople(prev => prev.filter(p => !selectedPeople.has(p.id)));
-    setSelectedPeople(new Set());
+  const confirmDeletePeople = () => {
+    setPeople(prev => prev.filter(p => !deleteInfo.ids.includes(p.id)));
+    setSelectedPeople(prev => { const n = new Set(prev); deleteInfo.ids.forEach(id => n.delete(id)); return n; });
+    setShowDeleteConfirm(false);
   };
   const hasPrimaryContact = people.some(p => p.roles.includes("Primary contact"));
   const primaryContact = people.find(p => p.roles.includes("Primary contact"));
@@ -937,7 +974,8 @@ export default function AddNewClientV2() {
       mailingSame,
       mailingAddress: mailingSame ? undefined : { line1: mailLine1, line2: mailLine2, city: mailCity, region: mailProvince, postal: mailPostal },
       website: website.trim() || undefined,
-      people,
+      // access is saved as "user" | "admin"; the stored Client type still says "admin" | "normal" (clientsData.ts)
+      people: people as Client["people"],
       clientCountry: country as 'ca' | 'us',
       jurisdiction: jurisdiction || undefined,
       naics: naicsNotListed ? undefined : (naics || undefined),
@@ -1489,7 +1527,7 @@ export default function AddNewClientV2() {
                   title="Client Team"
                   badge={`${people.length} User`}
                   headerRight={
-                    <Button variant="outline" onClick={deleteSelectedPeople} disabled={selectedPeople.size === 0} className="h-9 px-3 gap-1.5 text-sm">
+                    <Button variant="outline" onClick={() => askDeletePeople(people.filter(p => selectedPeople.has(p.id)).map(p => p.id))} disabled={selectedPeople.size === 0} className="h-9 px-3 gap-1.5 text-sm">
                       <Trash2 className="h-4 w-4" />Delete
                     </Button>
                   }
@@ -1504,13 +1542,27 @@ export default function AddNewClientV2() {
                               onCheckedChange={v => setSelectedPeople(v ? new Set(people.map(p => p.id)) : new Set())}
                             />
                           </th>
-                          <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Name<span className="text-destructive ml-0.5">*</span></th>
-                          <th className="text-left px-4 py-3 text-sm font-semibold text-foreground">Title</th>
+                          <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">First name<span className="text-destructive ml-0.5">*</span></th>
+                          <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Last name<span className="text-destructive ml-0.5">*</span></th>
+                          <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Title<span className="text-destructive ml-0.5">*</span></th>
                           <th className="text-left px-4 py-3 text-sm font-semibold text-foreground">Roles</th>
                           <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Email<span className="text-destructive ml-0.5">*</span></th>
                           <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Business Phone</th>
-                          <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">User type</th>
-                          <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Access</th>
+                          <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1.5">
+                              Team type
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Info className="h-3.5 w-3.5 text-muted-foreground cursor-help" />
+                                </TooltipTrigger>
+                                <TooltipContent className="max-w-md space-y-1">
+                                  <p>Internal – For your in-house team members directly working with the accounting firm.</p>
+                                  <p>External – For third-party collaborators, contractors, or external partners involved in accounting tasks.</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </span>
+                          </th>
+                          <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Access type</th>
                           <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Portal access</th>
                           <th className="text-left px-4 py-3 text-sm font-semibold text-foreground">Actions</th>
                         </tr>
@@ -1519,7 +1571,8 @@ export default function AddNewClientV2() {
                         {people.map(p =>
                           pendingPerson?.mode === "edit" && pendingPerson.originalId === p.id ? (
                             <PersonEditRow key={p.id} draft={pendingPerson.draft}
-                              onChange={d => setPendingPerson({ mode: "edit", originalId: p.id, draft: d })}
+                              emailError={pendingPerson.attempted ? personEmailError(pendingPerson) : ""}
+                              onChange={d => setPendingPerson({ ...pendingPerson, draft: d })}
                               onConfirm={confirmPerson} onCancel={() => setPendingPerson(null)} />
                           ) : (
                             <tr key={p.id} className="hover:bg-muted/40 transition-colors border-b border-border/40">
@@ -1527,7 +1580,8 @@ export default function AddNewClientV2() {
                                 <Checkbox checked={selectedPeople.has(p.id)}
                                   onCheckedChange={() => setSelectedPeople(prev => { const n = new Set(prev); if (n.has(p.id)) n.delete(p.id); else n.add(p.id); return n; })} />
                               </td>
-                              <td className="px-4 py-3 text-sm font-medium text-foreground whitespace-nowrap">{p.name}</td>
+                              <td className="px-4 py-3 text-sm font-medium text-foreground whitespace-nowrap">{p.firstName}</td>
+                              <td className="px-4 py-3 text-sm font-medium text-foreground whitespace-nowrap">{p.lastName || "—"}</td>
                               <td className="px-4 py-3 text-sm text-muted-foreground whitespace-nowrap">{p.title || "—"}</td>
                               <td className="px-4 py-3">
                                 <div className="flex flex-wrap gap-1">
@@ -1549,7 +1603,7 @@ export default function AddNewClientV2() {
                                   <button type="button" aria-label={`Edit ${p.name}`} onClick={() => startEditPerson(p)} className="p-1.5 hover:bg-muted rounded-lg transition-colors">
                                     <Pencil className="h-4 w-4 text-link" />
                                   </button>
-                                  <button type="button" aria-label={`Delete ${p.name}`} onClick={() => deletePerson(p.id)} className="p-1.5 hover:bg-muted rounded-lg transition-colors">
+                                  <button type="button" aria-label={`Delete ${p.name}`} onClick={() => askDeletePeople([p.id])} className="p-1.5 hover:bg-muted rounded-lg transition-colors">
                                     <Trash2 className="h-4 w-4 text-destructive" />
                                   </button>
                                 </div>
@@ -1559,7 +1613,8 @@ export default function AddNewClientV2() {
                         )}
                         {pendingPerson?.mode === "add" && (
                           <PersonEditRow draft={pendingPerson.draft}
-                            onChange={d => setPendingPerson({ mode: "add", draft: d })}
+                            emailError={pendingPerson.attempted ? personEmailError(pendingPerson) : ""}
+                            onChange={d => setPendingPerson({ ...pendingPerson, draft: d })}
                             onConfirm={confirmPerson} onCancel={() => setPendingPerson(null)} />
                         )}
                       </tbody>
@@ -1599,6 +1654,18 @@ export default function AddNewClientV2() {
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>
               <AlertDialogAction onClick={() => { setShowClearConfirm(false); resetForm(); }}>Clear form</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+        <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{deleteInfo.title}</AlertDialogTitle>
+              <AlertDialogDescription className="sr-only">{deleteInfo.note}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={confirmDeletePeople}>Delete</AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>

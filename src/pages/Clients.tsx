@@ -149,7 +149,9 @@ const jurisdictionLabel = (c: Client) => {
  return REGION_OPTIONS[c.clientCountry]?.find(r => r.value === c.jurisdiction)?.label ?? c.jurisdiction;
 };
 
-const capitalize = (s?: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
+// Team type / Access type labels as in Add Client; the old stored access value "normal" reads as Client User
+const teamTypeLabel = (t?: string) => (t === "internal" ? "Internal" : t === "external" ? "External" : "");
+const accessTypeLabel = (a?: string) => (a === "admin" ? "Client Admin" : a ? "Client User" : "");
 
 const textCell = (value?: string | null) => (
  <td className="px-6 py-2 text-sm text-foreground whitespace-nowrap">{value || '—'}</td>
@@ -170,7 +172,7 @@ const ClientTeamCell = ({ people }: { people: Client["people"] }) => {
    </PopoverTrigger>
    <PopoverContent className="w-72 p-1 bg-card max-h-[60vh] overflow-y-auto" align="start" onClick={e => e.stopPropagation()}>
     {list.map(p => {
-     const access = [capitalize(p.userType), capitalize(p.access), p.portalAccess ? "Portal" : ""].filter(Boolean).join(" · ");
+     const access = [teamTypeLabel(p.userType), accessTypeLabel(p.access), p.portalAccess ? "Portal" : ""].filter(Boolean).join(" · ");
      return (
       <div key={p.id} className="px-2.5 py-2 border-b border-border/40 last:border-b-0">
        <p className="text-sm font-medium text-foreground">{p.name}</p>
