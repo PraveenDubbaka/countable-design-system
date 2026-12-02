@@ -990,7 +990,7 @@ export default function AddNewClientV2() {
                 disabled={addDisabled}
                 onClick={() => handleAdd("add")}
               >
-                Add Client
+                Add
               </Button>
               {canInvite && (
               <DropdownMenu>
