@@ -1027,11 +1027,10 @@ export default function AddNewClientV2() {
             <SectionCard
               icon={Building2}
               title="Entity Foundation"
-              subtitle="Start with the legal identity — this drives which other fields appear"
             >
               <div className="space-y-4 max-w-[50%]">
-                <InlineField label="Client ID" hint="Leave blank to auto-generate.">
-                  <Input placeholder="e.g., CLI-0042" value={clientId} onChange={e => setClientId(e.target.value)} />
+                <InlineField label="Client ID">
+                  <Input placeholder="Auto-generated if left blank" value={clientId} onChange={e => setClientId(e.target.value)} />
                 </InlineField>
                 <InlineField label="Country">
                   <Select value={country} onValueChange={v => { setCountry(v); setGstRegistered(""); setSubCorpType(""); setJurisdiction(""); setReportingFramework(""); setCraPrograms([]); setProvince(""); setMailProvince(""); }}>
@@ -1060,15 +1059,12 @@ export default function AddNewClientV2() {
                         checked={showDba}
                         onCheckedChange={v => { setShowDba(v); if (!v) { setDbaName(""); setDbaDisplay("legal-only"); } }}
                       />
-                      {showDba
-                        ? <Input className="flex-1" value={dbaName} onChange={e => setDbaName(e.target.value)} placeholder="e.g., Acme Trading Co." />
-                        : <p className="text-xs text-muted-foreground">{cfg ? cfg.dbaHint : "The branded name used in public-facing materials, if different from the registered legal name."}</p>
-                      }
+                      {showDba && <Input className="flex-1" value={dbaName} onChange={e => setDbaName(e.target.value)} placeholder="e.g., Acme Trading Co." />}
                     </div>
                   </div>
                 </div>
                 {/* Name on deliverables */}
-                <InlineField label="Name on deliverables" hint="Default for all engagements and deliverables · can be changed per engagement">
+                <InlineField label="Name on deliverables">
                   <div role="radiogroup" aria-label="Name on deliverables" className={`grid grid-cols-3 gap-2 ${showDba ? "" : "opacity-50"}`}>
                     {deliverableCards.map(c => {
                       const selected = dbaDisplay === c.value;
@@ -1093,9 +1089,8 @@ export default function AddNewClientV2() {
                   {showDba && dbaDisplay === "dba-only" && (
                     <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">Assurance reports still need the legal name</p>
                   )}
-                  {!showDba && <p className="text-xs text-muted-foreground mt-1">Turn on DBA to choose how the name appears</p>}
                 </InlineField>
-                <InlineField label="Group Name" hint="Use to group related clients together.">
+                <InlineField label="Group Name">
                   <div className="flex gap-2 items-center">
                     <Select
                       value={groupName}
@@ -1159,7 +1154,7 @@ export default function AddNewClientV2() {
                   </Select>
                 </InlineField>
                 {subTypeCfg && (
-                  <InlineField label={subTypeCfg.label} required invalid={!subCorpType} hint={subTypeCfg.hint}>
+                  <InlineField label={subTypeCfg.label} required invalid={!subCorpType}>
                     <Select value={subCorpType} onValueChange={setSubCorpType}>
                       <SelectTrigger><SelectValue placeholder={`Select ${subTypeCfg.label.toLowerCase()}`} /></SelectTrigger>
                       <SelectContent>
@@ -1181,7 +1176,7 @@ export default function AddNewClientV2() {
                   </InlineField>
                 )}
                 {entityType && (
-                  <InlineField label="Industry (NAICS)" hint="Used to filter engagements by sector and seed industry-specific risks in the risk register.">
+                  <InlineField label="Industry (NAICS)">
                     <NaicsCombobox value={naics} notListed={naicsNotListed}
                       onChange={v => { setNaics(v); setNaicsNotListed(false); setIndustryDescription(""); setNaicsCode(""); }}
                       onNotListed={t => { setNaics(""); setNaicsNotListed(true); setIndustryDescription(t); }} />
@@ -1208,9 +1203,6 @@ export default function AddNewClientV2() {
                     <Building2 className="h-5 w-5 text-muted-foreground" />
                   </div>
                   <p className="text-sm font-medium text-foreground mb-1">Select an entity type above to continue</p>
-                  <p className="text-xs text-muted-foreground max-w-xs mx-auto">
-                    The form adapts to show only the fields relevant to the selected entity and country.
-                  </p>
                 </div>
               </div>
             )}
@@ -1261,7 +1253,6 @@ export default function AddNewClientV2() {
                 <SectionCard
                   icon={User}
                   title="Primary Contact"
-                  subtitle="The person responsible for this client relationship"
                 >
                   <div className="space-y-4 max-w-[50%]">
                     <InlineField label="First Name" required invalid={!firstName}>
@@ -1303,7 +1294,7 @@ export default function AddNewClientV2() {
                     </InlineField>
                     <div className="flex items-start gap-4">
                       <span className="text-sm font-medium text-foreground shrink-0 w-52 pt-0.5 leading-snug">
-                        Mailing address is the same
+                        Same as mailing address
                       </span>
                       <div className="flex-1">
                         <div className="flex items-center gap-3">
@@ -1346,7 +1337,7 @@ export default function AddNewClientV2() {
                     <InlineField label="Cell Phone">
                       <PhoneInput value={cellPhone} onChange={setCellPhone} />
                     </InlineField>
-                    <InlineField label="Website" hint="Optional">
+                    <InlineField label="Website">
                       <Input type="url" placeholder="https://example.com" value={website} onChange={e => setWebsite(e.target.value)} />
                     </InlineField>
                   </div>
@@ -1356,13 +1347,9 @@ export default function AddNewClientV2() {
                 <SectionCard
                   icon={FileText}
                   title="Business & Tax Details"
-                  subtitle={`Fiscal dates, registration numbers, and tax identifiers for ${country === "ca" ? "Canada" : "United States"}`}
                 >
                   <div className="space-y-4 max-w-[50%]">
-                    <InlineField
-                      label="Fiscal Year-End (Month/Day)"
-                      hint="Not mandatory — can be set at the engagement level."
-                    >
+                    <InlineField label="Fiscal Year-End (Month/Day)">
                       <MonthDayPicker value={fiscalYearEnd} onChange={setFiscalYearEnd} />
                     </InlineField>
                     {cfg?.hasIncorporation && (
@@ -1370,7 +1357,7 @@ export default function AddNewClientV2() {
                         <Input type="date" className="w-44" value={incorporationDate} onChange={e => setIncorporationDate(e.target.value)} />
                       </InlineField>
                     )}
-                    <InlineField label={taxCfg.businessNumberLabel} hint={taxCfg.businessNumberHint}>
+                    <InlineField label={taxCfg.businessNumberLabel}>
                       <Input placeholder={taxCfg.businessNumberPlaceholder} value={businessNumber} onChange={e => setBusinessNumber(e.target.value)} />
                     </InlineField>
                     {country === "ca" && (
@@ -1405,7 +1392,7 @@ export default function AddNewClientV2() {
                             <Input placeholder={taxCfg.payrollPlaceholder} />
                           </InlineField>
                         )}
-                        <InlineField label={taxCfg.salesTaxLabel} hint="Informational — helps with sales tax treatment in future engagements.">
+                        <InlineField label={taxCfg.salesTaxLabel}>
                           <Select value={gstRegistered} onValueChange={setGstRegistered}>
                             <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
                             <SelectContent>
@@ -1435,9 +1422,6 @@ export default function AddNewClientV2() {
                             {hasQuebecPersonalInfo ? "Yes" : "No"}
                           </span>
                         </div>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          Enable if this client involves personal information of Quebec residents. Triggers Law 25 Transfer Impact Assessment obligations for the firm.
-                        </p>
                       </div>
                     </div>
                     <div className="flex items-start gap-4">
@@ -1451,9 +1435,6 @@ export default function AddNewClientV2() {
                             {isUsTaxpayer ? "Yes" : "No"}
                           </span>
                         </div>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          Enable if this client is a US taxpayer. Triggers IRC §7216 consent requirements on any engagement created for this client.
-                        </p>
                       </div>
                     </div>
                   </div>
