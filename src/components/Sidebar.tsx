@@ -24,15 +24,15 @@ const DEFAULT_CA_SO_HIDDEN: Record<string, string[]> = {
 };
 import { createPortal } from "react-dom";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
-import { ChevronDown, ChevronRight, ChevronLeft, Search, Plus, Expand, Trash2, Folder, Check, FileText, FileBarChart, NotebookPen, Table, Copy, Pencil, FolderInput, MoreVertical, GripVertical, X, Save, Files, Send, AlertCircle, MessageSquare, FilePlus2, FolderPlus, ArrowUpDown, Upload, Image, Download, Move, Eye } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronLeft, Search, Plus, Expand, Trash2, Folder, Check, FileText, FileBarChart, NotebookPen, Table, Copy, Pencil, FolderInput, MoreVertical, GripVertical, X, Save, Files, Send, AlertCircle, MessageSquare, FilePlus2, FolderPlus, ArrowUpDown, Upload, Image, Download, Move, Eye, ListFilter } from "lucide-react";
 import { templateTree, allTemplateViews, type TreeItem, TEMPLATE_CONFIG, TEMPLATE_META, getTemplateFileNodes } from "@/lib/engagementTemplatesData";
 import { FolderSolidIcon, FolderPlusIcon, FolderMinusIcon } from "@/components/icons/FolderIcons";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent, DropdownMenuCheckboxItem } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { LukaIcon } from "@/components/LukaIcon";
@@ -121,21 +121,16 @@ function SidebarHighlight({ text, query }: { text: string; query: string }) {
  );
 }
 
-// Global Templates > Filters view: the four filters, each "All" until a value is picked
+// Global Templates filters: four sections, each a multi-select (values within a section are OR, sections are AND)
 type EngFilterKey = "entity" | "country" | "engagementType" | "framework";
-const ENG_FILTER_ALL = "all";
-const ENG_FILTER_FIELDS: { key: EngFilterKey; label: string }[] = [
+type EngFilters = Record<EngFilterKey, string[]>;
+const ENG_FILTER_SECTIONS: { key: EngFilterKey; label: string }[] = [
  { key: "entity", label: "Entity type" },
  { key: "country", label: "Country" },
  { key: "engagementType", label: "Engagement type" },
  { key: "framework", label: "Framework" },
 ];
-const ENG_FILTERS_CLEARED: Record<EngFilterKey, string> = {
- entity: ENG_FILTER_ALL,
- country: ENG_FILTER_ALL,
- engagementType: ENG_FILTER_ALL,
- framework: ENG_FILTER_ALL,
-};
+const ENG_FILTERS_CLEARED: EngFilters = { entity: [], country: [], engagementType: [], framework: [] };
 
 interface Template {
  id: string;
@@ -774,8 +769,10 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  const [selectedEngTemplates, setSelectedEngTemplates] = useState<Set<string>>(new Set());
  const [engBulkAddDialogOpen, setEngBulkAddDialogOpen] = useState(false);
  const [engActiveTab, setEngActiveTab] = useState<"my" | "global">("global");
- const [engGlobalView, setEngGlobalView] = useState<"folders" | "filters">("folders");
- const [engFilters, setEngFilters] = useState<Record<EngFilterKey, string>>(ENG_FILTERS_CLEARED);
+ // Global Templates filters: `engFilters` is what is applied, `engFilterDraft` is the popover's working copy
+ const [engFilters, setEngFilters] = useState<EngFilters>(ENG_FILTERS_CLEARED);
+ const [engFilterDraft, setEngFilterDraft] = useState<EngFilters>(ENG_FILTERS_CLEARED);
+ const [engFilterOpen, setEngFilterOpen] = useState(false);
  const [myEngagementTemplates, setMyEngagementTemplates] = useState<import("@/lib/engagementTemplatesData").MyEngagementTemplate[]>(() =>
  readJsonFromLocalStorage("myEngagementTemplates", [])
  );
@@ -838,20 +835,37 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  }
  };
 
- // Filters view: a file matches when every filter that is set equals its TEMPLATE_META value (`skip` leaves
- // one filter out). Files without metadata only appear while every filter is "All".
- const matchesEngFilters = (node: TreeItem, skip?: EngFilterKey): boolean => {
+ // A file matches when every section (except `skip`) that has a selection lists its TEMPLATE_META value.
+ // Files without metadata only match while nothing is selected.
+ const matchesEngFilters = (node: TreeItem, filters: EngFilters, skip?: EngFilterKey): boolean => {
  const meta = TEMPLATE_META[node.id];
- return ENG_FILTER_FIELDS.every(({ key }) => key === skip || engFilters[key] === ENG_FILTER_ALL || meta?.[key] === engFilters[key]);
+ return ENG_FILTER_SECTIONS.every(({ key }) => key === skip || filters[key].length === 0 || (!!meta && filters[key].includes(meta[key] ?? "")));
  };
 
- // Options cascade: a value is offered only when some template has it given the other three filters
- const engFilterOptions = (key: EngFilterKey): string[] => {
- const values = getTemplateFileNodes().filter(node => matchesEngFilters(node, key)).map(node => TEMPLATE_META[node.id]?.[key]);
- return Array.from(new Set(values.filter((v): v is string => !!v)));
- };
+ const engFilterCount = ENG_FILTER_SECTIONS.reduce((total, { key }) => total + engFilters[key].length, 0);
+ const engFiltersActive = engFilterCount > 0;
 
- const engFiltersActive = ENG_FILTER_FIELDS.some(({ key }) => engFilters[key] !== ENG_FILTER_ALL);
+ // A section's values in tree order (every value, because the popover disables the ones with no matches)
+ const engFilterValues = (key: EngFilterKey): string[] =>
+ Array.from(new Set(getTemplateFileNodes().map(node => TEMPLATE_META[node.id]?.[key]).filter((v): v is string => !!v)));
+
+ // Files the draft leaves when `skip` is ignored: an option's count is taken with its own section skipped,
+ // the Show results button with nothing skipped
+ const engDraftMatches = (skip?: EngFilterKey) => getTemplateFileNodes().filter(node => matchesEngFilters(node, engFilterDraft, skip));
+
+ // The popover always starts from the applied filters; closing it any other way discards the draft
+ const handleEngFilterOpenChange = (open: boolean) => {
+ if (open) setEngFilterDraft(engFilters);
+ setEngFilterOpen(open);
+ };
+ const toggleEngFilterDraft = (key: EngFilterKey, value: string, checked: boolean) =>
+ setEngFilterDraft(prev => ({ ...prev, [key]: checked ? (prev[key].includes(value) ? prev[key] : [...prev[key], value]) : prev[key].filter(v => v !== value) }));
+ const applyEngFilterDraft = () => {
+ setEngFilters(engFilterDraft);
+ setEngFilterOpen(false);
+ };
+ const removeEngFilter = (key: EngFilterKey, value: string) =>
+ setEngFilters(prev => ({ ...prev, [key]: prev[key].filter(v => v !== value) }));
 
  const handleEngFolderCheckbox = (item: TreeItem, checked: boolean) => {
  const childIds = getAllEngFileIds(item.children ?? []);
@@ -1369,7 +1383,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  };
 
  // ── Engagement Template Tree Node (for sidebar) ──
- const renderEngTemplateTreeNode = (item: TreeItem, depth: number): React.ReactNode => {
+ const renderEngTemplateTreeNode = (item: TreeItem, depth: number, subtitle?: string): React.ReactNode => {
  const q = engTemplateSearchQuery.trim().toLowerCase();
  const engItemMatches = (it: TreeItem): boolean => {
  if (it.label.toLowerCase().includes(q)) return true;
@@ -1441,7 +1455,14 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  <svg className="w-4 h-4 flex-shrink-0" viewBox="0 0 20 16" fill="none" xmlns="http://www.w3.org/2000/svg">
  <path d="M2.08317 8.00016H4.90148C5.47248 8.00016 5.99448 8.32277 6.24984 8.8335C6.5052 9.34422 7.02719 9.66683 7.5982 9.66683H12.4015C12.9725 9.66683 13.4945 9.34422 13.7498 8.8335C14.0052 8.32277 14.5272 8.00016 15.0982 8.00016H17.9165M7.47197 1.3335H12.5277C13.4251 1.3335 13.8738 1.3335 14.2699 1.47013C14.6202 1.59096 14.9393 1.78816 15.204 2.04745C15.5034 2.34066 15.7041 2.742 16.1054 3.54464L17.9109 7.15558C18.0684 7.47057 18.1471 7.62806 18.2027 7.79312C18.252 7.9397 18.2876 8.09055 18.309 8.24372C18.3332 8.41618 18.3332 8.59227 18.3332 8.94443V10.6668C18.3332 12.067 18.3332 12.767 18.0607 13.3018C17.821 13.7722 17.4386 14.1547 16.9681 14.3943C16.4334 14.6668 15.7333 14.6668 14.3332 14.6668H5.6665C4.26637 14.6668 3.56631 14.6668 3.03153 14.3943C2.56112 14.1547 2.17867 13.7722 1.93899 13.3018C1.6665 12.767 1.6665 12.067 1.6665 10.6668V8.94443C1.6665 8.59227 1.6665 8.41618 1.69065 8.24372C1.71209 8.09055 1.7477 7.9397 1.79702 7.79312C1.85255 7.62806 1.9313 7.47057 2.0888 7.15558L3.89426 3.54464C4.29559 2.74199 4.49626 2.34066 4.79562 2.04745C5.06036 1.78816 5.37943 1.59096 5.72974 1.47013C6.12588 1.3335 6.57458 1.3335 7.47197 1.3335Z" stroke="#5599D8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
  </svg>
+ {subtitle ? (
+ <span className="flex-1 min-w-0 text-left">
+ <span className="block truncate"><SidebarHighlight text={item.label} query={engTemplateSearchQuery} /></span>
+ <span className={cn("block truncate text-xs font-normal", hasDarkSecondary ? "text-white/50" : "text-muted-foreground")}>{subtitle}</span>
+ </span>
+ ) : (
  <span className="flex-1 text-left truncate"><SidebarHighlight text={item.label} query={engTemplateSearchQuery} /></span>
+ )}
  </div>
  </div>
  );
@@ -3552,13 +3573,13 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  <div className="flex gap-2">
  <div className="relative flex-1">
  <Search className={cn("absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4", hasDarkSecondary ? "text-white/50" : "text-muted-foreground")} />
- <Input placeholder="Search" className={cn("pl-8 h-8 text-sm border-0 shadow-sm", hasDarkSecondary ? "bg-white/10 text-white placeholder:text-white/40" : "bg-card/80")} value={engTemplateSearchQuery} onChange={e => setEngTemplateSearchQuery(e.target.value)} />
+ <Input placeholder="Search" className={cn("pl-8", hasDarkSecondary && "bg-white/10 text-white placeholder:text-white/40")} value={engTemplateSearchQuery} onChange={e => setEngTemplateSearchQuery(e.target.value)} />
  </div>
- {engGlobalView === "folders" && (
+ {!engFiltersActive && (
  <Tooltip>
  <TooltipTrigger asChild>
  <button
- className={cn("h-8 w-8 rounded-md flex items-center justify-center transition-colors flex-shrink-0", hasDarkSecondary ? "bg-white/10 hover:bg-white/20" : "bg-primary/10 hover:bg-primary/20")}
+ className={cn("h-9 w-9 rounded-md flex items-center justify-center transition-colors flex-shrink-0", hasDarkSecondary ? "bg-white/10 hover:bg-white/20" : "bg-primary/10 hover:bg-primary/20")}
  onClick={handleEngExpandCollapseAll}
  >
  {allEngExpanded ? (
@@ -3575,11 +3596,67 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  <TooltipContent>{allEngExpanded ? "Collapse All" : "Expand All"}</TooltipContent>
  </Tooltip>
  )}
+ <Popover open={engFilterOpen} onOpenChange={handleEngFilterOpenChange}>
+ <Tooltip>
+ <TooltipTrigger asChild>
+ <PopoverTrigger asChild>
+ <Button
+ variant="outline"
+ size="icon"
+ aria-label={engFiltersActive ? `Filters, ${engFilterCount} applied` : "Filters"}
+ className={cn("relative flex-shrink-0", hasDarkSecondary && "bg-white/10 border-white/20 text-white hover:bg-white/20 hover:text-white")}
+ >
+ <ListFilter className="h-4 w-4" />
+ {engFiltersActive && (
+ <span className="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#1C63A6] px-1 text-[10px] font-semibold leading-none text-white">{engFilterCount}</span>
+ )}
+ </Button>
+ </PopoverTrigger>
+ </TooltipTrigger>
+ <TooltipContent>Filters</TooltipContent>
+ </Tooltip>
+ <PopoverContent align="end" className="w-72 p-0 bg-card max-h-[min(70vh,var(--radix-popover-content-available-height))] flex flex-col">
+ <div className="min-h-0 overflow-y-auto p-1">
+ {ENG_FILTER_SECTIONS.map(({ key, label }) => {
+ const available = engDraftMatches(key);
+ return (
+ <div key={key}>
+ <p className="px-2.5 pb-1 pt-2.5 text-xs font-semibold uppercase text-muted-foreground">{label}</p>
+ {engFilterValues(key).map((value) => {
+ const count = available.filter((node) => TEMPLATE_META[node.id]?.[key] === value).length;
+ const checked = engFilterDraft[key].includes(value);
+ const disabled = count === 0 && !checked;
+ return (
+ <label
+ key={value}
+ className={cn(
+ "flex items-center gap-2 px-2.5 py-1.5 text-sm rounded select-none transition-colors",
+ disabled ? "cursor-not-allowed text-muted-foreground opacity-60" : "cursor-pointer text-foreground hover:bg-muted"
+ )}
+ >
+ <Checkbox checked={checked} disabled={disabled} onCheckedChange={(next) => toggleEngFilterDraft(key, value, !!next)} />
+ <span className="min-w-0 flex-1 truncate">{value}</span>
+ <span className="text-muted-foreground">({count})</span>
+ </label>
+ );
+ })}
+ </div>
+ );
+ })}
+ </div>
+ <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border p-2">
+ <Button variant="link" size="sm" className="px-1.5" onClick={() => setEngFilterDraft(ENG_FILTERS_CLEARED)}>Clear</Button>
+ <Button size="sm" onClick={applyEngFilterDraft}>
+ {(() => { const shown = engDraftMatches().length; return `Show ${shown} ${shown === 1 ? "result" : "results"}`; })()}
+ </Button>
+ </div>
+ </PopoverContent>
+ </Popover>
  <Tooltip>
  <TooltipTrigger asChild>
  <Button
  size="icon"
- className="h-8 w-8 bg-[#1C63A6] hover:bg-[#1a5a9e] shadow-sm flex-shrink-0"
+ className="h-9 w-9 bg-[#1C63A6] hover:bg-[#1a5a9e] shadow-sm flex-shrink-0"
  disabled={selectedEngTemplates.size === 0}
  onClick={() => setEngBulkAddDialogOpen(true)}
  >
@@ -3593,64 +3670,47 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  </TooltipContent>
  </Tooltip>
  </div>
- <div className="flex mt-2" style={{ borderBottom: hasDarkSecondary ? "1px solid rgba(255,255,255,0.15)" : "1px solid hsl(var(--border))" }}>
- {(["folders", "filters"] as const).map((view) => (
- <button
- key={view}
- aria-pressed={engGlobalView === view}
- onClick={() => setEngGlobalView(view)}
- className={`flex-1 h-7 text-xs font-medium transition-all text-center whitespace-nowrap border-b-[3px] ${engGlobalView === view ? (hasDarkSecondary ? "text-white border-white" : "text-primary border-primary") : (hasDarkSecondary ? "text-white/50 hover:text-white/80" : "text-muted-foreground hover:text-foreground") + " border-transparent"}`}
- >
- {view === "folders" ? "Folders" : "Filters"}
- </button>
- ))}
- </div>
- {engGlobalView === "filters" && (
- <div className="mt-2 space-y-2">
- {ENG_FILTER_FIELDS.map(({ key, label }) => (
- <Select key={key} value={engFilters[key]} onValueChange={(value) => setEngFilters((prev) => ({ ...prev, [key]: value }))}>
- <SelectTrigger className={cn("h-8 text-sm border-0 shadow-sm", hasDarkSecondary ? "bg-white/10 text-white" : "bg-card/80")}>
- <SelectValue>
- <span className={hasDarkSecondary ? "text-white/50" : "text-muted-foreground"}>{label}:</span>{" "}
- {engFilters[key] === ENG_FILTER_ALL ? "All" : engFilters[key]}
- </SelectValue>
- </SelectTrigger>
- <SelectContent>
- <SelectItem value={ENG_FILTER_ALL}>All</SelectItem>
- {engFilterOptions(key).map((option) => (
- <SelectItem key={option} value={option}>{option}</SelectItem>
- ))}
- </SelectContent>
- </Select>
- ))}
  {engFiltersActive && (
- <button
- onClick={() => setEngFilters(ENG_FILTERS_CLEARED)}
- className={cn("text-sm px-1", hasDarkSecondary ? "text-white/60 hover:text-white" : "text-muted-foreground hover:text-foreground")}
- >
- Clear
+ <div className="mt-2 flex flex-wrap items-center gap-1.5">
+ {ENG_FILTER_SECTIONS.flatMap(({ key }) =>
+ engFilterValues(key).filter((value) => engFilters[key].includes(value)).map((value) => (
+ <Badge key={`${key}:${value}`} variant="secondary" className="gap-1 py-0.5 pl-2 pr-1.5">
+ {value}
+ <button type="button" aria-label={`Remove ${value}`} onClick={() => removeEngFilter(key, value)} className="h-3 w-3 shrink-0 rounded-full opacity-60 hover:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
+ <X className="h-3 w-3" />
  </button>
+ </Badge>
+ ))
  )}
+ <Button
+ variant="link"
+ className={cn("h-auto p-0 text-xs", hasDarkSecondary ? "text-white/80 hover:text-white" : "text-[#1C63A6]")}
+ onClick={() => setEngFilters(ENG_FILTERS_CLEARED)}
+ >
+ Clear all
+ </Button>
  </div>
  )}
  </div>
  <div className={`flex-1 overflow-y-auto p-2 pt-0 ${isTemplatesPanelCollapsed ? "hidden" : ""}`}>
  {(() => {
  const etq = engTemplateSearchQuery.trim().toLowerCase();
- const inFilters = engGlobalView === "filters";
- // Filters view lists the matching template files flat; Folders view lists the whole tree
- const engNodes = inFilters ? getTemplateFileNodes().filter((node) => matchesEngFilters(node)) : templateTree;
+ // With filters applied the tree gives way to a flat list of the matching files
+ const engNodes = engFiltersActive ? getTemplateFileNodes().filter((node) => matchesEngFilters(node, engFilters)) : templateTree;
  const engTreeHasMatch = engNodes.length > 0 && (!etq || engNodes.some(function check(it): boolean {
  return it.label.toLowerCase().includes(etq) || (it.children?.some(check) ?? false);
  }));
  if (!engTreeHasMatch) return (
  <div className="flex flex-col items-center justify-center py-10 px-3 text-center">
  <Search className={cn("h-6 w-6 mb-2", hasDarkSecondary ? "text-white/30" : "text-muted-foreground/40")} />
- <p className={cn("text-xs font-medium", hasDarkSecondary ? "text-white/60" : "text-foreground")}>{inFilters ? "No templates match these filters" : <>No results for &ldquo;{engTemplateSearchQuery}&rdquo;</>}</p>
+ <p className={cn("text-xs font-medium", hasDarkSecondary ? "text-white/60" : "text-foreground")}>{engFiltersActive ? "No templates match these filters" : <>No results for &ldquo;{engTemplateSearchQuery}&rdquo;</>}</p>
  <p className={cn("text-[10px] mt-0.5", hasDarkSecondary ? "text-white/40" : "text-muted-foreground")}>Try a different term</p>
  </div>
  );
- return engNodes.map((item) => renderEngTemplateTreeNode(item, 0));
+ return engNodes.map((item) => {
+ const meta = engFiltersActive ? TEMPLATE_META[item.id] : undefined;
+ return renderEngTemplateTreeNode(item, 0, meta ? `${meta.entity} · ${meta.country}` : undefined);
+ });
  })()}
  </div>
  </>
