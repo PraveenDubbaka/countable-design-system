@@ -422,14 +422,14 @@ export default function Clients() {
      <button className="p-1.5 hover:bg-muted rounded-lg transition-colors" title="Create Engagement" onClick={(e) => handleCreateEngagement(client.id, e)}>
       <ClipboardPlus className="h-4 w-4 text-link" />
      </button>
-     {/* The invite slot is always 28px wide, so Edit and Delete line up on every row */}
-     {client.status === "Invite Now" && canSendInvites() ? (
+     {/* With the invite permission every row keeps a 28px invite slot (button or placeholder) so Edit and Delete line up; without it there is no slot */}
+     {canSendInvites() && (client.status === "Invite Now" ? (
       <button className="p-1.5 hover:bg-muted rounded-lg transition-colors" title="Send portal invite" onClick={(e) => handleSendInvite(client.id, e)}>
        <Mail className="h-4 w-4 text-link" />
       </button>
      ) : (
       <span className="h-7 w-7 shrink-0" aria-hidden="true" />
-     )}
+     ))}
      <button className="p-1.5 hover:bg-muted rounded-lg transition-colors" title="Edit Client" onClick={(e) => handleEditClient(client.id, e)}>
       <Pencil className="h-4 w-4 text-link" />
      </button>
