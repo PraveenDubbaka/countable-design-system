@@ -12,8 +12,8 @@ import type { ColumnLayout } from "@/hooks/useColumnLayout";
  * outside discards them. Locked columns (the unique-ID column) are always shown and cannot be unticked.
  */
 export function ManageGridPopover({
-  layout, columns, lockedIds,
-}: { layout: ColumnLayout; columns: { id: string; label: string }[]; lockedIds: string[] }) {
+  layout, columns, lockedIds, label = "Manage grid",
+}: { layout: ColumnLayout; columns: { id: string; label: string }[]; lockedIds: string[]; label?: string }) {
   const [open, setOpen] = useState(false);
   const [order, setOrder] = useState<string[]>([]);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -53,7 +53,7 @@ export function ManageGridPopover({
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
-        <ExpandableIconButton variant="secondary" icon={<Columns3 className="h-4 w-4" />} label="Manage grid" />
+        <ExpandableIconButton variant="secondary" icon={<Columns3 className="h-4 w-4" />} label={label} />
       </PopoverTrigger>
       <PopoverContent className="p-0 bg-card min-w-max max-h-[min(70vh,var(--radix-popover-content-available-height))] flex flex-col" align="end">
         <div className="min-h-0 overflow-y-auto p-1">

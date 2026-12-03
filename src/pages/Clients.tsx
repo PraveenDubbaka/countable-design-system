@@ -203,8 +203,8 @@ type ClientColumn = {
 // The unique-ID column: always shown, cannot be hidden in Manage grid.
 const LOCKED_COLUMNS = ["clientId"];
 
-// The extra Add Client fields: in Manage grid, but off until someone turns them on.
-const DEFAULT_HIDDEN_COLUMNS = ["legalEntityName", "dbaName", "jurisdiction", "incorporationDate", "fiscalYearEnd", "businessNumber", "reportingFramework", "businessPhone", "website"];
+// Off until someone turns them on in Manage columns: the extra Add Client fields, then Group, Country and Industry.
+const DEFAULT_HIDDEN_COLUMNS = ["legalEntityName", "dbaName", "jurisdiction", "incorporationDate", "fiscalYearEnd", "businessNumber", "reportingFramework", "businessPhone", "website", "group", "country", "industry"];
 
 export default function Clients() {
  const navigate = useNavigate();
@@ -307,6 +307,58 @@ export default function Clients() {
     </Link>
    </td>
   ) },
+  { id: "entityType", label: "Entity Type", cell: client => (
+   <td className="px-6 py-2 text-sm text-foreground whitespace-nowrap">{client.entityType}</td>
+  ) },
+  { id: "status", label: "Status", cell: client => (
+   <td className="px-6 py-2 whitespace-nowrap"><StatusBadge status={client.status} /></td>
+  ) },
+  { id: "integrations", label: "Integrations", cell: client => (
+   <td className="px-6 py-2 whitespace-nowrap">
+    <IntegrationCell
+     type={getClientSourceIntegration(client.entityName) ?? (client.integration === "connect" ? "connect" : "none")}
+     onConnect={() => setConnectingClient(client)}
+    />
+   </td>
+  ) },
+  { id: "engagements", label: "Engagements", cell: client => (
+   <td className="px-6 py-2 text-sm text-primary font-medium text-center whitespace-nowrap">{client.engagements.length}</td>
+  ) },
+  { id: "clientTeam", label: "Client Team", cell: client => (
+   <td className="px-6 py-2 whitespace-nowrap"><ClientTeamCell people={client.people} /></td>
+  ) },
+  { id: "assignedPartner", label: "Assigned Partner", cell: client => (
+   <td className="px-6 py-2 whitespace-nowrap">
+    <div className="flex items-center gap-1">
+     <span className="text-sm text-primary">{client.assignedPartner || client.engagementPartner || '—'}</span>
+     <Users className="h-3.5 w-3.5 text-primary" />
+    </div>
+   </td>
+  ) },
+  { id: "assignedTeam", label: "Assigned Manager", cell: client => textCell(client.engagementManager) },
+  { id: "contactName", label: "Contact Name", cell: client => (
+   <td className="px-6 py-2 text-sm text-foreground whitespace-nowrap">{client.contactName}</td>
+  ) },
+  { id: "email", label: "Email", cell: client => (
+   <td className="px-6 py-2 text-sm text-link cursor-pointer hover:underline whitespace-nowrap"><Highlight text={client.email} query={searchQuery} /></td>
+  ) },
+  { id: "cellPhone", label: "Cell Phone", cell: client => (
+   <td className="px-6 py-2 text-sm text-foreground whitespace-nowrap">{client.cellPhone || '-'}</td>
+  ) },
+  { id: "repository", label: "Repository", cell: client => (
+   <td className="px-6 py-2 whitespace-nowrap">
+    <span className="text-sm text-link cursor-pointer hover:underline">{client.repository}</span>
+   </td>
+  ) },
+  { id: "legalEntityName", label: "Legal Entity Name", cell: client => textCell(client.legalEntityName) },
+  { id: "dbaName", label: "Operating Name", cell: client => textCell(client.dbaName) },
+  { id: "jurisdiction", label: "Jurisdiction", cell: client => textCell(jurisdictionLabel(client)) },
+  { id: "incorporationDate", label: "Incorporation Date", cell: client => textCell(client.incorporationDate) },
+  { id: "fiscalYearEnd", label: "Fiscal Year-End", cell: client => textCell(client.fiscalYearEnd) },
+  { id: "businessNumber", label: "Business Number", cell: client => textCell(client.businessNumber) },
+  { id: "reportingFramework", label: "Reporting Framework", cell: client => textCell(client.reportingFramework && (FRAMEWORK_LABELS[client.reportingFramework] ?? client.reportingFramework)) },
+  { id: "businessPhone", label: "Business Phone", cell: client => textCell(client.businessPhone) },
+  { id: "website", label: "Website", cell: client => textCell(client.website) },
   { id: "group", label: "Group",
    header: (
     <ColFilterHeader label="Group" active={groupFilter !== "__all__"}>
@@ -316,9 +368,6 @@ export default function Clients() {
     </ColFilterHeader>
    ),
    cell: client => <td className="px-6 py-2 text-sm text-foreground whitespace-nowrap">{client.groupName || '—'}</td> },
-  { id: "entityType", label: "Entity Type", cell: client => (
-   <td className="px-6 py-2 text-sm text-foreground whitespace-nowrap">{client.entityType}</td>
-  ) },
   { id: "country", label: "Country",
    header: (
     <ColFilterHeader label="Country" active={countryFilter !== "all"}>
@@ -347,55 +396,6 @@ export default function Clients() {
     </ColFilterHeader>
    ),
    cell: client => textCell(industryOf(client)) },
-  { id: "status", label: "Status", cell: client => (
-   <td className="px-6 py-2 whitespace-nowrap"><StatusBadge status={client.status} /></td>
-  ) },
-  { id: "integrations", label: "Integrations", cell: client => (
-   <td className="px-6 py-2 whitespace-nowrap">
-    <IntegrationCell
-     type={getClientSourceIntegration(client.entityName) ?? (client.integration === "connect" ? "connect" : "none")}
-     onConnect={() => setConnectingClient(client)}
-    />
-   </td>
-  ) },
-  { id: "contactName", label: "Contact Name", cell: client => (
-   <td className="px-6 py-2 text-sm text-foreground whitespace-nowrap">{client.contactName}</td>
-  ) },
-  { id: "clientTeam", label: "Client Team", cell: client => (
-   <td className="px-6 py-2 whitespace-nowrap"><ClientTeamCell people={client.people} /></td>
-  ) },
-  { id: "email", label: "Email", cell: client => (
-   <td className="px-6 py-2 text-sm text-link cursor-pointer hover:underline whitespace-nowrap"><Highlight text={client.email} query={searchQuery} /></td>
-  ) },
-  { id: "repository", label: "Repository", cell: client => (
-   <td className="px-6 py-2 whitespace-nowrap">
-    <span className="text-sm text-link cursor-pointer hover:underline">{client.repository}</span>
-   </td>
-  ) },
-  { id: "assignedPartner", label: "Assigned Partner", cell: client => (
-   <td className="px-6 py-2 whitespace-nowrap">
-    <div className="flex items-center gap-1">
-     <span className="text-sm text-primary">{client.assignedPartner || client.engagementPartner || '—'}</span>
-     <Users className="h-3.5 w-3.5 text-primary" />
-    </div>
-   </td>
-  ) },
-  { id: "assignedTeam", label: "Assigned Manager", cell: client => textCell(client.engagementManager) },
-  { id: "cellPhone", label: "Cell Phone", cell: client => (
-   <td className="px-6 py-2 text-sm text-foreground whitespace-nowrap">{client.cellPhone || '-'}</td>
-  ) },
-  { id: "engagements", label: "Engagements", cell: client => (
-   <td className="px-6 py-2 text-sm text-primary font-medium text-center whitespace-nowrap">{client.engagements.length}</td>
-  ) },
-  { id: "legalEntityName", label: "Legal Entity Name", cell: client => textCell(client.legalEntityName) },
-  { id: "dbaName", label: "Operating Name", cell: client => textCell(client.dbaName) },
-  { id: "jurisdiction", label: "Jurisdiction", cell: client => textCell(jurisdictionLabel(client)) },
-  { id: "incorporationDate", label: "Incorporation Date", cell: client => textCell(client.incorporationDate) },
-  { id: "fiscalYearEnd", label: "Fiscal Year-End", cell: client => textCell(client.fiscalYearEnd) },
-  { id: "businessNumber", label: "Business Number", cell: client => textCell(client.businessNumber) },
-  { id: "reportingFramework", label: "Reporting Framework", cell: client => textCell(client.reportingFramework && (FRAMEWORK_LABELS[client.reportingFramework] ?? client.reportingFramework)) },
-  { id: "businessPhone", label: "Business Phone", cell: client => textCell(client.businessPhone) },
-  { id: "website", label: "Website", cell: client => textCell(client.website) },
  ];
 
  const layout = useColumnLayout("clients-columns-v1", columns.map(c => c.id), DEFAULT_HIDDEN_COLUMNS);
@@ -417,15 +417,18 @@ export default function Clients() {
     <Checkbox checked={selectedClient === client.id} />
    </td>
    {visibleColumns.map(col => <React.Fragment key={col.id}>{col.cell(client)}</React.Fragment>)}
-   <td className="px-6 py-2 whitespace-nowrap">
+   <td className={`sticky right-0 z-[1] align-middle bg-card group-hover:bg-[linear-gradient(hsl(var(--muted)/0.5),hsl(var(--muted)/0.5))] shadow-[inset_1px_0_0_hsl(var(--border))] px-6 py-2 whitespace-nowrap ${selectedClient === client.id ? 'bg-[linear-gradient(hsl(var(--primary)/0.05),hsl(var(--primary)/0.05))]' : ''}`}>
     <div className="flex items-center gap-2">
      <button className="p-1.5 hover:bg-muted rounded-lg transition-colors" title="Create Engagement" onClick={(e) => handleCreateEngagement(client.id, e)}>
       <ClipboardPlus className="h-4 w-4 text-link" />
      </button>
-     {client.status === "Invite Now" && canSendInvites() && (
+     {/* The invite slot is always 28px wide, so Edit and Delete line up on every row */}
+     {client.status === "Invite Now" && canSendInvites() ? (
       <button className="p-1.5 hover:bg-muted rounded-lg transition-colors" title="Send portal invite" onClick={(e) => handleSendInvite(client.id, e)}>
        <Mail className="h-4 w-4 text-link" />
       </button>
+     ) : (
+      <span className="h-7 w-7 shrink-0" aria-hidden="true" />
      )}
      <button className="p-1.5 hover:bg-muted rounded-lg transition-colors" title="Edit Client" onClick={(e) => handleEditClient(client.id, e)}>
       <Pencil className="h-4 w-4 text-link" />
@@ -537,7 +540,7 @@ export default function Clients() {
  </Popover>
  {canSendInvites() && <ExpandableIconButton variant="secondary" icon={<Mail className="h-4 w-4" />} label="Invite All" />}
  <ExpandableIconButton variant="secondary" icon={<Download className="h-4 w-4" />} label="Export" />
- <ManageGridPopover layout={layout} columns={columns} lockedIds={LOCKED_COLUMNS} />
+ <ManageGridPopover layout={layout} columns={columns} lockedIds={LOCKED_COLUMNS} label="Manage columns" />
  <div className="relative">
  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
  <Input placeholder="Search" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 w-44 h-9 text-sm" />
@@ -572,7 +575,7 @@ export default function Clients() {
  {col.header ?? col.label}
  </DraggableTh>
  ))}
- <th className="text-left px-6 py-4 text-xs font-semibold text-foreground uppercase tracking-wider whitespace-nowrap">Actions</th>
+ <th className="sticky right-0 z-10 bg-muted shadow-[inset_1px_0_0_hsl(var(--border))] text-left px-6 py-4 text-xs font-semibold text-foreground uppercase tracking-wider whitespace-nowrap">Actions</th>
  </tr>
  </thead>
  <tbody className="divide-y divide-border">
