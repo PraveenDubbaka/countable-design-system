@@ -21,13 +21,21 @@ import { REGION_OPTIONS } from "@/data/regionOptions";
 // Shared primitives mirrored from AddNewClient.tsx — keep in sync
 
 const InlineField = ({
-  label, required, invalid, hint, children, className,
+  label, required, invalid, hint, tooltip, children, className,
 }: {
-  label: string; required?: boolean; invalid?: boolean; hint?: string; children: React.ReactNode; className?: string;
+  label: string; required?: boolean; invalid?: boolean; hint?: string; tooltip?: string; children: React.ReactNode; className?: string;
 }) => (
   <div className={`flex items-start gap-4 ${className ?? ""}`}>
     <span className="text-sm font-medium text-foreground shrink-0 w-52 pt-2 leading-snug">
       {label}{required && <span className="text-destructive ml-0.5">*</span>}
+      {tooltip && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Info className="inline-block h-3.5 w-3.5 ml-1 mt-1 align-top text-muted-foreground cursor-help" />
+          </TooltipTrigger>
+          <TooltipContent>{tooltip}</TooltipContent>
+        </Tooltip>
+      )}
     </span>
     <div className={`flex-1 ${invalid ? "[&_input]:!border-destructive [&_button]:!border-destructive" : ""}`}>
       {children}
@@ -1134,7 +1142,7 @@ export default function AddNewClientV2() {
                 <InlineField label="Client ID">
                   <Input value={clientId} onChange={e => setClientId(e.target.value)} />
                 </InlineField>
-                <InlineField label="Where is the legal entity located?">
+                <InlineField label="Legal Entity Country" tooltip="Where is the legal entity located?">
                   <Select value={country} onValueChange={v => { setCountry(v); setGstRegistered(""); setSubCorpType(""); setJurisdiction(""); setReportingFramework(""); setCraPrograms([]); setProvince(""); setMailProvince(""); }}>
                     <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue /></SelectTrigger>
                     <SelectContent>
