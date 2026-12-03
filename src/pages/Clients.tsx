@@ -22,7 +22,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
 }
 import { useNavigate, Link } from "react-router-dom";
 import { toast } from "sonner";
-import { Search, ChevronDown, Pencil, Trash2, Download, Mail, ClipboardPlus, UserPlus, RefreshCw, Users, UserX, UserCheck, Clock, UsersRound, Globe2, ListFilter, Check } from "lucide-react";
+import { Search, Pencil, Trash2, Download, Mail, ClipboardPlus, UserPlus, RefreshCw, Users, UserX, UserCheck, Clock, UsersRound, Globe2, ListFilter, Check } from "lucide-react";
 import { ExpandableIconButton } from "@/components/ui/expandable-icon-button";
 import { ManageGridPopover } from "@/components/ManageGridPopover";
 import { Input } from "@/components/ui/input";
@@ -157,35 +157,41 @@ const textCell = (value?: string | null) => (
  <td className="px-6 py-2 text-sm text-foreground whitespace-nowrap">{value || '—'}</td>
 );
 
-// "{n} User" that opens the client's team (read-only). The row is clickable (selects the client),
+// Up to two first-name badges plus "+N" that open the client's team (read-only). The row is clickable (selects the client),
 // so clicks on the trigger and inside the list must not bubble up to it.
-const ClientTeamCell = ({ people }: { people: Client["people"] }) => {
+const ClientTeamCell = ({ clientId, people }: { clientId: string; people: Client["people"] }) => {
  const list = people ?? [];
  if (list.length === 0) return <span className="text-sm text-foreground">—</span>;
+ const badge = "inline-flex items-center px-2 py-0.5 bg-primary/10 text-primary text-xs rounded-full";
  return (
   <Popover>
    <PopoverTrigger asChild>
-    <button type="button" onClick={e => e.stopPropagation()} className="inline-flex items-center gap-1 text-sm text-link cursor-pointer hover:underline">
-     {list.length} User
-     <ChevronDown className="h-3 w-3" />
+    <button type="button" onClick={e => e.stopPropagation()} className="inline-flex items-center gap-1 cursor-pointer">
+     {list.slice(0, 2).map(p => <span key={p.id} className={badge}>{p.firstName || p.name.split(" ")[0]}</span>)}
+     {list.length > 2 && <span className={badge}>+{list.length - 2}</span>}
     </button>
    </PopoverTrigger>
-   <PopoverContent className="w-72 p-1 bg-card max-h-[60vh] overflow-y-auto" align="start" onClick={e => e.stopPropagation()}>
-    {list.map(p => {
-     const access = [teamTypeLabel(p.userType), accessTypeLabel(p.access), p.portalAccess ? "Portal" : ""].filter(Boolean).join(" · ");
-     return (
-      <div key={p.id} className="px-2.5 py-2 border-b border-border/40 last:border-b-0">
-       <p className="text-sm font-medium text-foreground">{p.name}</p>
-       {p.roles.length > 0 && (
-        <div className="flex flex-wrap gap-1 mt-1">
-         {p.roles.map(r => <span key={r} className="inline-flex items-center px-2 py-0.5 bg-primary/10 text-primary text-xs rounded-full">{r}</span>)}
-        </div>
-       )}
-       <p className="text-xs text-primary mt-1 truncate">{p.email}</p>
-       {access && <p className="text-xs text-muted-foreground">{access}</p>}
-      </div>
-     );
-    })}
+   <PopoverContent className="w-72 p-1 bg-card" align="start" onClick={e => e.stopPropagation()}>
+    <div className="max-h-[60vh] overflow-y-auto">
+     {list.map(p => {
+      const access = [teamTypeLabel(p.userType), accessTypeLabel(p.access)].filter(Boolean).join(" · ");
+      return (
+       <div key={p.id} className="px-2.5 py-2 border-b border-border/40 last:border-b-0">
+        <p className="text-sm font-medium text-foreground">{p.name}</p>
+        {p.roles.length > 0 && (
+         <div className="flex flex-wrap gap-1 mt-1">
+          {p.roles.map(r => <span key={r} className="inline-flex items-center px-2 py-0.5 bg-primary/10 text-primary text-xs rounded-full">{r}</span>)}
+         </div>
+        )}
+        <p className="text-xs text-primary mt-1 truncate">{p.email}</p>
+        {access && <p className="text-xs text-muted-foreground">{access}</p>}
+       </div>
+      );
+     })}
+    </div>
+    <div className="px-2.5 py-2 border-t border-border/40">
+     <Link to={`/clients/${clientId}?tab=team`} className="text-sm text-link hover:underline">Manage team</Link>
+    </div>
    </PopoverContent>
   </Popover>
  );
@@ -325,7 +331,7 @@ export default function Clients() {
    <td className="px-6 py-2 text-sm text-primary font-medium text-center whitespace-nowrap">{client.engagements.length}</td>
   ) },
   { id: "clientTeam", label: "Client Team", cell: client => (
-   <td className="px-6 py-2 whitespace-nowrap"><ClientTeamCell people={client.people} /></td>
+   <td className="px-6 py-2 whitespace-nowrap"><ClientTeamCell clientId={client.id} people={client.people} /></td>
   ) },
   { id: "assignedPartner", label: "Assigned Partner", cell: client => (
    <td className="px-6 py-2 whitespace-nowrap">

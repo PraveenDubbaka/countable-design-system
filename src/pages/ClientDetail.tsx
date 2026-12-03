@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Pencil, Trash2, Search, Users, Layers, Clock, CheckCircle2, Archive } from "lucide-react";
 import { Layout } from "@/components/Layout";
 import { StyledCard } from "@/components/ui/card";
@@ -10,8 +10,9 @@ import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { loadClients } from "@/data/clientsData";
-import type { ClientEngagement } from "@/data/clientsData";
+import { loadClients, saveClients } from "@/data/clientsData";
+import type { Client, ClientEngagement } from "@/data/clientsData";
+import { ClientTeamTable, type Person } from "@/components/clients/ClientTeamTable";
 import intuitQuickbooksLogo from "@/assets/intuit-quickbooks-logo.svg";
 
 const statusVariant = (status: string) => {
@@ -41,10 +42,48 @@ function IntegrationBadge({ type }: { type: string }) {
  return <span className="text-sm text-foreground">Not Connected</span>;
 }
 
+const TAB_LABELS = { engagements: 'Engagements', templates: 'Templates', team: 'Client Team' } as const;
+
+// People saved by older versions of Add Client can lack the first / last name or the Team type, and carry the old access value "normal"
+const toPerson = (p: NonNullable<Client['people']>[number]): Person => {
+ const [first, ...rest] = p.name.split(' ');
+ return { ...p, firstName: p.firstName ?? first, lastName: p.lastName ?? rest.join(' '), userType: p.userType ?? 'external', access: p.access === 'admin' ? 'admin' : 'user' };
+};
+
+// The Client Team tab edits a draft: Save writes it to the client, Cancel (or leaving the tab) throws it away.
+// It is only mounted while the tab is open, so the draft always starts from the saved team.
+function ClientTeamTab({ client }: { client: Client }) {
+ const [saved, setSaved] = useState<Person[]>(() => (client.people ?? []).map(toPerson));
+ const [draft, setDraft] = useState<Person[]>(saved);
+ const [version, setVersion] = useState(0);
+
+ const handleSave = () => {
+  saveClients(loadClients().map(c => (c.id === client.id ? { ...c, people: draft } : c)));
+  setSaved(draft);
+  toast.success('Client team saved');
+ };
+
+ const handleCancel = () => {
+  setDraft(saved);
+  setVersion(v => v + 1);
+ };
+
+ return (
+  <>
+   <ClientTeamTable key={version} people={draft} onChange={setDraft} />
+   <div className="flex items-center justify-end gap-2">
+    <Button variant="outline" className="h-9 px-4 text-sm" onClick={handleCancel}>Cancel</Button>
+    <Button className="h-9 px-4 text-sm bg-[#1C63A6] hover:bg-[#1a5a9e] text-white" onClick={handleSave}>Save</Button>
+   </div>
+  </>
+ );
+}
+
 export default function ClientDetail() {
  const { clientId } = useParams<{ clientId: string }>();
  const navigate = useNavigate();
- const [activeTab, setActiveTab] = useState<'engagements' | 'templates'>('engagements');
+ const [searchParams] = useSearchParams();
+ const [activeTab, setActiveTab] = useState<'engagements' | 'templates' | 'team'>(() => (searchParams.get('tab') === 'team' ? 'team' : 'engagements'));
  const [search, setSearch] = useState('');
  const [selected, setSelected] = useState<Set<string>>(new Set());
  const [engagements, setEngagements] = useState<ClientEngagement[]>(() => {
@@ -178,7 +217,7 @@ export default function ClientDetail() {
 
  {/* Tabs */}
  <div className="flex items-center gap-1 bg-card border border-border rounded-lg p-1 w-fit">
- {(['engagements', 'templates'] as const).map(tab => (
+ {(['engagements', 'templates', 'team'] as const).map(tab => (
  <button
  key={tab}
  onClick={() => setActiveTab(tab)}
@@ -186,7 +225,7 @@ export default function ClientDetail() {
  activeTab === tab ? 'bg-[#1C63A6] text-white' : 'text-muted-foreground hover:bg-muted'
  }`}
  >
- {tab.charAt(0).toUpperCase() + tab.slice(1)}
+ {TAB_LABELS[tab]}
  </button>
  ))}
  </div>
@@ -345,6 +384,8 @@ export default function ClientDetail() {
  </div>
  </StyledCard>
  )}
+
+ {activeTab === 'team' && <ClientTeamTab key={client.id} client={client} />}
  </div>
  </Layout>
  );
