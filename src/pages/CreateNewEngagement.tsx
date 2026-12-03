@@ -1243,13 +1243,7 @@ export default function CreateNewEngagement() {
               if (id && TEMPLATE_CONFIG[id]) {
                 const cfg = TEMPLATE_CONFIG[id];
                 setEngagementType(cfg.engagementTypeLabel);
-                // A default that is not one of the listed frameworks is matched on its leading code
-                // (ASPE / IFRS / US GAAP); with no match the field stays empty ("Select..." shows).
-                const fw = cfg.defaultFramework;
-                const code = (s: string) => s.split(/\s[—–-]\s/)[0];
-                setAccountingStandards(
-                  ACCOUNTING_FRAMEWORKS.includes(fw) ? fw : (ACCOUNTING_FRAMEWORKS.find(f => code(f) === code(fw)) ?? "")
-                );
+                setAccountingStandards(cfg.defaultFramework);
               }
             }}
           />
