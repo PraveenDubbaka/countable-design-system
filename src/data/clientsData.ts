@@ -34,6 +34,7 @@ export interface Client {
  // Add New Client V3 fields
  dbaName?: string;
  dbaDisplay?: string;
+ nameOnDeliverables?: "legal" | "operating" | "both"; // chosen in AddNewClientV2; CreateNewEngagement follows it
  subType?: string;
  jurisdiction?: string;
  fiscalYearEnd?: string;

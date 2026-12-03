@@ -692,6 +692,9 @@ const ENGAGEMENT_PEOPLE: { name: string; title?: string }[] = [
   { name: "Jude Law" },
 ];
 
+// The "Name on deliverables" card picked for the client, as it is saved (Client.nameOnDeliverables)
+const NAME_ON_DELIVERABLES: Record<string, "legal" | "operating" | "both"> = { "legal-only": "legal", "dba-only": "operating", both: "both" };
+
 export default function AddNewClientV2() {
   const navigate = useNavigate();
 
@@ -863,6 +866,7 @@ export default function AddNewClientV2() {
       entityName: legalEntityName.split(' ').slice(0, 2).join(' '),
       legalEntityName,
       dbaName: showDba && dbaName ? dbaName : undefined,
+      nameOnDeliverables: showDba ? NAME_ON_DELIVERABLES[dbaDisplay] : "legal" as const,
       entityType: entityType || 'Corporation',
       status: mode === "invite" ? 'Pending' as const : 'Invite Now' as const,
       integration: selectedSource && selectedSource !== 'karbon' ? (selectedSource as 'xero' | 'quickbooks' | 'connect') : 'none' as const,

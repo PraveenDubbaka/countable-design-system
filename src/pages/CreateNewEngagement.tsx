@@ -105,8 +105,9 @@ const ENGAGEMENT_TYPES = [
   { value: "1041 (Trusts)", label: "1041 (Trusts)" },
 ];
 
-// Same options as CreateNewEngagementV3.tsx
-const DELIVERABLE_NAME_OPTIONS = ["Both — from client default", "Legal name", "Operating name"];
+// "Name on deliverables": the client's saved choice (Client.nameOnDeliverables) and the label shown for it
+const DELIVERABLE_NAME_LABELS = { legal: "Legal name", operating: "Operating name", both: "Both" } as const;
+const DELIVERABLE_NAME_OPTIONS = Object.values(DELIVERABLE_NAME_LABELS);
 
 const ACCOUNTING_FRAMEWORKS = [
   "ASPE — Canadian Accounting Standards for Private Enterprises",
@@ -482,7 +483,16 @@ export default function CreateNewEngagement() {
   const [additionalDisclosures, setAdditionalDisclosures] = useState("");
   // Same types and defaults as CreateNewEngagementV3.tsx
   const [purpose, setPurpose] = useState<"General purpose" | "Special purpose">("General purpose");
-  const [deliverableName, setDeliverableName] = useState("Both — from client default");
+  const [deliverableName, setDeliverableName] = useState("Legal name");
+  // Follows the selected client's saved choice (Add Client). Without one: "both" when the client has an operating name (DBA), else "legal".
+  // Only a client set to "both" can change it here; for the others the select is disabled and shows the client's choice.
+  const clientNameOnDeliverables = useMemo<keyof typeof DELIVERABLE_NAME_LABELS>(() => {
+    const record = storedClient ?? loadClients().find(c => c.entityName === clientName || c.legalEntityName === clientName);
+    return record?.nameOnDeliverables ?? (record?.dbaName ? "both" : "legal");
+  }, [clientName, storedClient]);
+  useEffect(() => {
+    setDeliverableName(DELIVERABLE_NAME_LABELS[clientNameOnDeliverables]);
+  }, [clientName, clientNameOnDeliverables]);
 
   // Section 3: Audit Configuration
   const [condensedForms, setCondensedForms] = useState(false); // "Audit type" in Engagement Details: Condensed = true
@@ -889,6 +899,14 @@ export default function CreateNewEngagement() {
                 )}
                 {engagementType !== "" && (
                   <>
+                    <InlineRow label="Accounting Framework" required>
+                      <Select value={accountingStandards} onValueChange={setAccountingStandards}>
+                        <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Select..." /></SelectTrigger>
+                        <SelectContent>
+                          {accountingStandardsOptions.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </InlineRow>
                     <InlineRow label="Engagement ID" required>
                       <div className="relative">
                         <input type="text" value={engagementId} onChange={e => setEngagementId(e.target.value)} className={ic + " pr-10"} />
@@ -903,17 +921,6 @@ export default function CreateNewEngagement() {
                         </button>
                       </div>
                     </InlineRow>
-                    <InlineRow label="Budget ($)" required>
-                      <input type="text" value={budget} onChange={e => setBudget(e.target.value)} className={ic} />
-                    </InlineRow>
-                    <InlineRow label="Accounting Framework" required>
-                      <Select value={accountingStandards} onValueChange={setAccountingStandards}>
-                        <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Select..." /></SelectTrigger>
-                        <SelectContent>
-                          {accountingStandardsOptions.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
-                        </SelectContent>
-                      </Select>
-                    </InlineRow>
                     <InlineRow label="Purpose of the financial statements">
                       <Select value={purpose} onValueChange={v => setPurpose(v as "General purpose" | "Special purpose")}>
                         <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
@@ -924,7 +931,7 @@ export default function CreateNewEngagement() {
                       </Select>
                     </InlineRow>
                     <InlineRow label="Name on deliverables">
-                      <Select value={deliverableName} onValueChange={setDeliverableName}>
+                      <Select value={deliverableName} onValueChange={setDeliverableName} disabled={clientNameOnDeliverables !== "both"}>
                         <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           {DELIVERABLE_NAME_OPTIONS.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
@@ -941,6 +948,9 @@ export default function CreateNewEngagement() {
                         </Select>
                       </InlineRow>
                     )}
+                    <InlineRow label="Budget ($)" required>
+                      <input type="text" value={budget} onChange={e => setBudget(e.target.value)} className={ic} />
+                    </InlineRow>
                   </>
                 )}
               </SectionCard>
