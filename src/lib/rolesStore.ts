@@ -16,6 +16,8 @@ export interface Role {
   // Firm titles (Team members) this role is limited to; empty = any title.
   allowedTitles: string[];
   active: boolean;
+  // Hidden roles stay in the list and on existing engagements but are not offered for new teams (Settings › Roles › Hide).
+  hidden?: boolean;
   order: number;
 }
 
@@ -124,6 +126,7 @@ const read = (): Role[] => {
             recommendedFor: types(r.recommendedFor).filter(t => applies.includes(t)),
             allowedTitles: titleList(r.allowedTitles),
             active: r.active !== false,
+            hidden: r.hidden === true,
             order: Number.isFinite(Number(r.order)) ? Number(r.order) : i + 1,
           };
         })));
@@ -169,6 +172,8 @@ export const getActiveRoles = (roleList: Role[] = roles, type?: EngagementType |
 // Active roles recommended for the type, in store order.
 export const getRecommendedRoles = (roleList: Role[] = roles, type?: EngagementType | null) =>
   type ? roleList.filter(r => r.active && r.appliesTo.includes(type) && r.recommendedFor.includes(type)) : [];
+// A hidden role is not offered for new teams. A role deactivated before Hide existed (active false) counts as hidden, so it can be shown again.
+export const isRoleHidden = (r: Role) => r.hidden === true || !r.active;
 // The role a team member holds (matched on name, active or not), for sign-off levels.
 export const findRoleByName = (name: string, roleList: Role[] = roles) =>
   roleList.find(r => r.name.trim().toLowerCase() === name.trim().toLowerCase());
@@ -197,7 +202,7 @@ export const addRole = (input: { name: string; defaultRate: number; signoffLevel
 };
 
 // Editing never changes the order. The locked roles are left as they are.
-export const updateRole = (id: string, patch: Partial<Pick<Role, "name" | "defaultRate" | "signoffLevel" | "appliesTo" | "recommendedFor" | "allowedTitles" | "active">>) => {
+export const updateRole = (id: string, patch: Partial<Pick<Role, "name" | "defaultRate" | "signoffLevel" | "appliesTo" | "recommendedFor" | "allowedTitles" | "active" | "hidden">>) => {
   if (isLockedRole(id)) return;
   commit(roles.map(r => {
     if (r.id !== id) return r;

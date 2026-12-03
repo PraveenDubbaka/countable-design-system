@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import { useRoles, getActiveRoles, getRecommendedRoles, formatRate, splitAllocation, engagementTypeKey } from "@/lib/rolesStore";
+import { useRoles, getActiveRoles, getRecommendedRoles, isRoleHidden, formatRate, splitAllocation, engagementTypeKey } from "@/lib/rolesStore";
 import { useNavigate } from "react-router-dom";
 import { useEngagements } from "@/store/EngagementsContext";
 import { EngagementRecord, setEngagementMeta } from "@/store/engagementsStore";
@@ -550,7 +550,8 @@ export default function CreateNewEngagement() {
   const [newRoleName, setNewRoleName] = useState("");
 
   const firmRoles = useRoles();
-  const roleOptions = [...getActiveRoles(firmRoles, engagementTypeKey(engagementType)).map(r => r.name), ...customRoles];
+  // Hidden roles (Settings › Roles › Hide) are not offered for new teams; engagements that already have them keep showing them.
+  const roleOptions = [...getActiveRoles(firmRoles, engagementTypeKey(engagementType)).filter(r => !isRoleHidden(r)).map(r => r.name), ...customRoles];
 
   // Client options: from existing engagements + CLIENT_DATA keys
   const clientOptions = Array.from(new Set([
@@ -694,7 +695,7 @@ export default function CreateNewEngagement() {
 
   // Team handlers
   const addRecommendedTeam = () => {
-    const recs = getRecommendedRoles(firmRoles, engagementTypeKey(engagementType));
+    const recs = getRecommendedRoles(firmRoles, engagementTypeKey(engagementType)).filter(r => !isRoleHidden(r));
     const shares = splitAllocation(recs.length);
     setRecommendedPending(prev => [
       ...prev,
