@@ -1,5 +1,6 @@
 import { useState, useEffect, type ReactNode } from "react";
 import { ArrowLeft, X, Zap, Bell, Shield, ChevronDown, ChevronUp, Sparkles, CheckSquare, Database, CircleHelp, MessageSquare, FileOutput, RotateCcw, Check, Info, Clock, Pencil, Trash2, Plus, Upload, Building2, Search, AlignLeft, AlignCenter, AlignRight, CircleUser, Signature, ShieldCheck, PanelLeft, Layers, UserMinus, UserPlus, UserCog, GripVertical, Lock, Eye, EyeOff } from "lucide-react";
+import { Link } from "react-router-dom";
 import { getEnabled, setEnabled, subscribeEnabled } from "@/lib/timeTrackerStore";
 import { toast } from "sonner";
 import * as SheetPrimitive from "@radix-ui/react-dialog";
@@ -198,7 +199,7 @@ export function SettingsPanel({ open, onOpenChange, firmNav }: SettingsPanelProp
  {activeSection === "roles" && <RolesContent />}
  {activeSection === "privacy" && <PlaceholderContent title="Privacy & Security" />}
  {activeSection === "export" && <PlaceholderContent title="Export Data" />}
- {activeSection === "time-tracking" && <TimeTrackingContent />}
+ {activeSection === "time-tracking" && <TimeTrackingContent onClose={() => onOpenChange(false)} />}
  </div>
  </div>
  </SheetPrimitive.Content>
@@ -1779,12 +1780,21 @@ function PlaceholderContent({ title }: { title: string }) {
  );
 }
 
-function TimeTrackingContent() {
+// A member's rate is missing when it is "-" or blank (how the Teams page shows it; Edit team member saves a blank rate as "-").
+const hasRate = (m: TeamMemberRow) => !["", "-"].includes(m.hourlyRate.trim());
+
+function TimeTrackingContent({ onClose }: { onClose: () => void }) {
  const [enabled, setEnabledState] = useState(() => getEnabled());
+ // The same members and rates as the Teams page: read from the same store, so a rate saved on Edit team member shows up here.
+ const members = loadMembers();
+ const missing = members.filter(m => !hasRate(m)).length;
+ const thCls = "text-left px-2.5 py-2.5 text-xs font-semibold text-foreground uppercase tracking-wider whitespace-nowrap";
 
  useEffect(() => subscribeEnabled(setEnabledState), []);
 
  const handleToggle = (val: boolean) => {
+ // It can only be turned on once every member has a rate; turning it off is always allowed.
+ if (val && missing > 0) return;
  setEnabled(val);
  toast.success(val ? 'Time tracking is now ON' : 'Time tracking is now OFF');
  };
@@ -1809,9 +1819,16 @@ function TimeTrackingContent() {
  by tracking individual active time and idle time. Active time is when you are actively working
  and idle time is when you are away from the engagement for longer than 15 minutes.
  </p>
+ {/* Off: why it cannot be turned on yet. Already on: only a warning, the switch is left as it is. */}
+ {missing > 0 && (enabled ? (
+ <p className="text-sm text-amber-800 dark:text-amber-200 mt-2">Hourly rate missing for {missing} team member{missing === 1 ? '' : 's'}.</p>
+ ) : (
+ <p className="text-sm text-muted-foreground mt-2">Set an hourly rate for every team member to enable time tracking ({missing} missing).</p>
+ ))}
  </div>
  <Switch
  checked={enabled}
+ disabled={!enabled && missing > 0}
  onCheckedChange={handleToggle}
  className="mt-0.5 shrink-0"
  />
@@ -1825,6 +1842,39 @@ function TimeTrackingContent() {
  </p>
  </div>
  )}
+
+ <div className="space-y-3">
+ <p className="text-sm font-medium text-foreground">Team member rates</p>
+ <div className="rounded-lg border border-border overflow-auto">
+ <table className="w-full text-sm">
+ <thead>
+ <tr className="bg-muted">
+ <th className={thCls}>Name</th>
+ <th className={thCls}>Title</th>
+ <th className={thCls}>Hourly rate ($)</th>
+ </tr>
+ </thead>
+ <tbody>
+ {members.map(m => (
+ <tr key={m.key} className="border-t border-border hover:bg-muted/10 transition-colors">
+ <td className="px-2.5 py-2.5 whitespace-nowrap text-foreground">{m.name}</td>
+ <td className="px-2.5 py-2.5 whitespace-nowrap text-foreground">{m.title}</td>
+ <td className="px-2.5 py-2.5 whitespace-nowrap">
+ {hasRate(m) ? (
+ <span className="text-foreground">{m.hourlyRate}</span>
+ ) : (
+ <div className="flex items-center gap-3">
+ <span className="text-destructive">Rate required</span>
+ <Link to={`/teams/${m.key}/edit`} onClick={onClose} aria-label={`Edit ${m.name}`} className="text-sm text-link hover:underline">Edit</Link>
+ </div>
+ )}
+ </td>
+ </tr>
+ ))}
+ </tbody>
+ </table>
+ </div>
+ </div>
 
  <div className="space-y-3">
  <p className="text-sm font-medium text-foreground">How it works</p>
