@@ -699,7 +699,7 @@ export default function CreateNewEngagement() {
     const shares = splitAllocation(recs.length);
     setRecommendedPending(prev => [
       ...prev,
-      ...recs.map((r, i) => ({ id: uid(), role: r.name, name: "", email: "", title: "", hourlyRate: formatRate(r.defaultRate), timeAllocation: String(shares[i]) })),
+      ...recs.map((r, i) => ({ id: uid(), role: r.name, name: "", email: "", title: "", hourlyRate: "", timeAllocation: String(shares[i]) })),
     ]);
   };
 
