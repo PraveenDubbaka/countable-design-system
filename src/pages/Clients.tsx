@@ -266,6 +266,12 @@ export default function Clients() {
  toast.info(`Edit client ${clientId}`);
  };
 
+ const handleSendInvite = (clientId: string, e: React.MouseEvent) => {
+ e.stopPropagation();
+ setClientList(prev => prev.map(c => (c.id === clientId ? { ...c, status: 'Pending' as const } : c)));
+ toast.success("Portal invite sent");
+ };
+
  const tabs = [
  { id: "my-clients", label: "My Clients" },
  { id: "all-clients", label: "All Clients" },
@@ -416,6 +422,11 @@ export default function Clients() {
      <button className="p-1.5 hover:bg-muted rounded-lg transition-colors" title="Create Engagement" onClick={(e) => handleCreateEngagement(client.id, e)}>
       <ClipboardPlus className="h-4 w-4 text-link" />
      </button>
+     {client.status === "Invite Now" && canSendInvites() && (
+      <button className="p-1.5 hover:bg-muted rounded-lg transition-colors" title="Send portal invite" onClick={(e) => handleSendInvite(client.id, e)}>
+       <Mail className="h-4 w-4 text-link" />
+      </button>
+     )}
      <button className="p-1.5 hover:bg-muted rounded-lg transition-colors" title="Edit Client" onClick={(e) => handleEditClient(client.id, e)}>
       <Pencil className="h-4 w-4 text-link" />
      </button>
