@@ -1174,29 +1174,32 @@ export default function AddNewClientV2() {
                   </div>
                 </div>
                 {/* Name on deliverables */}
-                <InlineField label="Name on deliverables">
-                  <div role="radiogroup" aria-label="Name on deliverables" className={`grid grid-cols-3 gap-2 ${showDba ? "" : "opacity-50"}`}>
-                    {deliverableCards.map(c => {
-                      const selected = dbaDisplay === c.value;
-                      return (
-                        <button key={c.value} type="button" role="radio" aria-checked={selected} disabled={!showDba}
-                          onClick={() => setDbaDisplay(c.value)}
-                          className={`flex min-w-0 flex-col gap-1.5 rounded-[10px] border px-3 py-3 text-left transition-colors disabled:cursor-not-allowed ${selected ? "border-[#1C63A6] bg-[#1C63A6]/5" : "border-border bg-card hover:bg-muted/40"}`}>
-                          <span className="flex items-start gap-2">
-                            <span className={`mt-0.5 h-4 w-4 shrink-0 rounded-full border flex items-center justify-center ${selected ? "border-[#1C63A6]" : "border-[#C3CBD6]"}`}>
-                              {selected && <span className="h-2 w-2 rounded-full bg-[#1C63A6]" />}
+                <div className="flex items-start gap-4">
+                  <span className="w-52 shrink-0" aria-hidden="true" />
+                  <div className="flex-1">
+                    <div role="radiogroup" aria-label="Name on deliverables" className={`grid grid-cols-3 gap-2 ${showDba ? "" : "opacity-50"}`}>
+                      {deliverableCards.map(c => {
+                        const selected = dbaDisplay === c.value;
+                        return (
+                          <button key={c.value} type="button" role="radio" aria-checked={selected} disabled={!showDba}
+                            onClick={() => setDbaDisplay(c.value)}
+                            className={`flex min-w-0 flex-col gap-1.5 rounded-[10px] border px-3 py-3 text-left transition-colors disabled:cursor-not-allowed ${selected ? "border-[#1C63A6] bg-[#1C63A6]/5" : "border-border bg-card hover:bg-muted/40"}`}>
+                            <span className="flex items-start gap-2">
+                              <span className={`mt-0.5 h-4 w-4 shrink-0 rounded-full border flex items-center justify-center ${selected ? "border-[#1C63A6]" : "border-[#C3CBD6]"}`}>
+                                {selected && <span className="h-2 w-2 rounded-full bg-[#1C63A6]" />}
+                              </span>
+                              <span className="text-sm font-medium text-foreground">{c.label}</span>
                             </span>
-                            <span className="text-sm font-medium text-foreground">{c.label}</span>
-                          </span>
-                          <span className="block pl-0 xl:pl-6 text-xs text-muted-foreground" data-testid="deliverable-preview">Statement of financial position</span>
-                        </button>
-                      );
-                    })}
+                            <span className="block pl-0 xl:pl-6 text-xs text-muted-foreground" data-testid="deliverable-preview">Statement of financial position</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {showDba && dbaDisplay === "dba-only" && (
+                      <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">Assurance reports still need the legal name</p>
+                    )}
                   </div>
-                  {showDba && dbaDisplay === "dba-only" && (
-                    <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">Assurance reports still need the legal name</p>
-                  )}
-                </InlineField>
+                </div>
                 <InlineField label="Group Name">
                   <div className="flex gap-2 items-center">
                     <Select
