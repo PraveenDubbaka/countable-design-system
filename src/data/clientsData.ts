@@ -327,6 +327,8 @@ export const clientsData: Client[] = [
   id: 'SL001',
   entityName: 'Shipping Line Inc.',
   legalEntityName: 'Shipping Line Inc.',
+  dbaName: 'Shipping Line',
+  nameOnDeliverables: 'both',
   entityType: 'Corporation',
   status: 'Accepted',
   integration: 'xero',
