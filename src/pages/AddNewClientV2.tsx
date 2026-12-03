@@ -1341,7 +1341,7 @@ export default function AddNewClientV2() {
                             <SelectItem key={p.name} value={p.name}>
                               <span className="flex flex-col">
                                 <span>{p.name}</span>
-                                <span className="text-xs text-muted-foreground">{p.title || "-"}</span>
+                                <span className="text-xs text-muted-foreground/70">{p.title || "-"}</span>
                               </span>
                             </SelectItem>
                           ))}
@@ -1356,7 +1356,7 @@ export default function AddNewClientV2() {
                             <SelectItem key={p.name} value={p.name}>
                               <span className="flex flex-col">
                                 <span>{p.name}</span>
-                                <span className="text-xs text-muted-foreground">{p.title || "-"}</span>
+                                <span className="text-xs text-muted-foreground/70">{p.title || "-"}</span>
                               </span>
                             </SelectItem>
                           ))}
