@@ -25,7 +25,7 @@ const DEFAULT_CA_SO_HIDDEN: Record<string, string[]> = {
 import { createPortal } from "react-dom";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { ChevronDown, ChevronRight, ChevronLeft, Search, Plus, Expand, Trash2, Folder, Check, FileText, FileBarChart, NotebookPen, Table, Copy, Pencil, FolderInput, MoreVertical, GripVertical, X, Save, Files, Send, AlertCircle, MessageSquare, FilePlus2, FolderPlus, ArrowUpDown, Upload, Image, Download, Move, Eye, ListFilter } from "lucide-react";
-import { templateTree, allTemplateViews, type TreeItem, TEMPLATE_CONFIG, TEMPLATE_META, getTemplateFileNodes } from "@/lib/engagementTemplatesData";
+import { globalTemplateNavTree, allTemplateViews, type TreeItem, TEMPLATE_CONFIG, TEMPLATE_META, getTemplateFileNodes } from "@/lib/engagementTemplatesData";
 import { FolderSolidIcon, FolderPlusIcon, FolderMinusIcon } from "@/components/icons/FolderIcons";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -741,7 +741,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
 
  // Engagement Templates tree state
  const [engTemplateExpandedFolders, setEngTemplateExpandedFolders] = useState<Set<string>>(
- () => new Set(["corporation", "corp-ca"])
+ () => new Set(["nav-audit", "nav-audit-ca"])
  );
  const engTemplateSelectedId = searchParams.get("template") || "comp4200";
  const [engTemplateSearchQuery, setEngTemplateSearchQuery] = useState("");
@@ -813,7 +813,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  // Auto-expand ancestor folders whenever the selected template changes
  useEffect(() => {
  if (!engTemplateSelectedId) return;
- const ancestors = findAncestorFolderIds(templateTree, engTemplateSelectedId);
+ const ancestors = findAncestorFolderIds(globalTemplateNavTree, engTemplateSelectedId);
  if (ancestors && ancestors.length > 0) {
  setEngTemplateExpandedFolders(prev => {
  const next = new Set(prev);
@@ -824,7 +824,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  // eslint-disable-next-line react-hooks/exhaustive-deps
  }, [engTemplateSelectedId]);
 
- const allEngFolderIds = getAllEngFolderIds(templateTree);
+ const allEngFolderIds = getAllEngFolderIds(globalTemplateNavTree);
  const allEngExpanded = allEngFolderIds.every(id => engTemplateExpandedFolders.has(id));
 
  const handleEngExpandCollapseAll = () => {
@@ -1118,8 +1118,8 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  // Already on the page — just update the search param to select first item.
  setSearchParams({ template: firstTemplate }, { replace: true });
  }
- // Expand Corporation · Canada so the selected item is visible in the tree.
- setEngTemplateExpandedFolders(prev => new Set([...prev, "corporation", "corp-ca"]));
+ // Expand Audit · Canada, the first group of the Global Templates tree.
+ setEngTemplateExpandedFolders(prev => new Set([...prev, "nav-audit", "nav-audit-ca"]));
  } else if (itemId === "checklists") {
  navigate("/create", { state: { contentType: "checklists" } });
  } else {
@@ -3698,7 +3698,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  {(() => {
  const etq = engTemplateSearchQuery.trim().toLowerCase();
  // With filters applied the tree gives way to a flat list of the matching files
- const engNodes = engFiltersActive ? getTemplateFileNodes().filter((node) => matchesEngFilters(node, engFilters)) : templateTree;
+ const engNodes = engFiltersActive ? getTemplateFileNodes().filter((node) => matchesEngFilters(node, engFilters)) : globalTemplateNavTree;
  const engTreeHasMatch = engNodes.length > 0 && (!etq || engNodes.some(function check(it): boolean {
  return it.label.toLowerCase().includes(etq) || (it.children?.some(check) ?? false);
  }));

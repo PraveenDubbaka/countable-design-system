@@ -222,6 +222,66 @@ export function getTemplateFileNodes(items: TreeItem[] = templateTree): TreeItem
  return items.flatMap(item => (item.type === "file" ? [item] : getTemplateFileNodes(item.children ?? [])));
 }
 
+// ── Global Templates navigation tree ──
+// The Sidebar's Global Templates tab groups by engagement type first (Audit / Compilation / Review / Tax),
+// then country, then entity. It is built from the SAME file nodes as templateTree (same ids, so selection,
+// TEMPLATE_META and the filters keep working) and only gives each leaf the label that reads under those
+// folders. templateTree itself is unchanged: TemplatePickerPanel reads it. Folder ids are prefixed "nav-".
+const navFile = (id: string, label: string): TreeItem => {
+ const node = getTemplateFileNodes().find(n => n.id === id);
+ if (!node) throw new Error(`globalTemplateNavTree: no file node "${id}" in templateTree`);
+ return { ...node, label };
+};
+
+export const globalTemplateNavTree: TreeItem[] = [
+ { id: "nav-audit", label: "Audit", type: "folder", children: [
+ { id: "nav-audit-ca", label: "Canada", type: "folder", children: [
+ navFile("audit5100", "Corporation · ASPE"),
+ ...(SHOW_NFP_PCAOB_TEMPLATES ? [navFile("audit5101", "Corporation · ASNPO")] : []),
+ ]},
+ { id: "nav-audit-us", label: "United States", type: "folder", children: [
+ navFile("audit6100", "Corporation · US GAAP"),
+ ...(SHOW_NFP_PCAOB_TEMPLATES ? [navFile("audit6200", "Corporation · PCAOB")] : []),
+ ]},
+ ]},
+ { id: "nav-compilation", label: "Compilation", type: "folder", children: [
+ { id: "nav-compilation-ca", label: "Canada", type: "folder", children: [
+ navFile("comp4200", "Corporation"),
+ navFile("partnership-ca-comp", "Partnership"),
+ navFile("trust-ca-comp", "Trust"),
+ ]},
+ { id: "nav-compilation-us", label: "United States", type: "folder", children: [
+ navFile("corp-us-comp", "Corporation"),
+ navFile("partnership-us-comp", "Partnership"),
+ navFile("trust-us-comp", "Trust"),
+ ]},
+ ]},
+ { id: "nav-review", label: "Review", type: "folder", children: [
+ { id: "nav-review-ca", label: "Canada", type: "folder", children: [
+ navFile("rev2400", "Corporation"),
+ navFile("partnership-ca-review", "Partnership"),
+ navFile("trust-ca-review", "Trust"),
+ ]},
+ { id: "nav-review-us", label: "United States", type: "folder", children: [
+ navFile("corp-us-review", "Corporation"),
+ navFile("partnership-us-review", "Partnership"),
+ navFile("trust-us-review", "Trust"),
+ ]},
+ ]},
+ { id: "nav-tax", label: "Tax", type: "folder", children: [
+ { id: "nav-tax-ca", label: "Canada", type: "folder", children: [
+ navFile("tax-t2", "T2 · Corporation"),
+ navFile("partnership-ca-tax", "T5013 · Partnership"),
+ navFile("trust-ca-tax", "T3 · Trust"),
+ ]},
+ { id: "nav-tax-us", label: "United States", type: "folder", children: [
+ navFile("corp-us-tax", "1120 · Corporation"),
+ navFile("partnership-us-tax", "1065 · Partnership"),
+ navFile("trust-us-tax", "1041 · Trust"),
+ ]},
+ ]},
+];
+
 // ── Compilation Section 4200 ──
 const comp4200: TemplateView = {
  id: "comp4200",
