@@ -818,8 +818,6 @@ export default function AddNewClientV2() {
   const [naicsNotListed, setNaicsNotListed] = useState(false);
   const [industryDescription, setIndustryDescription] = useState("");
   const [naicsCode, setNaicsCode] = useState("");
-  const [hasQuebecPersonalInfo, setHasQuebecPersonalInfo] = useState<boolean>(false);
-  const [isUsTaxpayer, setIsUsTaxpayer] = useState<boolean>(false);
   const [fiscalYearEnd, setFiscalYearEnd] = useState<string>("");
   const [incorporationDate, setIncorporationDate] = useState<string>("");
   const [businessNumber, setBusinessNumber] = useState("");
@@ -887,7 +885,7 @@ export default function AddNewClientV2() {
     !!(clientId || legalEntityName || entityType || subCorpType || showDba || dbaName || jurisdiction || groupName || engagementPartner || engagementManager ||
       people.length || businessPhone || cellPhone || addressLine1 || addressLine2 || city || province || postalCode ||
       !mailingSame || mailLine1 || mailLine2 || mailCity || mailProvince || mailPostal || website ||
-      gstRegistered || naics || naicsNotListed || industryDescription || naicsCode || hasQuebecPersonalInfo || isUsTaxpayer || fiscalYearEnd || incorporationDate || businessNumber || craPrograms.length ||
+      gstRegistered || naics || naicsNotListed || industryDescription || naicsCode || fiscalYearEnd || incorporationDate || businessNumber || craPrograms.length ||
       showPrefillBanner || selectedSource) || country !== "ca";
 
   const resetForm = () => {
@@ -896,7 +894,7 @@ export default function AddNewClientV2() {
     setBusinessPhone(""); setCellPhone(""); setAddressLine1(""); setAddressLine2(""); setCity(""); setProvince(""); setPostalCode(""); setWebsite("");
     setPeople([]); setPendingPerson({ mode: "add", draft: blankPerson(["Primary contact"]) }); setSelectedPeople(new Set()); setAttemptedAdd(false);
     setMailingSame(true); setMailLine1(""); setMailLine2(""); setMailCity(""); setMailProvince(""); setMailPostal("");
-    setGstRegistered(""); setNaics(""); setNaicsNotListed(false); setIndustryDescription(""); setNaicsCode(""); setHasQuebecPersonalInfo(false); setIsUsTaxpayer(false);
+    setGstRegistered(""); setNaics(""); setNaicsNotListed(false); setIndustryDescription(""); setNaicsCode("");
     setFiscalYearEnd(""); setIncorporationDate(""); setBusinessNumber(""); setCraPrograms([]); setGroupName(""); setNewGroupInput("");
     setShowPrefillBanner(false); setSelectedSource(""); setFetching(false);
     setEntryOption("manual");
@@ -954,6 +952,10 @@ export default function AddNewClientV2() {
     setAttemptedAdd(true);
     if (naicsNotListed && !industryDescription.trim()) {
       toast.error("Enter an industry description or choose one from the list");
+      return;
+    }
+    if (!mailingSame && !(addressLine1.trim() && city.trim() && province && postalCode.trim() && mailLine1.trim() && mailCity.trim() && mailProvince && mailPostal.trim())) {
+      toast.error("Fill in the required business and mailing address fields");
       return;
     }
     if (!hasPrimaryContact) {
@@ -1367,16 +1369,16 @@ export default function AddNewClientV2() {
                 {/* ── Business Address ──────────────────────────────────────── */}
                 <SectionCard icon={MapPin} title="Business Address">
                   <div className="space-y-4 max-w-[50%]">
-                    <InlineField label="Address Line 1">
+                    <InlineField label="Address Line 1" required={!mailingSame} invalid={!mailingSame && !addressLine1.trim()}>
                       <Input placeholder="Address Line 1" value={addressLine1} onChange={e => setAddressLine1(e.target.value)} />
                     </InlineField>
                     <InlineField label="Address Line 2">
                       <Input placeholder="Address Line 2" value={addressLine2} onChange={e => setAddressLine2(e.target.value)} />
                     </InlineField>
-                    <InlineField label="City">
+                    <InlineField label="City" required={!mailingSame} invalid={!mailingSame && !city.trim()}>
                       <Input placeholder="City" value={city} onChange={e => setCity(e.target.value)} />
                     </InlineField>
-                    <InlineField label={taxCfg.regionLabel}>
+                    <InlineField label={taxCfg.regionLabel} required={!mailingSame} invalid={!mailingSame && !province}>
                       <Select value={province} onValueChange={setProvince}>
                         <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue placeholder="Select" /></SelectTrigger>
                         <SelectContent>
@@ -1386,7 +1388,7 @@ export default function AddNewClientV2() {
                         </SelectContent>
                       </Select>
                     </InlineField>
-                    <InlineField label={taxCfg.postalLabel}>
+                    <InlineField label={taxCfg.postalLabel} required={!mailingSame} invalid={!mailingSame && !postalCode.trim()}>
                       <Input placeholder={taxCfg.postalPlaceholder} value={postalCode} onChange={e => setPostalCode(e.target.value)} />
                     </InlineField>
                     <div className="flex items-start gap-4">
@@ -1404,16 +1406,16 @@ export default function AddNewClientV2() {
                     </div>
                     {!mailingSame && (
                       <>
-                        <InlineField label="Mailing Address Line 1">
+                        <InlineField label="Mailing Address Line 1" required invalid={!mailLine1.trim()}>
                           <Input placeholder="Address Line 1" value={mailLine1} onChange={e => setMailLine1(e.target.value)} />
                         </InlineField>
                         <InlineField label="Mailing Address Line 2">
                           <Input placeholder="Address Line 2" value={mailLine2} onChange={e => setMailLine2(e.target.value)} />
                         </InlineField>
-                        <InlineField label="Mailing City">
+                        <InlineField label="Mailing City" required invalid={!mailCity.trim()}>
                           <Input placeholder="City" value={mailCity} onChange={e => setMailCity(e.target.value)} />
                         </InlineField>
-                        <InlineField label={`Mailing ${taxCfg.regionLabel}`}>
+                        <InlineField label={`Mailing ${taxCfg.regionLabel}`} required invalid={!mailProvince}>
                           <Select value={mailProvince} onValueChange={setMailProvince}>
                             <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue placeholder="Select" /></SelectTrigger>
                             <SelectContent>
@@ -1423,7 +1425,7 @@ export default function AddNewClientV2() {
                             </SelectContent>
                           </Select>
                         </InlineField>
-                        <InlineField label={`Mailing ${taxCfg.postalLabel}`}>
+                        <InlineField label={`Mailing ${taxCfg.postalLabel}`} required invalid={!mailPostal.trim()}>
                           <Input placeholder={taxCfg.postalPlaceholder} value={mailPostal} onChange={e => setMailPostal(e.target.value)} />
                         </InlineField>
                       </>
@@ -1507,35 +1509,6 @@ export default function AddNewClientV2() {
                         )}
                       </>
                     )}
-                  </div>
-                  {/* ── Compliance flags ──────────────────────────────── */}
-                  <div className="mt-5 pt-5 border-t border-border space-y-4">
-                    <div className="flex items-start gap-4">
-                      <span className="text-sm font-medium text-foreground shrink-0 w-52 pt-0.5 leading-snug">
-                        Quebec Personal Info
-                      </span>
-                      <div className="flex-1">
-                        <div className="flex items-center gap-3">
-                          <Switch checked={hasQuebecPersonalInfo} onCheckedChange={setHasQuebecPersonalInfo} />
-                          <span className="text-sm text-foreground">
-                            {hasQuebecPersonalInfo ? "Yes" : "No"}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-4">
-                      <span className="text-sm font-medium text-foreground shrink-0 w-52 pt-0.5 leading-snug">
-                        US Taxpayer
-                      </span>
-                      <div className="flex-1">
-                        <div className="flex items-center gap-3">
-                          <Switch checked={isUsTaxpayer} onCheckedChange={setIsUsTaxpayer} />
-                          <span className="text-sm text-foreground">
-                            {isUsTaxpayer ? "Yes" : "No"}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
                   </div>
                 </SectionCard>
 
