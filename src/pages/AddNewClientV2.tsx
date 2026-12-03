@@ -735,10 +735,9 @@ const PersonEditRow = ({
         </SelectContent>
       </Select>
     </td>
-    <td className="px-4 py-2"><Switch checked={draft.portalAccess} onCheckedChange={v => onChange({ ...draft, portalAccess: v })} /></td>
     <td className="sticky right-0 z-10 bg-card bg-[linear-gradient(hsl(var(--primary)/0.03),hsl(var(--primary)/0.03))] dark:bg-[linear-gradient(hsl(var(--primary)/0.05),hsl(var(--primary)/0.05))] shadow-[inset_1px_0_0_hsl(var(--border)/0.4)] px-4 py-2">
       <div className="flex items-center gap-0.5">
-        <button type="button" aria-label="Confirm" onClick={onConfirm} disabled={!draft.firstName.trim() || !draft.lastName.trim() || !draft.title.trim() || !draft.email.trim()}
+        <button type="button" aria-label="Confirm" onClick={onConfirm} disabled={!draft.firstName.trim() || !draft.lastName.trim() || !draft.email.trim()}
           className="p-1.5 hover:bg-muted rounded-lg transition-colors text-green-600 dark:text-green-400 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent">
           <Check className="h-4 w-4" />
         </button>
@@ -791,6 +790,9 @@ export default function AddNewClientV2() {
   const [people, setPeople] = useState<Person[]>([]);
   const [pendingPerson, setPendingPerson] = useState<PendingPerson | null>(() => ({ mode: "add", draft: blankPerson(["Primary contact"]) }));
   const [selectedPeople, setSelectedPeople] = useState<Set<string>>(new Set());
+  const [teamSearch, setTeamSearch] = useState("");
+  const [teamTypeFilter, setTeamTypeFilter] = useState<Person["userType"][]>([]);
+  const [accessTypeFilter, setAccessTypeFilter] = useState<Person["access"][]>([]);
   const [attemptedAdd, setAttemptedAdd] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteInfo, setDeleteInfo] = useState<{ ids: string[]; title: string; note: string }>({ ids: [], title: "", note: "" });
@@ -893,6 +895,7 @@ export default function AddNewClientV2() {
     setEngagementPartner(""); setEngagementManager(""); setLegalEntityName("");
     setBusinessPhone(""); setCellPhone(""); setAddressLine1(""); setAddressLine2(""); setCity(""); setProvince(""); setPostalCode(""); setWebsite("");
     setPeople([]); setPendingPerson({ mode: "add", draft: blankPerson(["Primary contact"]) }); setSelectedPeople(new Set()); setAttemptedAdd(false);
+    setTeamSearch(""); setTeamTypeFilter([]); setAccessTypeFilter([]);
     setMailingSame(true); setMailLine1(""); setMailLine2(""); setMailCity(""); setMailProvince(""); setMailPostal("");
     setGstRegistered(""); setNaics(""); setNaicsNotListed(false); setIndustryDescription(""); setNaicsCode("");
     setFiscalYearEnd(""); setIncorporationDate(""); setBusinessNumber(""); setCraPrograms([]); setGroupName(""); setNewGroupInput("");
@@ -947,6 +950,15 @@ export default function AddNewClientV2() {
   };
   const hasPrimaryContact = people.some(p => p.roles.includes("Primary contact"));
   const primaryContact = people.find(p => p.roles.includes("Primary contact"));
+  // Search and the two filters only hide rows (the selection is left alone); the row being edited always stays, and the add row is not part of this list
+  const teamQuery = teamSearch.trim().toLowerCase();
+  const teamFiltering = teamQuery !== "" || teamTypeFilter.length > 0 || accessTypeFilter.length > 0;
+  const matchesTeamFilters = (p: Person) =>
+    (!teamQuery || [`${p.firstName} ${p.lastName}`, p.title, p.email].some(v => v.toLowerCase().includes(teamQuery))) &&
+    (teamTypeFilter.length === 0 || teamTypeFilter.includes(p.userType)) &&
+    (accessTypeFilter.length === 0 || accessTypeFilter.includes(p.access));
+  const visiblePeople = people.filter(p => (pendingPerson?.mode === "edit" && pendingPerson.originalId === p.id) || matchesTeamFilters(p));
+  const visibleSelected = visiblePeople.filter(p => selectedPeople.has(p.id));
 
   const handleAdd = (mode: "add" | "invite") => {
     setAttemptedAdd(true);
@@ -1518,9 +1530,44 @@ export default function AddNewClientV2() {
                   title="Client Team"
                   badge={`${people.length} User`}
                   headerRight={
-                    <Button variant="outline" onClick={() => askDeletePeople(people.filter(p => selectedPeople.has(p.id)).map(p => p.id))} disabled={selectedPeople.size === 0} className="h-9 px-3 gap-1.5 text-sm">
-                      <Trash2 className="h-4 w-4" />Delete
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <div className="relative">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input placeholder="Search team" value={teamSearch} onChange={e => setTeamSearch(e.target.value)} className="pl-9 w-44 h-9 text-sm" />
+                      </div>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button variant="outline" size="icon" aria-label="Filter team">
+                            <SlidersHorizontal className="h-4 w-4" />
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent align="end" className="w-56 p-1">
+                          <p className="px-2.5 pb-1 pt-2.5 text-xs font-semibold uppercase text-muted-foreground">Team type</p>
+                          {USER_TYPES.map(o => (
+                            <label key={o.value} className="flex items-center gap-2 px-2.5 py-1.5 text-sm rounded select-none transition-colors cursor-pointer text-foreground hover:bg-muted">
+                              <Checkbox checked={teamTypeFilter.includes(o.value)}
+                                onCheckedChange={v => setTeamTypeFilter(prev => (v === true ? [...prev, o.value] : prev.filter(x => x !== o.value)))} />
+                              <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                            </label>
+                          ))}
+                          <p className="px-2.5 pb-1 pt-2.5 text-xs font-semibold uppercase text-muted-foreground">Access type</p>
+                          {ACCESS_TYPES.map(o => (
+                            <label key={o.value} className="flex items-center gap-2 px-2.5 py-1.5 text-sm rounded select-none transition-colors cursor-pointer text-foreground hover:bg-muted">
+                              <Checkbox checked={accessTypeFilter.includes(o.value)}
+                                onCheckedChange={v => setAccessTypeFilter(prev => (v === true ? [...prev, o.value] : prev.filter(x => x !== o.value)))} />
+                              <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                            </label>
+                          ))}
+                        </PopoverContent>
+                      </Popover>
+                      <button type="button" onClick={startAddPerson} disabled={!!pendingPerson}
+                        className="inline-flex items-center gap-1.5 h-9 px-4 text-sm font-semibold rounded-[10px] bg-[#1C63A6] text-white hover:bg-[#1a5a9e] disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+                        <Plus className="h-4 w-4" />Add person
+                      </button>
+                      <Button variant="outline" onClick={() => askDeletePeople(visibleSelected.map(p => p.id))} disabled={visibleSelected.length === 0} className="h-9 px-3 gap-1.5 text-sm">
+                        <Trash2 className="h-4 w-4" />Delete
+                      </Button>
+                    </div>
                   }
                 >
                   <div className="overflow-x-auto rounded-lg border border-border">
@@ -1529,13 +1576,13 @@ export default function AddNewClientV2() {
                         <tr className="bg-muted/60 border-b border-border">
                           <th className="text-left px-4 py-3 w-10">
                             <Checkbox
-                              checked={people.length > 0 && selectedPeople.size === people.length}
-                              onCheckedChange={v => setSelectedPeople(v ? new Set(people.map(p => p.id)) : new Set())}
+                              checked={visiblePeople.length > 0 && visiblePeople.every(p => selectedPeople.has(p.id))}
+                              onCheckedChange={v => setSelectedPeople(prev => { const n = new Set(prev); visiblePeople.forEach(p => (v ? n.add(p.id) : n.delete(p.id))); return n; })}
                             />
                           </th>
                           <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">First name<span className="text-destructive ml-0.5">*</span></th>
                           <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Last name<span className="text-destructive ml-0.5">*</span></th>
-                          <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Title<span className="text-destructive ml-0.5">*</span></th>
+                          <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Title</th>
                           <th className="text-left px-4 py-3 text-sm font-semibold text-foreground">Roles</th>
                           <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Email<span className="text-destructive ml-0.5">*</span></th>
                           <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Business Phone</th>
@@ -1554,12 +1601,11 @@ export default function AddNewClientV2() {
                             </span>
                           </th>
                           <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Access type</th>
-                          <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Portal access</th>
                           <th className="sticky right-0 z-10 bg-card bg-[linear-gradient(hsl(var(--muted)/0.6),hsl(var(--muted)/0.6))] shadow-[inset_1px_0_0_hsl(var(--border))] text-left px-4 py-3 text-sm font-semibold text-foreground">Actions</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {people.map(p =>
+                        {visiblePeople.map(p =>
                           pendingPerson?.mode === "edit" && pendingPerson.originalId === p.id ? (
                             <PersonEditRow key={p.id} draft={pendingPerson.draft}
                               emailError={pendingPerson.attempted ? personEmailError(pendingPerson) : ""}
@@ -1585,10 +1631,6 @@ export default function AddNewClientV2() {
                               <td className="px-4 py-3 text-sm text-muted-foreground whitespace-nowrap">{p.phone || "—"}</td>
                               <td className="px-4 py-3 text-sm text-muted-foreground whitespace-nowrap">{USER_TYPES.find(o => o.value === p.userType)?.label}</td>
                               <td className="px-4 py-3 text-sm text-muted-foreground whitespace-nowrap">{ACCESS_TYPES.find(o => o.value === p.access)?.label}</td>
-                              <td className="px-4 py-3">
-                                <Switch checked={p.portalAccess} aria-label={`Portal access for ${p.name}`}
-                                  onCheckedChange={v => setPeople(prev => prev.map(x => (x.id === p.id ? { ...x, portalAccess: v } : x)))} />
-                              </td>
                               <td className="sticky right-0 z-10 bg-card group-hover:bg-[linear-gradient(hsl(var(--muted)/0.4),hsl(var(--muted)/0.4))] shadow-[inset_1px_0_0_hsl(var(--border)/0.4)] px-4 py-3">
                                 <div className="flex items-center gap-0.5">
                                   <button type="button" aria-label={`Edit ${p.name}`} onClick={() => startEditPerson(p)} className="p-1.5 hover:bg-muted rounded-lg transition-colors">
@@ -1602,6 +1644,9 @@ export default function AddNewClientV2() {
                             </tr>
                           )
                         )}
+                        {teamFiltering && visiblePeople.length === 0 && (
+                          <tr><td colSpan={10} className="px-4 py-12 text-center text-sm text-muted-foreground">No team members match</td></tr>
+                        )}
                         {pendingPerson?.mode === "add" && (
                           <PersonEditRow draft={pendingPerson.draft}
                             emailError={pendingPerson.attempted ? personEmailError(pendingPerson) : ""}
@@ -1612,12 +1657,6 @@ export default function AddNewClientV2() {
                     </table>
                   </div>
                   {attemptedAdd && !hasPrimaryContact && <p className="text-xs text-destructive mt-2">At least one Primary contact is required</p>}
-                  <div className="mt-4">
-                    <button type="button" onClick={startAddPerson} disabled={!!pendingPerson}
-                      className="inline-flex items-center gap-1.5 h-9 px-4 text-sm font-semibold rounded-[10px] bg-[#1C63A6] text-white hover:bg-[#1a5a9e] disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
-                      <Plus className="h-4 w-4" />Add person
-                    </button>
-                  </div>
                 </SectionCard>
 
               </div>
