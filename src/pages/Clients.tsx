@@ -245,7 +245,7 @@ export default function Clients() {
   .filter(c => groupFilter === "__all__" || (groupFilter === "__none__" ? !c.groupName : c.groupName === groupFilter))
   .filter(c =>
    c.entityName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-   c.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+   (c.clientCode ?? c.id).toLowerCase().includes(searchQuery.toLowerCase()) ||
    c.email.toLowerCase().includes(searchQuery.toLowerCase())
   );
 

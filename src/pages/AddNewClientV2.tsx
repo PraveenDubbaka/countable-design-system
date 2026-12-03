@@ -951,7 +951,7 @@ export default function AddNewClientV2() {
       saveClientGroups(updated);
       setClientGroups(updated);
     }
-    const newId = clientId.trim() || `CLI-${Date.now()}`;
+    const newId = `CLI-${Date.now()}`;
     const contactName = primaryContact?.name ?? "";
     const newClient = {
       id: newId,
