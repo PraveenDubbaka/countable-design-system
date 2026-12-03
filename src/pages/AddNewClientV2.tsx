@@ -753,6 +753,14 @@ const PersonEditRow = ({
 // CRA program accounts a Canadian client can have, in the order they are saved
 const CRA_PROGRAMS = ["RC", "RT", "RP"];
 
+// People offered as Engagement Partner and Engagement Manager: the name is what gets saved, the title is only shown in the list
+const ENGAGEMENT_PEOPLE: { name: string; title?: string }[] = [
+  { name: "Cpt Group", title: "Audit Partner" },
+  { name: "Monte Heilig", title: "Tax Partner" },
+  { name: "Jangaiah Arige", title: "Audit Manager" },
+  { name: "Jude Law" },
+];
+
 export default function AddNewClientV2() {
   const navigate = useNavigate();
 
@@ -778,7 +786,6 @@ export default function AddNewClientV2() {
   // ── Firm Defaults ───────────────────────────────────────────────────────────
   const [engagementPartner, setEngagementPartner] = useState<string>("");
   const [engagementManager, setEngagementManager] = useState("");
-  const [reportingFramework, setReportingFramework] = useState("");
 
   // ── Client Team ─────────────────────────────────────────────────────────────
   const [people, setPeople] = useState<Person[]>([]);
@@ -877,7 +884,7 @@ export default function AddNewClientV2() {
   };
 
   const isDirty =
-    !!(clientId || legalEntityName || entityType || subCorpType || showDba || dbaName || jurisdiction || groupName || engagementPartner || engagementManager || reportingFramework ||
+    !!(clientId || legalEntityName || entityType || subCorpType || showDba || dbaName || jurisdiction || groupName || engagementPartner || engagementManager ||
       people.length || businessPhone || cellPhone || addressLine1 || addressLine2 || city || province || postalCode ||
       !mailingSame || mailLine1 || mailLine2 || mailCity || mailProvince || mailPostal || website ||
       gstRegistered || naics || naicsNotListed || industryDescription || naicsCode || hasQuebecPersonalInfo || isUsTaxpayer || fiscalYearEnd || incorporationDate || businessNumber || craPrograms.length ||
@@ -885,7 +892,7 @@ export default function AddNewClientV2() {
 
   const resetForm = () => {
     setClientId(""); setCountry("ca"); setEntityType(""); setSubCorpType(""); setJurisdiction(""); setShowDba(false); setDbaName(""); setDbaDisplay("legal-only");
-    setEngagementPartner(""); setEngagementManager(""); setReportingFramework(""); setLegalEntityName("");
+    setEngagementPartner(""); setEngagementManager(""); setLegalEntityName("");
     setBusinessPhone(""); setCellPhone(""); setAddressLine1(""); setAddressLine2(""); setCity(""); setProvince(""); setPostalCode(""); setWebsite("");
     setPeople([]); setPendingPerson({ mode: "add", draft: blankPerson(["Primary contact"]) }); setSelectedPeople(new Set()); setAttemptedAdd(false);
     setMailingSame(true); setMailLine1(""); setMailLine2(""); setMailCity(""); setMailProvince(""); setMailPostal("");
@@ -974,7 +981,6 @@ export default function AddNewClientV2() {
       contactPerson: contactName,
       engagementPartner,
       engagementManager: engagementManager || undefined,
-      reportingFramework: reportingFramework || undefined,
       email: primaryContact?.email ?? "",
       repository: 'Repository',
       assignedPartner: engagementPartner,
@@ -1143,7 +1149,7 @@ export default function AddNewClientV2() {
                   <Input value={clientId} onChange={e => setClientId(e.target.value)} />
                 </InlineField>
                 <InlineField label="Legal Entity Country" tooltip="Where is the legal entity located?">
-                  <Select value={country} onValueChange={v => { setCountry(v); setGstRegistered(""); setSubCorpType(""); setJurisdiction(""); setReportingFramework(""); setCraPrograms([]); setProvince(""); setMailProvince(""); }}>
+                  <Select value={country} onValueChange={v => { setCountry(v); setGstRegistered(""); setSubCorpType(""); setJurisdiction(""); setCraPrograms([]); setProvince(""); setMailProvince(""); }}>
                     <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ca">Canada</SelectItem>
@@ -1327,36 +1333,34 @@ export default function AddNewClientV2() {
                   <div className="space-y-4 max-w-[50%]">
                     <InlineField label="Engagement Partner" required invalid={!engagementPartner}>
                       <Select value={engagementPartner} onValueChange={setEngagementPartner}>
-                        <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue placeholder="Select partner" /></SelectTrigger>
+                        <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue placeholder="Select partner">{engagementPartner}</SelectValue></SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="Cpt Group">Cpt Group</SelectItem>
-                          <SelectItem value="Monte Heilig">Monte Heilig</SelectItem>
-                          <SelectItem value="Jangaiah Arige">Jangaiah Arige</SelectItem>
-                          <SelectItem value="Jude Law">Jude Law</SelectItem>
+                          {ENGAGEMENT_PEOPLE.map(p => (
+                            <SelectItem key={p.name} value={p.name}>
+                              <span className="flex flex-col">
+                                <span>{p.name}</span>
+                                <span className="text-xs text-muted-foreground">{p.title || "-"}</span>
+                              </span>
+                            </SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     </InlineField>
                     <InlineField label="Engagement Manager">
                       <Select value={engagementManager} onValueChange={setEngagementManager}>
-                        <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue placeholder="Select manager" /></SelectTrigger>
+                        <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue placeholder="Select manager">{engagementManager}</SelectValue></SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="Cpt Group">Cpt Group</SelectItem>
-                          <SelectItem value="Monte Heilig">Monte Heilig</SelectItem>
-                          <SelectItem value="Jangaiah Arige">Jangaiah Arige</SelectItem>
-                          <SelectItem value="Jude Law">Jude Law</SelectItem>
+                          {ENGAGEMENT_PEOPLE.map(p => (
+                            <SelectItem key={p.name} value={p.name}>
+                              <span className="flex flex-col">
+                                <span>{p.name}</span>
+                                <span className="text-xs text-muted-foreground">{p.title || "-"}</span>
+                              </span>
+                            </SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     </InlineField>
-                    {country === "ca" && (
-                      <InlineField label="Reporting Framework">
-                        <Select value={reportingFramework} onValueChange={setReportingFramework}>
-                          <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue placeholder="Select framework" /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="ASPE">Accounting Standards for Private Enterprises (ASPE)</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </InlineField>
-                    )}
                   </div>
                 </SectionCard>
 
