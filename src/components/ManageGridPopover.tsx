@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { Columns3, GripVertical, Lock } from "lucide-react";
+import { Anchor as PopoverAnchor } from "@radix-ui/react-popover";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ExpandableIconButton } from "@/components/ui/expandable-icon-button";
@@ -10,11 +11,20 @@ import type { ColumnLayout } from "@/hooks/useColumnLayout";
  * "Manage grid" panel shared by every list table: show or hide columns and drag rows to reorder them.
  * Edits stay in a draft and are applied with one layout.applyLayout call on Save; Cancel, Escape or a click
  * outside discards them. Locked columns (the unique-ID column) are always shown and cannot be unticked.
+ *
+ * By default it owns its open state and renders its own trigger button. To open it from somewhere else (a menu
+ * item), control it with `open` / `onOpenChange` and pass `anchorRef`: the trigger is then not rendered and the
+ * panel is positioned against that element, which also gets the focus back when the panel closes.
  */
 export function ManageGridPopover({
-  layout, columns, lockedIds, label = "Manage grid",
-}: { layout: ColumnLayout; columns: { id: string; label: string }[]; lockedIds: string[]; label?: string }) {
-  const [open, setOpen] = useState(false);
+  layout, columns, lockedIds, label = "Manage grid", open: openProp, onOpenChange: onOpenChangeProp, anchorRef,
+}: {
+  layout: ColumnLayout; columns: { id: string; label: string }[]; lockedIds: string[]; label?: string;
+  open?: boolean; onOpenChange?: (open: boolean) => void; anchorRef?: RefObject<HTMLElement>;
+}) {
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const [wasOpen, setWasOpen] = useState(false);
   const [order, setOrder] = useState<string[]>([]);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [dragId, setDragId] = useState<string | null>(null);
@@ -22,14 +32,20 @@ export function ManageGridPopover({
 
   const endDrag = () => { setDragId(null); setDrop(null); };
 
-  const onOpenChange = (next: boolean) => {
-    if (next) {
-      // A fresh draft from the saved layout every time the panel opens; a locked column is never hidden.
+  // A fresh draft from the saved layout every time the panel opens, whoever opens it (its own trigger or the
+  // `open` prop); a locked column is never hidden.
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
       setOrder(layout.columnOrder);
       setHidden(new Set([...layout.hiddenColumns].filter(id => !lockedIds.includes(id))));
     }
+  }
+
+  const onOpenChange = (next: boolean) => {
     endDrag();
-    setOpen(next);
+    setOpenState(next);
+    onOpenChangeProp?.(next);
   };
 
   const toggle = (id: string) => setHidden(prev => {
@@ -50,12 +66,28 @@ export function ManageGridPopover({
 
   const save = () => { layout.applyLayout(order, hidden); onOpenChange(false); };
 
+  // With no trigger of its own there is nothing for Radix to hand the focus back to, so it goes to the anchor when
+  // the panel closes, except after a click outside, which keeps the focus where the user clicked.
+  const clickedOutside = useRef(false);
+  const anchored = anchorRef ? {
+    onInteractOutside: () => { clickedOutside.current = true; },
+    onCloseAutoFocus: (e: Event) => {
+      e.preventDefault();
+      if (!clickedOutside.current) anchorRef.current?.focus();
+      clickedOutside.current = false;
+    },
+  } : {};
+
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverTrigger asChild>
-        <ExpandableIconButton variant="secondary" icon={<Columns3 className="h-4 w-4" />} label={label} />
-      </PopoverTrigger>
-      <PopoverContent className="p-0 bg-card min-w-max max-h-[min(70vh,var(--radix-popover-content-available-height))] flex flex-col" align="end">
+      {anchorRef ? (
+        <PopoverAnchor virtualRef={anchorRef} />
+      ) : (
+        <PopoverTrigger asChild>
+          <ExpandableIconButton variant="secondary" icon={<Columns3 className="h-4 w-4" />} label={label} />
+        </PopoverTrigger>
+      )}
+      <PopoverContent className="p-0 bg-card min-w-max max-h-[min(70vh,var(--radix-popover-content-available-height))] flex flex-col" align="end" {...anchored}>
         <div className="min-h-0 overflow-y-auto p-1">
           {order.map(id => {
             const col = columns.find(c => c.id === id);

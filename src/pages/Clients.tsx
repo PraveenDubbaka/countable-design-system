@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { canSendInvites } from "@/lib/permissions";
 import { useColumnLayout, DraggableTh } from "@/hooks/useColumnLayout";
 import { cn } from "@/lib/utils";
@@ -22,7 +22,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
 }
 import { useNavigate, Link } from "react-router-dom";
 import { toast } from "sonner";
-import { Search, Pencil, Trash2, Download, Mail, ClipboardPlus, UserPlus, RefreshCw, Users, UserX, UserCheck, Clock, UsersRound, Globe2, ListFilter, Check } from "lucide-react";
+import { Search, Pencil, Trash2, Download, Mail, ClipboardPlus, UserPlus, RefreshCw, Users, UserX, UserCheck, Clock, UsersRound, Globe2, ListFilter, Check, ChevronDown, Columns3 } from "lucide-react";
 import { ExpandableIconButton } from "@/components/ui/expandable-icon-button";
 import { ManageGridPopover } from "@/components/ManageGridPopover";
 import { Input } from "@/components/ui/input";
@@ -34,6 +34,7 @@ import { StyledCard } from "@/components/ui/card";
 import { ClientRightPanel } from "@/components/ClientRightPanel";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Anchor as PopoverAnchor } from "@radix-ui/react-popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import intuitQuickbooksLogo from "@/assets/intuit-quickbooks-logo.svg";
@@ -216,6 +217,13 @@ export default function Clients() {
  const navigate = useNavigate();
  const [searchQuery, setSearchQuery] = useState("");
  const [partnerSearch, setPartnerSearch] = useState("");
+ // The Actions menu opens the partner picker and the Manage columns panel; both are anchored to its button. A panel
+ // opens once the menu has closed (nextPanel): opened while the menu's focus trap is still on, it loses the focus and closes.
+ const actionsRef = useRef<HTMLButtonElement>(null);
+ const nextPanel = useRef<"partner" | "columns" | null>(null);
+ const [partnerOpen, setPartnerOpen] = useState(false);
+ const [columnsOpen, setColumnsOpen] = useState(false);
+ const partnerClickedOutside = useRef(false);
  const [activeTab, setActiveTab] = useState("my-clients");
  const [selectedClient, setSelectedClient] = useState<string | null>(null);
  const [clientList, setClientList] = useState<Client[]>(() => loadClients());
@@ -509,11 +517,53 @@ export default function Clients() {
  {/* Actions and Add Client Button */}
  <div className="flex items-center gap-2">
  <ExpandableIconButton variant="secondary" icon={<RefreshCw className="h-4 w-4" />} label="Refresh" />
- <Popover>
- <PopoverTrigger asChild>
- <ExpandableIconButton variant="secondary" icon={<UserPlus className="h-4 w-4" />} label="Assign Partner" />
- </PopoverTrigger>
- <PopoverContent className="w-72 p-0 bg-card" align="start">
+ <DropdownMenu>
+ <DropdownMenuTrigger asChild>
+ <Button ref={actionsRef} variant="secondary">
+ Actions
+ <ChevronDown className="h-4 w-4" />
+ </Button>
+ </DropdownMenuTrigger>
+ <DropdownMenuContent
+ align="end"
+ className="min-w-max"
+ onCloseAutoFocus={(e) => {
+  const panel = nextPanel.current;
+  if (!panel) return;
+  e.preventDefault();
+  nextPanel.current = null;
+  if (panel === "partner") setPartnerOpen(true); else setColumnsOpen(true);
+ }}
+ >
+ <DropdownMenuItem className="cursor-pointer" onSelect={() => { nextPanel.current = "partner"; }}>
+ <UserPlus className="h-4 w-4 mr-2 shrink-0" />Assign Partner
+ </DropdownMenuItem>
+ {canSendInvites() && (
+ <DropdownMenuItem className="cursor-pointer">
+ <Mail className="h-4 w-4 mr-2 shrink-0" />Invite All
+ </DropdownMenuItem>
+ )}
+ <DropdownMenuItem className="cursor-pointer">
+ <Download className="h-4 w-4 mr-2 shrink-0" />Export
+ </DropdownMenuItem>
+ <DropdownMenuItem className="cursor-pointer" onSelect={() => { nextPanel.current = "columns"; }}>
+ <Columns3 className="h-4 w-4 mr-2 shrink-0" />Manage columns
+ </DropdownMenuItem>
+ </DropdownMenuContent>
+ </DropdownMenu>
+ <Popover open={partnerOpen} onOpenChange={setPartnerOpen}>
+ <PopoverAnchor virtualRef={actionsRef} />
+ <PopoverContent
+ className="w-72 p-0 bg-card"
+ align="end"
+ onInteractOutside={() => { partnerClickedOutside.current = true; }}
+ onCloseAutoFocus={(e) => {
+  // No trigger to hand the focus back to: it returns to the Actions button, except after a click outside.
+  e.preventDefault();
+  if (!partnerClickedOutside.current) actionsRef.current?.focus();
+  partnerClickedOutside.current = false;
+ }}
+ >
  <div className="p-3 border-b border-border">
  <div className="relative">
  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -544,9 +594,7 @@ export default function Clients() {
  </ScrollArea>
  </PopoverContent>
  </Popover>
- {canSendInvites() && <ExpandableIconButton variant="secondary" icon={<Mail className="h-4 w-4" />} label="Invite All" />}
- <ExpandableIconButton variant="secondary" icon={<Download className="h-4 w-4" />} label="Export" />
- <ManageGridPopover layout={layout} columns={columns} lockedIds={LOCKED_COLUMNS} label="Manage columns" />
+ <ManageGridPopover layout={layout} columns={columns} lockedIds={LOCKED_COLUMNS} open={columnsOpen} onOpenChange={setColumnsOpen} anchorRef={actionsRef} />
  <div className="relative">
  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
  <Input placeholder="Search" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 w-44 h-9 text-sm" />
