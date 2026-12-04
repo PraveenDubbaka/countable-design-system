@@ -22,9 +22,10 @@ function Highlight({ text, query }: { text: string; query: string }) {
 }
 import { useNavigate, Link } from "react-router-dom";
 import { toast } from "sonner";
-import { Search, Pencil, Trash2, Download, Mail, ClipboardPlus, UserPlus, RefreshCw, Users, UserX, UserCheck, Clock, UsersRound, Globe2, ListFilter, Check, ChevronDown, Columns3, Wrench } from "lucide-react";
+import { Search, Pencil, Trash2, Download, Mail, ClipboardPlus, UserPlus, RefreshCw, Users, UserX, UserCheck, Clock, UsersRound, Globe2, Check, ChevronDown, Columns3, Wrench } from "lucide-react";
 import { ExpandableIconButton } from "@/components/ui/expandable-icon-button";
 import { ManageGridPopover } from "@/components/ManageGridPopover";
+import { ColFilterHeader } from "@/components/clients/ColFilterHeader";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -116,30 +117,6 @@ const IntegrationCell = ({ type, onConnect }: { type: string; onConnect?: () => 
  if (type === "sage") return <button type="button" aria-label="Manage Sage connection" onClick={open} className={badgeClasses}><img src={accountingProviders.sage.logo} alt="Sage" className="h-5" /></button>;
  return null;
 };
-
-function ColFilterHeader({ label, active, children }: { label: string; active: boolean; children: React.ReactNode }) {
- return (
- <div className="flex items-center gap-1.5">
-  <span>{label}</span>
-  <Popover>
-   <PopoverTrigger asChild>
-    <button
-     onClick={e => e.stopPropagation()}
-     className={cn(
-      "p-0.5 rounded transition-colors",
-      active ? "text-primary bg-primary/10" : "text-muted-foreground hover:bg-black/10"
-     )}
-    >
-     <ListFilter className="h-3.5 w-3.5" />
-    </button>
-   </PopoverTrigger>
-   <PopoverContent className="p-1 bg-card min-w-max" align="start" side="bottom">
-    {children}
-   </PopoverContent>
-  </Popover>
- </div>
- );
-}
 
 const FRAMEWORK_LABELS: Record<string, string> = { ASPE: "Accounting Standards for Private Enterprises (ASPE)" };
 

@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { Users, Plus, Search, SlidersHorizontal, Trash2, Pencil, Check, X, Info } from "lucide-react";
+import { Users, Plus, Search, Trash2, Pencil, Check, X, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StyledCard } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ColFilterHeader } from "@/components/clients/ColFilterHeader";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
@@ -138,7 +138,7 @@ export function ClientTeamTable({ people, onChange, startWithAddRow, error }: Cl
   };
   const startAddPerson = () => { if (!pendingPerson) setPendingPerson({ mode: "add", draft: blankPerson([], people) }); };
   const startEditPerson = (p: Person) => { if (!pendingPerson) setPendingPerson({ mode: "edit", originalId: p.id, draft: { ...p } }); };
-  // The row trash and the header Delete both ask first: one person shows their name, several show the count
+  // The row trash and the Delete button below the table both ask first: one person shows their name, several show the count
   const askDeletePeople = (ids: string[]) => {
     const target = people.filter(p => ids.includes(p.id));
     if (target.length === 0) return;
@@ -153,7 +153,7 @@ export function ClientTeamTable({ people, onChange, startWithAddRow, error }: Cl
   const confirmDeletePeople = () => {
     onChange(people.filter(p => !deleteInfo.ids.includes(p.id)));
     setSelectedPeople(prev => { const n = new Set(prev); deleteInfo.ids.forEach(id => n.delete(id)); return n; });
-    // An edit row left open for a person who was just deleted would have nothing to save into, and "Add person" stays disabled while a row is open
+    // An edit row left open for a person who was just deleted would have nothing to save into, and "Add Member" stays disabled while a row is open
     if (pendingPerson?.mode === "edit" && deleteInfo.ids.includes(pendingPerson.originalId)) setPendingPerson(null);
     setShowDeleteConfirm(false);
   };
@@ -184,38 +184,6 @@ export function ClientTeamTable({ people, onChange, startWithAddRow, error }: Cl
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input placeholder="Search team" value={teamSearch} onChange={e => setTeamSearch(e.target.value)} className="pl-9 w-44 h-9 text-sm" />
               </div>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button variant="outline" size="icon" aria-label="Filter team">
-                    <SlidersHorizontal className="h-4 w-4" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent align="end" className="w-56 p-1">
-                  <p className="px-2.5 pb-1 pt-2.5 text-xs font-semibold uppercase text-muted-foreground">Team type</p>
-                  {USER_TYPES.map(o => (
-                    <label key={o.value} className="flex items-center gap-2 px-2.5 py-1.5 text-sm rounded select-none transition-colors cursor-pointer text-foreground hover:bg-muted">
-                      <Checkbox checked={teamTypeFilter.includes(o.value)}
-                        onCheckedChange={v => setTeamTypeFilter(prev => (v === true ? [...prev, o.value] : prev.filter(x => x !== o.value)))} />
-                      <span className="min-w-0 flex-1 truncate">{o.label}</span>
-                    </label>
-                  ))}
-                  <p className="px-2.5 pb-1 pt-2.5 text-xs font-semibold uppercase text-muted-foreground">Access type</p>
-                  {ACCESS_TYPES.map(o => (
-                    <label key={o.value} className="flex items-center gap-2 px-2.5 py-1.5 text-sm rounded select-none transition-colors cursor-pointer text-foreground hover:bg-muted">
-                      <Checkbox checked={accessTypeFilter.includes(o.value)}
-                        onCheckedChange={v => setAccessTypeFilter(prev => (v === true ? [...prev, o.value] : prev.filter(x => x !== o.value)))} />
-                      <span className="min-w-0 flex-1 truncate">{o.label}</span>
-                    </label>
-                  ))}
-                </PopoverContent>
-              </Popover>
-              <button type="button" onClick={startAddPerson} disabled={!!pendingPerson}
-                className="inline-flex items-center gap-1.5 h-9 px-4 text-sm font-semibold rounded-[10px] bg-[#1C63A6] text-white hover:bg-[#1a5a9e] disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
-                <Plus className="h-4 w-4" />Add person
-              </button>
-              <Button variant="outline" onClick={() => askDeletePeople(visibleSelected.map(p => p.id))} disabled={visibleSelected.length === 0} className="h-9 px-3 gap-1.5 text-sm">
-                <Trash2 className="h-4 w-4" />Delete
-              </Button>
             </div>
           </div>
         </div>
@@ -236,20 +204,43 @@ export function ClientTeamTable({ people, onChange, startWithAddRow, error }: Cl
                 <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Email<span className="text-destructive ml-0.5">*</span></th>
                 <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Business Phone</th>
                 <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">
-                  <span className="inline-flex items-center gap-1.5">
-                    Team type
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <Info className="h-3.5 w-3.5 text-muted-foreground cursor-help" />
-                      </TooltipTrigger>
-                      <TooltipContent className="max-w-md space-y-1">
-                        <p>Internal – For your in-house team members directly working with the accounting firm.</p>
-                        <p>External – For third-party collaborators, contractors, or external partners involved in accounting tasks.</p>
-                      </TooltipContent>
-                    </Tooltip>
-                  </span>
+                  <ColFilterHeader
+                    label={
+                      <span className="inline-flex items-center gap-1.5">
+                        Team type
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Info className="h-3.5 w-3.5 text-muted-foreground cursor-help" />
+                          </TooltipTrigger>
+                          <TooltipContent className="max-w-md space-y-1">
+                            <p>Internal – For your in-house team members directly working with the accounting firm.</p>
+                            <p>External – For third-party collaborators, contractors, or external partners involved in accounting tasks.</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </span>
+                    }
+                    active={teamTypeFilter.length > 0}
+                  >
+                    {USER_TYPES.map(o => (
+                      <label key={o.value} className="flex items-center gap-2 px-2.5 py-1.5 text-sm rounded select-none transition-colors cursor-pointer text-foreground hover:bg-muted">
+                        <Checkbox checked={teamTypeFilter.includes(o.value)}
+                          onCheckedChange={v => setTeamTypeFilter(prev => (v === true ? [...prev, o.value] : prev.filter(x => x !== o.value)))} />
+                        <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                      </label>
+                    ))}
+                  </ColFilterHeader>
                 </th>
-                <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Access type</th>
+                <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">
+                  <ColFilterHeader label="Access type" active={accessTypeFilter.length > 0}>
+                    {ACCESS_TYPES.map(o => (
+                      <label key={o.value} className="flex items-center gap-2 px-2.5 py-1.5 text-sm rounded select-none transition-colors cursor-pointer text-foreground hover:bg-muted">
+                        <Checkbox checked={accessTypeFilter.includes(o.value)}
+                          onCheckedChange={v => setAccessTypeFilter(prev => (v === true ? [...prev, o.value] : prev.filter(x => x !== o.value)))} />
+                        <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                      </label>
+                    ))}
+                  </ColFilterHeader>
+                </th>
                 <th className="sticky right-0 z-10 bg-card bg-[linear-gradient(hsl(var(--muted)/0.6),hsl(var(--muted)/0.6))] shadow-[inset_1px_0_0_hsl(var(--border))] text-left px-4 py-3 text-sm font-semibold text-foreground">Actions</th>
               </tr>
             </thead>
@@ -306,6 +297,15 @@ export function ClientTeamTable({ people, onChange, startWithAddRow, error }: Cl
           </table>
         </div>
         {error && <p className="text-xs text-destructive mt-2">{error}</p>}
+        <div className="mt-4 flex items-center gap-2">
+          <button type="button" onClick={startAddPerson} disabled={!!pendingPerson}
+            className="inline-flex items-center gap-1.5 h-9 px-4 text-sm font-semibold rounded-[10px] bg-[#1C63A6] text-white hover:bg-[#1a5a9e] disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+            <Plus className="h-4 w-4" />Add Member
+          </button>
+          <Button variant="outline" onClick={() => askDeletePeople(visibleSelected.map(p => p.id))} disabled={visibleSelected.length === 0} className="h-9 px-3 gap-1.5 text-sm">
+            <Trash2 className="h-4 w-4" />Delete
+          </Button>
+        </div>
       </StyledCard>
       <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
         <AlertDialogContent>
