@@ -412,7 +412,7 @@ export default function Clients() {
    cell: client => textCell(industryOf(client)) },
  ];
 
- const layout = useColumnLayout("clients-columns-v1", columns.map(c => c.id), DEFAULT_HIDDEN_COLUMNS);
+ const layout = useColumnLayout("clients-columns-v2", columns.map(c => c.id), DEFAULT_HIDDEN_COLUMNS);
  const { columnOrder, hiddenColumns } = layout;
 
  const visibleColumns = columnOrder
