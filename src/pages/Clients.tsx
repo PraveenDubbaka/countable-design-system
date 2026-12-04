@@ -158,18 +158,31 @@ const textCell = (value?: string | null) => (
  <td className="px-6 py-2 text-sm text-foreground whitespace-nowrap">{value || '—'}</td>
 );
 
-// Up to two first-name badges plus "+N" that open the client's team (read-only). The row is clickable (selects the client),
+// Avatar background colours, all at least 5:1 against white text (AA needs 4.5:1). A person always gets the same one: it is picked from their email (id if none).
+const AVATAR_COLORS = ["bg-blue-700", "bg-emerald-700", "bg-violet-700", "bg-rose-700", "bg-amber-700", "bg-cyan-700", "bg-fuchsia-700", "bg-slate-700"];
+const avatarColor = (key: string) => {
+ let h = 2166136261;
+ for (const ch of String(key).toLowerCase()) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+ return AVATAR_COLORS[(h >>> 0) % AVATAR_COLORS.length];
+};
+// First letter of first + last name, else the first letters of the first two words of the name
+const initialsOf = (p: NonNullable<Client["people"]>[number]) => {
+ const f = p.firstName?.trim(), l = p.lastName?.trim();
+ return (f && l ? f[0] + l[0] : p.name.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("")).toUpperCase();
+};
+
+// Up to three overlapped initials avatars plus "+N" that open the client's team (read-only). The row is clickable (selects the client),
 // so clicks on the trigger and inside the list must not bubble up to it.
 const ClientTeamCell = ({ clientId, people }: { clientId: string; people: Client["people"] }) => {
  const list = people ?? [];
  if (list.length === 0) return <span className="text-sm text-foreground">—</span>;
- const badge = "inline-flex items-center px-2 py-0.5 bg-primary/10 text-primary text-xs rounded-full";
+ const avatar = "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ring-2 ring-card";
  return (
   <Popover>
    <PopoverTrigger asChild>
-    <button type="button" onClick={e => e.stopPropagation()} className="inline-flex items-center gap-1 cursor-pointer">
-     {list.slice(0, 2).map(p => <span key={p.id} className={badge}>{p.firstName || p.name.split(" ")[0]}</span>)}
-     {list.length > 2 && <span className={badge}>+{list.length - 2}</span>}
+    <button type="button" onClick={e => e.stopPropagation()} className="inline-flex items-center -space-x-2 cursor-pointer">
+     {list.slice(0, 3).map(p => <span key={p.id} title={p.name} className={`${avatar} text-white ${avatarColor(p.email || p.id)}`}>{initialsOf(p)}</span>)}
+     {list.length > 3 && <span className={`${avatar} bg-muted text-foreground`}>+{list.length - 3}</span>}
     </button>
    </PopoverTrigger>
    <PopoverContent className="w-72 p-1 bg-card" align="start" onClick={e => e.stopPropagation()}>
