@@ -311,7 +311,7 @@ export default function Teams() {
  {col.label}
  </DraggableTh>
  ))}
- <th className="text-left px-6 py-4 text-xs font-semibold text-foreground uppercase tracking-wider whitespace-nowrap">Actions</th>
+ <th className="text-center px-6 py-4 text-xs font-semibold text-foreground uppercase tracking-wider whitespace-nowrap">Actions</th>
  </tr>
  </thead>
  <tbody className="divide-y divide-border">
@@ -331,7 +331,7 @@ export default function Teams() {
  </td>
  {visibleColumns.map(col => <React.Fragment key={col.id}>{col.cell(member)}</React.Fragment>)}
  <td className="px-6 py-2 whitespace-nowrap">
- <div className="flex items-center gap-2">
+ <div className="flex items-center justify-center gap-2">
  {member.status === "Invite Now" ? (
  <button className="p-1.5 hover:bg-muted rounded-lg transition-colors">
  <Mail className="h-4 w-4 text-link" />

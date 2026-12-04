@@ -384,7 +384,7 @@ export default function Engagements() {
  {col.label}
  </DraggableTh>
  ))}
- <th className="text-left px-6 py-4 text-xs font-semibold text-foreground uppercase tracking-wider whitespace-nowrap">Actions</th>
+ <th className="text-center px-6 py-4 text-xs font-semibold text-foreground uppercase tracking-wider whitespace-nowrap">Actions</th>
  </tr>
  </thead>
  <tbody className="divide-y divide-border">
@@ -405,20 +405,22 @@ export default function Engagements() {
  <tr className="hover:bg-muted/50 transition-colors group">
  {visibleColumns.map(col => <React.Fragment key={col.id}>{col.cell(engagement)}</React.Fragment>)}
  <td className="px-6 py-2 whitespace-nowrap">
- <div className="flex items-center gap-2">
+ <div className="flex items-center justify-center gap-2">
  <button
  className="p-1.5 hover:bg-muted rounded-lg transition-colors group/edit"
  onClick={(e) => handleEdit(engagement.id, e)}
  >
  <Pencil className="h-4 w-4 text-link group-hover/edit:icon-edit" />
  </button>
- {engagement.id !== 'AUD-NPM-Dec312025' && (
+ {engagement.id !== 'AUD-NPM-Dec312025' ? (
  <button
  className="p-1.5 hover:bg-destructive/10 rounded-lg transition-colors group/trash"
  onClick={(e) => handleDelete(engagement.id, e)}
  >
  <Trash2 className="h-4 w-4 text-destructive group-hover/trash:icon-trash" />
  </button>
+ ) : (
+ <span className="h-7 w-7 shrink-0" aria-hidden="true" />
  )}
  </div>
  </td>

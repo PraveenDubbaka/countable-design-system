@@ -432,7 +432,7 @@ export default function Clients() {
    </td>
    {visibleColumns.map(col => <React.Fragment key={col.id}>{col.cell(client)}</React.Fragment>)}
    <td className={`sticky right-0 z-[1] align-middle bg-card group-hover:bg-[linear-gradient(hsl(var(--muted)/0.5),hsl(var(--muted)/0.5))] shadow-[inset_1px_0_0_hsl(var(--border))] px-6 py-2 whitespace-nowrap ${selectedClient === client.id ? 'bg-[linear-gradient(hsl(var(--primary)/0.05),hsl(var(--primary)/0.05))]' : ''}`}>
-    <div className="flex items-center gap-2">
+    <div className="flex items-center justify-center gap-2">
      <button className="p-1.5 hover:bg-muted rounded-lg transition-colors" title="Create Engagement" onClick={(e) => handleCreateEngagement(client.id, e)}>
       <ClipboardPlus className="h-4 w-4 text-link" />
      </button>
@@ -626,7 +626,7 @@ export default function Clients() {
  {col.header ?? col.label}
  </DraggableTh>
  ))}
- <th className="sticky right-0 z-10 bg-muted shadow-[inset_1px_0_0_hsl(var(--border))] text-left px-6 py-4 text-xs font-semibold text-foreground uppercase tracking-wider whitespace-nowrap">Actions</th>
+ <th className="sticky right-0 z-10 bg-muted shadow-[inset_1px_0_0_hsl(var(--border))] text-center px-6 py-4 text-xs font-semibold text-foreground uppercase tracking-wider whitespace-nowrap">Actions</th>
  </tr>
  </thead>
  <tbody className="divide-y divide-border">

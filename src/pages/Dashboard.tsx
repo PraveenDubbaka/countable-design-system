@@ -531,7 +531,7 @@ export default function Dashboard() {
  <th className="text-left px-6 py-4 text-xs font-semibold text-foreground uppercase tracking-wider">Integrations</th>
  <th className="text-left px-6 py-4 text-xs font-semibold text-foreground uppercase tracking-wider">Status</th>
  <th className="text-left px-4 py-4 text-xs font-semibold text-foreground uppercase tracking-wider">Progress</th>
- <th className="text-left px-6 py-4 text-xs font-semibold text-foreground uppercase tracking-wider">Actions</th>
+ <th className="text-center px-6 py-4 text-xs font-semibold text-foreground uppercase tracking-wider">Actions</th>
  </tr>
  </thead>
  <tbody className="divide-y divide-border">
@@ -578,7 +578,7 @@ export default function Dashboard() {
  })()}
  </td>
  <td className="px-6 py-2 whitespace-nowrap">
- <div className="flex items-center gap-2">
+ <div className="flex items-center justify-center gap-2">
  <span className="text-xs font-medium text-muted-foreground px-2 py-1 bg-muted rounded-lg">EL</span>
  <button className="p-1.5 hover:bg-muted rounded-lg transition-colors group/file">
  <AlertCircle className="h-4 w-4 text-primary group-hover/file:icon-bounce" />

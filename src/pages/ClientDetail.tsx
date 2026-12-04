@@ -297,7 +297,7 @@ export default function ClientDetail() {
  />
  </th>
  {['Engagement ID', 'Type', 'Period/Year End Date', 'Assigned Team', 'Status', 'Date Created', 'Actions'].map(h => (
- <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-foreground uppercase tracking-wider whitespace-nowrap">
+ <th key={h} className={`${h === 'Actions' ? 'text-center' : 'text-left'} px-4 py-3 text-xs font-semibold text-foreground uppercase tracking-wider whitespace-nowrap`}>
  {h}
  </th>
  ))}
@@ -330,7 +330,7 @@ export default function ClientDetail() {
  </td>
  <td className="px-4 py-2.5 text-sm text-foreground whitespace-nowrap">{eng.dateCreated}</td>
  <td className="px-4 py-2.5 whitespace-nowrap">
- <div className="flex items-center gap-1">
+ <div className="flex items-center justify-center gap-1">
  <TooltipProvider>
  <Tooltip>
  <TooltipTrigger asChild>
