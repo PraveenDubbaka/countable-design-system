@@ -22,7 +22,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
 }
 import { useNavigate, Link } from "react-router-dom";
 import { toast } from "sonner";
-import { Search, Pencil, Trash2, Download, Mail, ClipboardPlus, UserPlus, RefreshCw, Users, UserX, UserCheck, Clock, UsersRound, Globe2, ListFilter, Check, ChevronDown, Columns3 } from "lucide-react";
+import { Search, Pencil, Trash2, Download, Mail, ClipboardPlus, UserPlus, RefreshCw, Users, UserX, UserCheck, Clock, UsersRound, Globe2, ListFilter, Check, ChevronDown, Columns3, Wrench } from "lucide-react";
 import { ExpandableIconButton } from "@/components/ui/expandable-icon-button";
 import { ManageGridPopover } from "@/components/ManageGridPopover";
 import { Input } from "@/components/ui/input";
@@ -519,10 +519,7 @@ export default function Clients() {
  <ExpandableIconButton variant="secondary" icon={<RefreshCw className="h-4 w-4" />} label="Refresh" />
  <DropdownMenu>
  <DropdownMenuTrigger asChild>
- <Button ref={actionsRef} variant="secondary">
- Actions
- <ChevronDown className="h-4 w-4" />
- </Button>
+ <ExpandableIconButton ref={actionsRef} variant="secondary" icon={<Wrench className="h-4 w-4" />} label={<span className="inline-flex items-center gap-1">Actions<ChevronDown className="h-3 w-3" /></span>} />
  </DropdownMenuTrigger>
  <DropdownMenuContent
  align="end"
