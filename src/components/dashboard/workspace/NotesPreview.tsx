@@ -6,9 +6,10 @@ import { useLayoutSettings, getFontFamily, getBodyPadding, getCompressionScale }
 interface NotesPreviewProps {
  isEditMode?: boolean;
  onContentChanged?: (hasChanges: boolean) => void;
+ entityName?: string;
 }
 
-const NotesPreview = ({ isEditMode = false, onContentChanged }: NotesPreviewProps) => {
+const NotesPreview = ({ isEditMode = false, onContentChanged, entityName = "Northline Precision Manufacturing Inc." }: NotesPreviewProps) => {
  const { settings } = useLayoutSettings();
  const { pageRef, renderOverlays } = useStatementOverlays(isEditMode);
  const fontFamily = getFontFamily(settings);
@@ -55,7 +56,7 @@ const NotesPreview = ({ isEditMode = false, onContentChanged }: NotesPreviewProp
  <EditableTitleBlock
  isEditMode={isEditMode}
  onContentChanged={onContentChanged}
- entityName="Northline Precision Manufacturing Inc."
+ entityName={entityName}
  pageName="Notes to Financial Information"
  dateLabel="For the year ended December 31, 2025"
  />

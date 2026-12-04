@@ -24,9 +24,10 @@ const ManualCell = ({ className }: { className?: string }) => {
 interface CashFlowsPreviewProps {
  isEditMode?: boolean;
  onContentChanged?: (hasChanges: boolean) => void;
+ entityName?: string;
 }
 
-const CashFlowsPreview = ({ isEditMode = false, onContentChanged }: CashFlowsPreviewProps) => {
+const CashFlowsPreview = ({ isEditMode = false, onContentChanged, entityName = "Northline Precision Manufacturing Inc." }: CashFlowsPreviewProps) => {
  const { settings, addManualColumn } = useLayoutSettings();
  const { pageRef, renderOverlays } = useStatementOverlays(isEditMode);
  const fontFamily = getFontFamily(settings);
@@ -165,7 +166,7 @@ const CashFlowsPreview = ({ isEditMode = false, onContentChanged }: CashFlowsPre
  <EditableTitleBlock
  isEditMode={isEditMode}
  onContentChanged={onContentChanged}
- entityName="Northline Precision Manufacturing Inc."
+ entityName={entityName}
  pageName="Statement of Cash Flows"
  dateLabel="For the year ended December 31, 2025"
  />

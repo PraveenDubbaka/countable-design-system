@@ -1,7 +1,10 @@
 import React from 'react';
 
-const AuditorReportPreview = () => {
- const clientName = "Northline Precision Manufacturing Inc.";
+interface AuditorReportPreviewProps {
+ entityName?: string;
+}
+
+const AuditorReportPreview = ({ entityName: clientName = "Northline Precision Manufacturing Inc." }: AuditorReportPreviewProps) => {
  const periodEnd = "December 31, 2025";
  const firmName = "Maple Grove Accounting Professional Corporation";
  const firmCity = "Toronto, Ontario";

@@ -24,9 +24,10 @@ const ManualCell = ({ className }: { className?: string }) => {
 interface IncomeStatementPreviewProps {
  isEditMode?: boolean;
  onContentChanged?: (hasChanges: boolean) => void;
+ entityName?: string;
 }
 
-const IncomeStatementPreview = ({ isEditMode = false, onContentChanged }: IncomeStatementPreviewProps) => {
+const IncomeStatementPreview = ({ isEditMode = false, onContentChanged, entityName = "Northline Precision Manufacturing Inc." }: IncomeStatementPreviewProps) => {
  const { settings, addManualColumn } = useLayoutSettings();
  const { pageRef, renderOverlays } = useStatementOverlays(isEditMode);
  const fontFamily = getFontFamily(settings);
@@ -168,7 +169,7 @@ const IncomeStatementPreview = ({ isEditMode = false, onContentChanged }: Income
  <EditableTitleBlock
  isEditMode={isEditMode}
  onContentChanged={onContentChanged}
- entityName="Northline Precision Manufacturing Inc."
+ entityName={entityName}
  pageName="Statement of Income (Loss) and Retained Earnings (Deficit)"
  dateLabel="For the year ended December 31, 2025"
  />

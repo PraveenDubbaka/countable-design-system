@@ -1,5 +1,8 @@
-const CompilationReportPreview = () => {
- const clientName = "Trucking LLC";
+interface CompilationReportPreviewProps {
+ entityName?: string;
+}
+
+const CompilationReportPreview = ({ entityName: clientName = "Trucking LLC" }: CompilationReportPreviewProps) => {
  const periodEnd = "December 31, 2025";
 
  return (

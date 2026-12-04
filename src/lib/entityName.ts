@@ -22,7 +22,7 @@ export function parseNameChoice(value?: string | null): NameChoice | undefined {
 
 /**
  * legal -> the legal name; operating -> the operating name; both -> inline "<Legal> operating as <Operating>" or stacked (legal on line 1,
- * operating on line 2 in text-xs text-muted-foreground). Without an operating name the legal name is always shown.
+ * operating on line 2 in text-xs text-muted-foreground/70). Without an operating name the legal name is always shown.
  * `renderLine` wraps each stacked line (search highlight); it is ignored for the inline variant.
  */
 export function formatEntityName(legal: string, operating: string | null | undefined, choice: NameChoice, variant: "inline"): string;
@@ -34,7 +34,7 @@ export function formatEntityName(legal: string, operating: string | null | undef
   if (!operatingName || choice === "legal") return line(legal);
   if (choice === "operating") return line(operatingName);
   if (variant === "inline") return `${legal} operating as ${operatingName}`;
-  return createElement(Fragment, null, line(legal), createElement("span", { className: "block truncate text-xs text-muted-foreground" }, line(operatingName)));
+  return createElement(Fragment, null, line(legal), createElement("span", { className: "block truncate text-xs text-muted-foreground/70" }, line(operatingName)));
 }
 
 /** A client's own choice: its saved nameOnDeliverables, else "both" when it has an operating name (DBA) and "legal" when not (the fallback Create Engagement uses). */

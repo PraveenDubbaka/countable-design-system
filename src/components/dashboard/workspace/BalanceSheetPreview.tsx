@@ -24,9 +24,10 @@ const ManualCell = ({ className }: { className?: string }) => {
 interface BalanceSheetPreviewProps {
  isEditMode?: boolean;
  onContentChanged?: (hasChanges: boolean) => void;
+ entityName?: string;
 }
 
-const BalanceSheetPreview = ({ isEditMode = false, onContentChanged }: BalanceSheetPreviewProps) => {
+const BalanceSheetPreview = ({ isEditMode = false, onContentChanged, entityName = "Northline Precision Manufacturing Inc." }: BalanceSheetPreviewProps) => {
  const { settings, addManualColumn } = useLayoutSettings();
  const { pageRef, renderOverlays } = useStatementOverlays(isEditMode);
  const fontFamily = getFontFamily(settings);
@@ -196,7 +197,7 @@ const BalanceSheetPreview = ({ isEditMode = false, onContentChanged }: BalanceSh
  <EditableTitleBlock
  isEditMode={isEditMode}
  onContentChanged={onContentChanged}
- entityName="Northline Precision Manufacturing Inc."
+ entityName={entityName}
  pageName="Balance Sheet"
  dateLabel="As at December 31, 2025"
  />

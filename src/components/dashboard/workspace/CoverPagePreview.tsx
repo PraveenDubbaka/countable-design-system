@@ -5,6 +5,7 @@ interface CoverPagePreviewProps {
  isEditMode?: boolean;
  onContentChanged?: (hasChanges: boolean) => void;
  templateType?: "compilation" | "review" | "tax" | null;
+ entityName?: string;
 }
 
 type FieldKey = "clientName" | "periodEnd" | "title";
@@ -15,7 +16,7 @@ const fieldDefaults: Record<FieldKey, CoverPageFormatting> = {
  title: {...defaultFormatting, fontSize: 18, fontWeight: 600 },
 };
 
-const CoverPagePreview = ({ isEditMode = false, onContentChanged, templateType = null }: CoverPagePreviewProps) => {
+const CoverPagePreview = ({ isEditMode = false, onContentChanged, templateType = null, entityName = "Northline Precision Manufacturing Inc." }: CoverPagePreviewProps) => {
  // Determine default title based on template type
  const getDefaultTitle = () => {
  if (templateType === "review") return "Reviewed Financial Statements";
@@ -25,7 +26,7 @@ const CoverPagePreview = ({ isEditMode = false, onContentChanged, templateType =
 
  const defaultTitle = useMemo(() => getDefaultTitle(), [templateType]);
 
- const [clientName, setClientName] = useState("Northline Precision Manufacturing Inc.");
+ const [clientName, setClientName] = useState(entityName);
  const [periodEnd, setPeriodEnd] = useState("December 31, 2025");
  const [title, setTitle] = useState(defaultTitle);
 
@@ -48,7 +49,7 @@ const CoverPagePreview = ({ isEditMode = false, onContentChanged, templateType =
  const interactiveRef = useRef<HTMLDivElement>(null);
  const toolbarRef = useRef<HTMLDivElement>(null);
 
- const initialValues = useRef({ clientName: "Northline Precision Manufacturing Inc.", periodEnd: "December 31, 2025", title: getDefaultTitle() });
+ const initialValues = useRef({ clientName: entityName, periodEnd: "December 31, 2025", title: getDefaultTitle() });
 
  // Get the formatting shown in toolbar: if a field is active, show its formatting; otherwise show a merged/global view
  const getToolbarFormatting = useCallback((): CoverPageFormatting => {

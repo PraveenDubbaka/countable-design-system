@@ -15,34 +15,37 @@ interface FSPageViewerProps {
  isCompilation?: boolean;
  isUS?: boolean;
  engagementId?: string;
+ /** The engagement's client name as the deliverables show it (entityNameFor "inline"); a preview keeps its own sample name when this is not given. */
+ entityName?: string;
 }
 
-const FSPageContent = ({ pageType, isEditing, isCompilation }: FSPageViewerProps) => {
+const FSPageContent = ({ pageType, isEditing, isCompilation, entityName }: FSPageViewerProps) => {
  const templateType = isCompilation ? 'compilation' : null;
 
  switch (pageType) {
  case 'cover':
- return <CoverPagePreview isEditMode={isEditing} templateType={templateType} />;
+ return <CoverPagePreview isEditMode={isEditing} templateType={templateType} entityName={entityName} />;
  case 'toc':
  return <TableOfContentsPreview />;
  case 'comp-report':
- return <CompilationReportPreview isEditMode={isEditing} />;
+ return <CompilationReportPreview isEditMode={isEditing} entityName={entityName} />;
  case 'auditor-report':
- return <AuditorReportPreview />;
+ return <AuditorReportPreview entityName={entityName} />;
  case 'bs':
- return <BalanceSheetPreview isEditMode={isEditing} />;
+ return <BalanceSheetPreview isEditMode={isEditing} entityName={entityName} />;
  case 'is':
  case 'eq':
- return <IncomeStatementPreview isEditMode={isEditing} />;
+ return <IncomeStatementPreview isEditMode={isEditing} entityName={entityName} />;
  case 'cf':
- return <CashFlowsPreview isEditMode={isEditing} />;
+ return <CashFlowsPreview isEditMode={isEditing} entityName={entityName} />;
  case 'notes':
- return <NotesPreview isEditMode={isEditing} />;
+ return <NotesPreview isEditMode={isEditing} entityName={entityName} />;
  default:
  return null;
  }
 };
 
-const FSPageViewer = (props: FSPageViewerProps) => <FSPageContent {...props} />;
+// Keyed by the name: the previews keep it in state, so another engagement's (or another choice's) name needs a fresh mount.
+const FSPageViewer = (props: FSPageViewerProps) => <FSPageContent key={props.entityName} {...props} />;
 
 export default FSPageViewer;

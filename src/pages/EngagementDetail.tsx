@@ -3192,6 +3192,7 @@ export default function EngagementDetail() {
  isUS={checklistKey.startsWith('aud-us-fs-')}
  isCompilation={checklistKey.startsWith('fs-')}
  isEditing={isFSEditing}
+ entityName={clientName !== "Unknown Client" ? clientDisplayName : undefined}
  />
  </FSScrollCanvas>
  <CommentsPanel />

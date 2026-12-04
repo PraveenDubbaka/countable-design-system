@@ -142,6 +142,7 @@ export default function ClientDetail() {
 
  const infoFields = [
  { label: 'Legal Entity Name', value: client.legalEntityName },
+ ...(client.dbaName?.trim() ? [{ label: 'Operating Name', value: client.dbaName.trim() }] : []),
  { label: 'Entity Type', value: client.entityType },
  { label: 'Country', value: client.clientCountry === 'us' ? '🇺🇸 United States' : '🇨🇦 Canada' },
  ...(client.groupName ? [{ label: 'Client Group', value: client.groupName }] : []),
