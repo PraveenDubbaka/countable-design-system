@@ -1226,7 +1226,7 @@ export default function AddNewClientV2() {
                   <div className="space-y-4 max-w-[50%]">
                     <InlineField label="Engagement Partner" required invalid={!engagementPartner}>
                       <Select value={engagementPartner} onValueChange={setEngagementPartner}>
-                        <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue placeholder="Select partner">{engagementPartner}</SelectValue></SelectTrigger>
+                        <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue placeholder="Select partner"><span>{engagementPartner}<span className="text-muted-foreground/70"> - {ENGAGEMENT_PEOPLE.find(p => p.name === engagementPartner)?.title || "-"}</span></span></SelectValue></SelectTrigger>
                         <SelectContent>
                           {ENGAGEMENT_PEOPLE.map(p => (
                             <SelectItem key={p.name} value={p.name}>
@@ -1241,7 +1241,7 @@ export default function AddNewClientV2() {
                     </InlineField>
                     <InlineField label="Engagement Manager">
                       <Select value={engagementManager} onValueChange={setEngagementManager}>
-                        <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue placeholder="Select manager">{engagementManager}</SelectValue></SelectTrigger>
+                        <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue placeholder="Select manager"><span>{engagementManager}<span className="text-muted-foreground/70"> - {ENGAGEMENT_PEOPLE.find(p => p.name === engagementManager)?.title || "-"}</span></span></SelectValue></SelectTrigger>
                         <SelectContent>
                           {ENGAGEMENT_PEOPLE.map(p => (
                             <SelectItem key={p.name} value={p.name}>
