@@ -741,7 +741,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
 
  // Engagement Templates tree state
  const [engTemplateExpandedFolders, setEngTemplateExpandedFolders] = useState<Set<string>>(
- () => new Set(["nav-audit", "nav-audit-ca"])
+ () => new Set(["nav-compilation", "nav-compilation-ca"])
  );
  const engTemplateSelectedId = searchParams.get("template") || "comp4200";
  const [engTemplateSearchQuery, setEngTemplateSearchQuery] = useState("");
@@ -1118,8 +1118,8 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  // Already on the page — just update the search param to select first item.
  setSearchParams({ template: firstTemplate }, { replace: true });
  }
- // Expand Audit · Canada, the first group of the Global Templates tree.
- setEngTemplateExpandedFolders(prev => new Set([...prev, "nav-audit", "nav-audit-ca"]));
+ // Expand Compilation · Canada so the default selection (comp4200) is visible in the Global Templates tree.
+ setEngTemplateExpandedFolders(prev => new Set([...prev, "nav-compilation", "nav-compilation-ca"]));
  } else if (itemId === "checklists") {
  navigate("/create", { state: { contentType: "checklists" } });
  } else {
@@ -1383,13 +1383,15 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  };
 
  // ── Engagement Template Tree Node (for sidebar) ──
- const renderEngTemplateTreeNode = (item: TreeItem, depth: number, subtitle?: string): React.ReactNode => {
+ const renderEngTemplateTreeNode = (item: TreeItem, depth: number, subtitle?: string, ancestorMatched = false): React.ReactNode => {
  const q = engTemplateSearchQuery.trim().toLowerCase();
  const engItemMatches = (it: TreeItem): boolean => {
  if (it.label.toLowerCase().includes(q)) return true;
  return it.children?.some(engItemMatches) ?? false;
  };
- if (q && !engItemMatches(item)) return null;
+ // A folder whose own label matches the query shows everything below it, not only the descendants that match too
+ if (q && !ancestorMatched && !engItemMatches(item)) return null;
+ const showAllBelow = ancestorMatched || (!!q && item.type === "folder" && item.label.toLowerCase().includes(q));
 
  const isExpanded = q ? true : engTemplateExpandedFolders.has(item.id);
 
@@ -1423,7 +1425,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  <span className="flex-1 text-left truncate"><SidebarHighlight text={item.label} query={engTemplateSearchQuery} /></span>
  </div>
  </div>
- {isExpanded && item.children?.map((child) => renderEngTemplateTreeNode(child, depth + 1))}
+ {isExpanded && item.children?.map((child) => renderEngTemplateTreeNode(child, depth + 1, undefined, showAllBelow))}
  </div>
  );
  }
