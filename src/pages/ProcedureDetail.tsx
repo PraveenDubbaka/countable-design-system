@@ -36,6 +36,7 @@ import {
 import xeroLogo from "@/assets/xero-logo.png";
 import quickbooksLogo from "@/assets/quickbooks-intuit-logo.png";
 import { getAccountsForProcedure } from "@/lib/tbGroups";
+import { entityNameFor } from "@/lib/entityName";
 
 
 // Custom TB Check icon
@@ -75,6 +76,7 @@ export default function ProcedureDetail() {
  const allEngagements = useMemo(() => loadEngagements(), []);
  const engagement = engagementId ? allEngagements.find(e => e.id === engagementId) ?? null : null;
  const clientName = engagement?.client || "Unknown Client";
+ const clientDisplayName = entityNameFor(clientName, engagementId, "inline");
  const displayId = engagementId || "Unknown";
  const status = engagement?.status || "In Progress";
 
@@ -126,7 +128,7 @@ export default function ProcedureDetail() {
  <div className="w-6 h-6 rounded-md bg-sidebar-foreground/12 border border-sidebar-foreground/15 flex items-center justify-center">
  <Building2 className="h-3.5 w-3.5 text-sidebar-foreground" />
  </div>
- <span className="text-sm font-medium text-sidebar-foreground">{clientName}</span>
+ <span className="text-sm font-medium text-sidebar-foreground truncate max-w-[240px] 2xl:max-w-[360px]" title={clientDisplayName}>{clientDisplayName}</span>
  </div>
 
  <ChevronRight className="h-3.5 w-3.5 text-sidebar-foreground/60" />

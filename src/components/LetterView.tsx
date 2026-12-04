@@ -44,8 +44,9 @@ export function LetterView({ checklist, onUpdate, variant = "letter", isEditing:
  const editorRef = useRef<HTMLDivElement | null>(null);
 
  const rawLetterHtml = checklist.sections?.[0]?.questions?.[0]?.text ?? "";
+ // (?! operating as ) leaves a name that is already written "<Legal> operating as <Operating>" (a saved letter) alone, so it is not expanded twice
  const letterHtml = clientName
-   ? rawLetterHtml.replaceAll('Shipping Line Inc.', clientName)
+   ? rawLetterHtml.replaceAll(/Shipping Line Inc\.(?! operating as )/g, clientName)
    : rawLetterHtml;
 
  // When entering edit mode, seed the editor with the current HTML.

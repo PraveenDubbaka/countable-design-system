@@ -19,6 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { RefButton, type RefDoc } from "@/components/RefButton";
 import { Calendar, ChevronDown, ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { entityNameFor } from "@/lib/entityName";
 
 export interface AdjLine {
   id: string;
@@ -236,7 +237,7 @@ export function NewAdjEntryModal({ open, onClose, onSave, engId, clientName, yea
         {/* Dark header bar */}
         <div className="flex items-center justify-between px-5 py-2.5 text-white text-sm" style={{ background: "#0d2240" }}>
           <span className="font-semibold">{engId}</span>
-          <span className="font-semibold">{clientName}</span>
+          <span className="font-semibold">{entityNameFor(clientName, engId, "inline")}</span>
           <span>Year End Date: {yearEnd}</span>
         </div>
 

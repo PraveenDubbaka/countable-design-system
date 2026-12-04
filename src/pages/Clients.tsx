@@ -42,6 +42,7 @@ import intuitQuickbooksLogo from "@/assets/intuit-quickbooks-logo.svg";
 import { clientsData, loadClients, Client } from "@/data/clientsData";
 import { REGION_OPTIONS } from "@/data/regionOptions";
 import { getClientSourceIntegration, CLIENT_CONNECTION_EVENT } from "@/lib/clientSource";
+import { formatEntityName, clientNameChoice } from "@/lib/entityName";
 import { SourceConnectionModal } from "@/components/SourceConnectionModal";
 import { accountingProviders } from "@/lib/accountingProviders";
 
@@ -258,6 +259,7 @@ export default function Clients() {
   .filter(c => groupFilter === "__all__" || (groupFilter === "__none__" ? !c.groupName : c.groupName === groupFilter))
   .filter(c =>
    c.entityName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+   (c.dbaName ?? "").toLowerCase().includes(searchQuery.toLowerCase()) ||
    (c.clientCode ?? c.id).toLowerCase().includes(searchQuery.toLowerCase()) ||
    c.email.toLowerCase().includes(searchQuery.toLowerCase())
   );
@@ -316,7 +318,7 @@ export default function Clients() {
   { id: "entityName", label: "Entity Name", cell: client => (
    <td className="px-6 py-2 whitespace-nowrap">
     <Link to={`/clients/${client.id}`} className="text-sm text-link font-medium hover:underline" onClick={e => e.stopPropagation()}>
-     <Highlight text={client.entityName} query={searchQuery} />
+     {formatEntityName(client.entityName, client.dbaName, clientNameChoice(client), "stacked", text => <Highlight text={text} query={searchQuery} />)}
     </Link>
    </td>
   ) },

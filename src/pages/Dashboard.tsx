@@ -11,6 +11,7 @@ import { Layout } from "@/components/Layout";
 import { StyledCard } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { SHOW_REGION_LABELS, SHOW_MULTI_OFFICE, activeFirmIdOrMain } from "@/lib/featureFlags";
+import { entityNameFor } from "@/lib/entityName";
 import intuitQuickbooksLogo from "@/assets/intuit-quickbooks-logo.svg";
 import sageLogo from "@/assets/sage-logo.svg";
 
@@ -551,7 +552,7 @@ export default function Dashboard() {
  <Highlight text={engagement.id} query={searchQuery} />
  </span>
  </td>
- <td className="px-6 py-2 text-sm text-foreground whitespace-nowrap truncate max-w-[200px]"><Highlight text={engagement.client} query={searchQuery} /></td>
+ <td className="px-6 py-2 text-sm text-foreground whitespace-nowrap truncate max-w-[200px]">{entityNameFor(engagement.client, engagement.id, "stacked", text => <Highlight text={text} query={searchQuery} />)}</td>
  <td className="px-6 py-2 text-sm text-muted-foreground whitespace-nowrap">{engagement.yearEnd}</td>
  <td className="px-6 py-2 whitespace-nowrap">
  <IntegrationBadge type={engagement.integration} />

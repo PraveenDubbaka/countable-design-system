@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { loadClients, saveClients } from "@/data/clientsData";
 import type { Client, ClientEngagement } from "@/data/clientsData";
+import { formatEntityName, clientNameChoice } from "@/lib/entityName";
 import { ClientTeamTable, type Person } from "@/components/clients/ClientTeamTable";
 import intuitQuickbooksLogo from "@/assets/intuit-quickbooks-logo.svg";
 
@@ -159,7 +160,7 @@ export default function ClientDetail() {
  ];
 
  return (
- <Layout title={client.legalEntityName}>
+ <Layout title={formatEntityName(client.legalEntityName, client.dbaName, clientNameChoice(client), "inline")}>
  <div className="flex-1 p-6 overflow-auto flex flex-col gap-5">
  {/* Back link */}
  <button

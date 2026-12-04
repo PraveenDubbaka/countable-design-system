@@ -13,6 +13,7 @@ import { LukaIcon } from "@/components/LukaIcon";
 import { DocumentView } from "@/components/DocumentView";
 import { LetterView } from "@/components/LetterView";
 import { SHOW_REGION_LABELS } from "@/lib/featureFlags";
+import { entityNameFor } from "@/lib/entityName";
 import {
  LetterEditorPanel,
  ConfirmDialog,
@@ -1485,6 +1486,7 @@ export default function EngagementDetail() {
  const engagement = engagementId ? engagementsData[engagementId] : null;
  const displayId = engagementId || "Unknown";
  const clientName = engagement?.client || "Unknown Client";
+ const clientDisplayName = entityNameFor(clientName, engagementId, "inline");
  const status = engagement?.status || "In Progress";
 
  // Get unique clients and current client's engagements
@@ -2500,7 +2502,7 @@ export default function EngagementDetail() {
  <div className="w-6 h-6 rounded-md bg-sidebar-foreground/12 border border-sidebar-foreground/15 flex items-center justify-center">
  <Building2 className="h-3.5 w-3.5 text-sidebar-foreground" />
  </div>
- <span className="text-sm font-medium text-sidebar-foreground">{clientName}</span>
+ <span className="text-sm font-medium text-sidebar-foreground truncate max-w-[240px] 2xl:max-w-[360px]" title={clientDisplayName}>{clientDisplayName}</span>
  </div>
 
  <ChevronRight className="h-3.5 w-3.5 text-sidebar-foreground/60" />
@@ -3433,7 +3435,7 @@ export default function EngagementDetail() {
  onSaveEdits={() => setIsLetterEditing(false)}
  onCancelEdits={requestCancelLetterEditing}
  saveRef={letterSaveRef}
- clientName={clientName !== "Unknown Client" ? clientName : undefined}
+ clientName={clientName !== "Unknown Client" ? clientDisplayName : undefined}
  margin={letterMarginPreview}
  />
  ) : (

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { readJsonFromLocalStorage, writeJsonToLocalStorage } from '@/lib/safeJson';
 import { WorksheetSignOff } from '@/components/WorksheetSignOff';
+import { entityNameFor } from '@/lib/entityName';
 
 export type FSPageType = 'cover' | 'toc' | 'auditor-report' | 'bs' | 'is' | 'cf' | 'eq' | 'notes' | 'comp-report';
 
@@ -486,8 +487,8 @@ function TocPage({ data }: { data: FSData }) {
 
 // ─── Page: Balance Sheet ──────────────────────────────────────────────────────
 
-function BSPage({ data, isEditing, onUpdate }: {
- data: FSData; isEditing: boolean;
+function BSPage({ data, entityLabel, isEditing, onUpdate }: {
+ data: FSData; entityLabel: string; isEditing: boolean;
  onUpdate: (section: 'bs' | 'is' | 'cf' | 'eq', key: string, val: number) => void;
 }) {
  const c = computedBS(data.bs);
@@ -498,7 +499,7 @@ function BSPage({ data, isEditing, onUpdate }: {
 
  return (
  <div style={{ padding: '64px' }}>
- <StmtHeader entityName={data.entityName} title="Balance Sheet" subTitle={`As at ${data.yearEnd}`} />
+ <StmtHeader entityName={entityLabel} title="Balance Sheet" subTitle={`As at ${data.yearEnd}`} />
  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
  <ColHeaders yearEnd={data.yearEnd} priorYearEnd={data.priorYearEnd} />
  <tbody>
@@ -550,8 +551,8 @@ function BSPage({ data, isEditing, onUpdate }: {
 
 // ─── Page: Income Statement ────────────────────────────────────────────────────
 
-function ISPage({ data, isEditing, onUpdate }: {
- data: FSData; isEditing: boolean;
+function ISPage({ data, entityLabel, isEditing, onUpdate }: {
+ data: FSData; entityLabel: string; isEditing: boolean;
  onUpdate: (section: 'bs' | 'is' | 'cf' | 'eq', key: string, val: number) => void;
 }) {
  const c = computedIS(data.is);
@@ -563,7 +564,7 @@ function ISPage({ data, isEditing, onUpdate }: {
 
  return (
  <div style={{ padding: '64px' }}>
- <StmtHeader entityName={data.entityName} title="Statement of Income (Loss) and Retained Earnings (Deficit)" subTitle={data.periodLabel} />
+ <StmtHeader entityName={entityLabel} title="Statement of Income (Loss) and Retained Earnings (Deficit)" subTitle={data.periodLabel} />
  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
  <ColHeaders yearEnd={data.yearEnd} priorYearEnd={data.priorYearEnd} />
  <tbody>
@@ -606,8 +607,8 @@ function ISPage({ data, isEditing, onUpdate }: {
 
 // ─── Page: Cash Flows ─────────────────────────────────────────────────────────
 
-function CFPage({ data, isEditing, onUpdate }: {
- data: FSData; isEditing: boolean;
+function CFPage({ data, entityLabel, isEditing, onUpdate }: {
+ data: FSData; entityLabel: string; isEditing: boolean;
  onUpdate: (section: 'bs' | 'is' | 'cf' | 'eq', key: string, val: number) => void;
 }) {
  const c = computedCF(data.cf);
@@ -619,7 +620,7 @@ function CFPage({ data, isEditing, onUpdate }: {
 
  return (
  <div style={{ padding: '64px' }}>
- <StmtHeader entityName={data.entityName} title="Statement of Cash Flows" subTitle={data.periodLabel} />
+ <StmtHeader entityName={entityLabel} title="Statement of Cash Flows" subTitle={data.periodLabel} />
  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
  <ColHeaders yearEnd={data.yearEnd} priorYearEnd={data.priorYearEnd} />
  <tbody>
@@ -752,14 +753,14 @@ const NOTE_TITLES: Record<string, string> = {
  '7': 'Commitments and Contingencies',
 };
 
-function NotesPage({ data, isEditing, onUpdateNote }: {
- data: FSData; isEditing: boolean;
+function NotesPage({ data, entityLabel, isEditing, onUpdateNote }: {
+ data: FSData; entityLabel: string; isEditing: boolean;
  onUpdateNote: (key: string, val: string) => void;
 }) {
  const keys = Object.keys(data.notes).sort((a, b) => Number(a) - Number(b));
  return (
  <div style={{ padding: '64px' }}>
- <StmtHeader entityName={data.entityName} title="Notes to Financial Statements" subTitle={data.yearEnd} />
+ <StmtHeader entityName={entityLabel} title="Notes to Financial Statements" subTitle={data.yearEnd} />
  <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
  {keys.map(k => (
  <div key={k}>
@@ -787,7 +788,7 @@ function NotesPage({ data, isEditing, onUpdateNote }: {
 
 // ─── Page: Independent Auditor's Report ──────────────────────────────────────
 
-function AuditorReportPage({ data }: { data: FSData }) {
+function AuditorReportPage({ data, entityLabel }: { data: FSData; entityLabel: string }) {
  const firmName = 'Countable Professional Corporation';
  const city = 'Toronto, Ontario';
  const p = (text: React.ReactNode, style?: React.CSSProperties) => (
@@ -801,11 +802,11 @@ function AuditorReportPage({ data }: { data: FSData }) {
    <StmtHeader entityName={data.entityName} title="Independent Auditor's Report" subTitle={data.yearEnd} />
    <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
 
-    {p(<><strong>To the Shareholders of {data.entityName}:</strong></>)}
+    {p(<><strong>To the Shareholders of {entityLabel}:</strong></>)}
 
     {section('Opinion')}
     {p(<>
-     We have audited the financial statements of <strong>{data.entityName}</strong> (the "Company"), which comprise
+     We have audited the financial statements of <strong>{entityLabel}</strong> (the "Company"), which comprise
      the balance sheet as at {data.yearEnd}, and the statements of income (loss) and retained earnings (deficit)
      and cash flows for the year then ended, and notes to the financial statements, including a summary of
      significant accounting policies.
@@ -886,7 +887,7 @@ function AuditorReportPage({ data }: { data: FSData }) {
 
 // ─── Page: Compilation Report ─────────────────────────────────────────────────
 
-function CompReportPage({ data, isCompilation }: { data: FSData; isCompilation?: boolean }) {
+function CompReportPage({ data, entityLabel, isCompilation }: { data: FSData; entityLabel: string; isCompilation?: boolean }) {
  const firmName = 'Countable Professional Corporation';
  const city = isCompilation ? 'Toronto, Ontario' : 'Toronto, Ontario';
  return (
@@ -897,10 +898,10 @@ function CompReportPage({ data, isCompilation }: { data: FSData; isCompilation?:
  subTitle={data.yearEnd}
  />
  <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', fontSize: '12.5px', lineHeight: '1.7', color: FG }}>
- <p><strong>To the Management of {data.entityName}:</strong></p>
+ <p><strong>To the Management of {entityLabel}:</strong></p>
  <p>
  On the basis of information provided by management, we have compiled the balance sheet of{' '}
- <strong>{data.entityName}</strong> as at {data.yearEnd}, and the statements of income and retained earnings
+ <strong>{entityLabel}</strong> as at {data.yearEnd}, and the statements of income and retained earnings
  and cash flows for the year then ended (together referred to as the "financial statements").
  </p>
  <p style={{ fontWeight: 600 }}>Notice to Reader</p>
@@ -972,6 +973,8 @@ export function AuditFSViewer({ pageType, engagementId, isUS, isCompilation, isE
  setData(prev => ({...prev, [field]: val }));
  }, []);
 
+ // The stored entity name is the legal name (the cover page edits it); the label follows the engagement's / client's "Name on deliverables" choice
+ const entityLabel = entityNameFor(data.entityName, engagementId, 'inline');
  const watermarkText = isCompilation ? 'DRAFT — COMPILATION' : 'DRAFT';
  const coverTitle = isCompilation ? 'Compiled Financial Information' : 'Financial Statements';
 
@@ -1004,7 +1007,7 @@ export function AuditFSViewer({ pageType, engagementId, isUS, isCompilation, isE
  <input className="text-3xl font-bold text-center border-b border-blue-300 dark:border-blue-700 bg-blue-50 dark:bg-blue-950/40 focus:outline-none w-full max-w-md"
  value={data.entityName} onChange={e => onUpdateText('entityName', e.target.value)} />
  ) : (
- <h1 style={{ fontSize: '26px', fontWeight: 700 }}>{data.entityName}</h1>
+ <h1 style={{ fontSize: '26px', fontWeight: 700 }}>{entityLabel}</h1>
  )}
  <div style={{ width: '100px', borderTop: `2px solid ${FG}` }} />
  <div>
@@ -1028,13 +1031,13 @@ export function AuditFSViewer({ pageType, engagementId, isUS, isCompilation, isE
  </div>
  <div style={{ position: 'relative', zIndex: 1 }}>
  {pageType === 'toc' && <TocPage data={data} />}
- {pageType === 'auditor-report' && <AuditorReportPage data={data} />}
- {pageType === 'comp-report' && <CompReportPage data={data} isCompilation={isCompilation} />}
- {pageType === 'bs' && <BSPage data={data} isEditing={isEditing} onUpdate={onUpdate} />}
- {pageType === 'is' && <ISPage data={data} isEditing={isEditing} onUpdate={onUpdate} />}
- {pageType === 'cf' && <CFPage data={data} isEditing={isEditing} onUpdate={onUpdate} />}
+ {pageType === 'auditor-report' && <AuditorReportPage data={data} entityLabel={entityLabel} />}
+ {pageType === 'comp-report' && <CompReportPage data={data} entityLabel={entityLabel} isCompilation={isCompilation} />}
+ {pageType === 'bs' && <BSPage data={data} entityLabel={entityLabel} isEditing={isEditing} onUpdate={onUpdate} />}
+ {pageType === 'is' && <ISPage data={data} entityLabel={entityLabel} isEditing={isEditing} onUpdate={onUpdate} />}
+ {pageType === 'cf' && <CFPage data={data} entityLabel={entityLabel} isEditing={isEditing} onUpdate={onUpdate} />}
  {pageType === 'eq' && <EQPage data={data} isEditing={isEditing} onUpdate={onUpdate} />}
- {pageType === 'notes' && <NotesPage data={data} isEditing={isEditing} onUpdateNote={onUpdateNote} />}
+ {pageType === 'notes' && <NotesPage data={data} entityLabel={entityLabel} isEditing={isEditing} onUpdateNote={onUpdateNote} />}
  </div>
  </>
  )}
