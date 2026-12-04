@@ -8,7 +8,7 @@ import intuitQuickbooksLogo from "@/assets/intuit-quickbooks-logo.svg";
 import xeroLogoFull from "@/assets/xero-logo-full.svg";
 import {
   ArrowLeft, Briefcase, Calendar, Users, Plus, Pencil, Trash2,
-  Search, ExternalLink, X, Settings2, Check, UserPlus, User, AlertTriangle, Info,
+  Search, ExternalLink, X, Check, UserPlus, User, AlertTriangle, Info,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -40,8 +40,6 @@ const CLIENT_DATA: Record<string, {
   naics?: string;
   industryDescription?: string;
   clientCountry: string;
-  hasQuebecPersonalInfo: boolean;
-  isUsTaxpayer: boolean;
 }> = {
   "Harbor Freight Logistics LLC": {
     entityLegalName: "Harbor Freight Logistics LLC",
@@ -53,8 +51,6 @@ const CLIENT_DATA: Record<string, {
     cellPhone: "-",
     industryType: "Transportation & Logistics",
     clientCountry: "ca",
-    hasQuebecPersonalInfo: false,
-    isUsTaxpayer: false,
   },
   "Shipping Line Inc.": {
     entityLegalName: "Shipping Line Inc.",
@@ -66,8 +62,6 @@ const CLIENT_DATA: Record<string, {
     cellPhone: "+1 (778) 555-0221",
     industryType: "Transportation & Logistics",
     clientCountry: "ca",
-    hasQuebecPersonalInfo: false,
-    isUsTaxpayer: false,
   },
   "John Doe Inc.": {
     entityLegalName: "John Doe Inc.",
@@ -79,8 +73,6 @@ const CLIENT_DATA: Record<string, {
     cellPhone: "-",
     industryType: "Professional Services",
     clientCountry: "us",
-    hasQuebecPersonalInfo: false,
-    isUsTaxpayer: true,
   },
 };
 
@@ -494,10 +486,8 @@ export default function CreateNewEngagement() {
     setDeliverableName(DELIVERABLE_NAME_LABELS[clientNameOnDeliverables]);
   }, [clientName, clientNameOnDeliverables]);
 
-  // Section 3: Audit Configuration
   const [condensedForms, setCondensedForms] = useState(false); // "Audit type" in Engagement Details: Condensed = true
   const [firstYearAudit, setFirstYearAudit] = useState(false);
-  const [sevenSixteenConsented, setSevenSixteenConsented] = useState<boolean>(false);
 
   // Section 4: Engagement Period
   const [periodType, setPeriodType] = useState("Full year");
@@ -857,9 +847,6 @@ export default function CreateNewEngagement() {
                       : "Not connected"}
                   </Item>
                   <Item label="Business phone">{val(clientInfo?.businessPhone)}</Item>
-                  <Item label="Flags">
-                    {clientInfo ? `QC info: ${clientInfo.hasQuebecPersonalInfo ? "Yes" : "No"} · US taxpayer: ${clientInfo.isUsTaxpayer ? "Yes" : "No"}` : dash}
-                  </Item>
                   <Button
                     type="button"
                     variant="outline"
@@ -955,74 +942,6 @@ export default function CreateNewEngagement() {
                   </>
                 )}
               </SectionCard>
-            )}
-
-            {/* SECTION 3: AUDIT CONFIGURATION — gated on isAudit + showDetails + type selected, and only for a client with
-                compliance requirements (US taxpayer or Quebec personal info) */}
-            {isAudit && showDetails && engagementType !== "" && (clientInfo?.isUsTaxpayer || clientInfo?.hasQuebecPersonalInfo) && (
-              <div className="bg-card rounded-lg border border-border shadow-sm overflow-hidden">
-                <div className="px-5 py-4 border-b border-border bg-muted/30">
-                  <div className="flex items-center gap-2">
-                    <Settings2 className="h-4 w-4 text-primary" />
-                    <h3 className="text-sm font-semibold text-foreground">Audit Configuration</h3>
-                  </div>
-                </div>
-                {engagementDetailsValid ? (
-                  <div>
-                    {(clientInfo?.isUsTaxpayer || clientInfo?.hasQuebecPersonalInfo) && (
-                      <div className="px-5 pt-4 pb-3 border-b border-border/30 space-y-3">
-                        <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/60">Compliance Requirements</p>
-                        {clientInfo?.isUsTaxpayer && (
-                          <div className={`rounded-md border p-3 space-y-2 ${sevenSixteenConsented ? "bg-green-50 dark:bg-green-950/20 border-green-200 dark:border-green-800/30" : "bg-amber-50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800/30"}`}>
-                            <div className="flex items-start gap-2">
-                              <span className={`text-xs mt-0.5 ${sevenSixteenConsented ? "text-green-500" : "text-amber-500"}`}>
-                                {sevenSixteenConsented ? "✓" : "⚠"}
-                              </span>
-                              <div className="flex-1">
-                                <p className={`text-xs font-medium ${sevenSixteenConsented ? "text-green-700 dark:text-green-400" : "text-amber-700 dark:text-amber-400"}`}>
-                                  IRC §7216 Consent Required
-                                </p>
-                                <p className={`text-xs mt-0.5 ${sevenSixteenConsented ? "text-green-600 dark:text-green-500" : "text-amber-600 dark:text-amber-500"}`}>
-                                  This client is a US taxpayer. The firm must obtain IRC §7216 consent before disclosing tax return information to any third party, including this platform. Confirm the consent form has been issued and signed before proceeding.
-                                </p>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2 pt-1">
-                              <input
-                                type="checkbox"
-                                id="seven-sixteen-consent"
-                                checked={sevenSixteenConsented}
-                                onChange={e => setSevenSixteenConsented(e.target.checked)}
-                                className="accent-primary"
-                              />
-                              <label htmlFor="seven-sixteen-consent" className="text-xs text-foreground cursor-pointer">
-                                I confirm the §7216 consent form has been issued to and signed by this client
-                              </label>
-                            </div>
-                          </div>
-                        )}
-                        {clientInfo?.hasQuebecPersonalInfo && (
-                          <div className="rounded-md border bg-blue-50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800/30 p-3 space-y-1 mt-2">
-                            <div className="flex items-start gap-2">
-                              <span className="text-blue-500 text-xs mt-0.5">ℹ</span>
-                              <div>
-                                <p className="text-xs font-medium text-blue-700 dark:text-blue-400">Quebec Law 25 — Transfer Impact Assessment</p>
-                                <p className="text-xs mt-0.5 text-blue-600 dark:text-blue-500">
-                                  This client involves personal information of Quebec residents. The firm is required to complete a Privacy Impact Assessment (PIA) and Transfer Impact Assessment (TIA) before transferring this data outside Quebec. A TIA template will be available in the engagement documents section.
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="px-5 py-8 text-center">
-                    <p className="text-xs text-muted-foreground italic">Complete the engagement details to unlock configuration options.</p>
-                  </div>
-                )}
-              </div>
             )}
 
             {/* SECTION 4: ENGAGEMENT PERIOD — gated on showDetails + type selected */}

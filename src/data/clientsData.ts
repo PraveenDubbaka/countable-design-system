@@ -27,8 +27,6 @@ export interface Client {
  engagements: ClientEngagement[];
  clientCountry: "ca" | "us";
  industryType?: string;
- hasQuebecPersonalInfo?: boolean;
- isUsTaxpayer?: boolean;
  groupName?: string;
  incorporationDate?: string;
  // Add New Client V3 fields
@@ -431,7 +429,6 @@ export const clientsData: Client[] = [
   clientCountry: 'us',
   groupName: 'Morrison Logistics Group',
   industryType: 'Logistics',
-  isUsTaxpayer: true,
   engagements: [
    { id: 'AUD-US-Dec312024', type: 'Audit (AUD)', periodEnd: 'Dec 31, 2024', status: 'In Progress', dateCreated: 'Jan 20, 2025 08:00 AM' },
    { id: 'AUD-HF-Dec312023', type: 'Audit (AUD)', periodEnd: 'Dec 31, 2023', status: 'Completed', dateCreated: 'Jan 15, 2024 09:00 AM' },
