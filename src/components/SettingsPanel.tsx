@@ -1782,21 +1782,22 @@ function PlaceholderContent({ title }: { title: string }) {
 
 // A member's rate is missing when it is "-" or blank (how the Teams page shows it; Edit team member saves a blank rate as "-").
 const hasRate = (m: TeamMemberRow) => !["", "-"].includes(m.hourlyRate.trim());
+// The warning under the switch and the toast when it is turned on use the same sentence.
+const ratesMissingText = (n: number) => `${n} team member${n === 1 ? " has" : "s have"} no hourly rate. Set rates in Teams so their time can be costed.`;
 
 function TimeTrackingContent({ onClose }: { onClose: () => void }) {
  const [enabled, setEnabledState] = useState(() => getEnabled());
  // The same members and rates as the Teams page: read from the same store, so a rate saved on Edit team member shows up here.
  const members = loadMembers();
  const missing = members.filter(m => !hasRate(m)).length;
- const thCls = "text-left px-2.5 py-2.5 text-xs font-semibold text-foreground uppercase tracking-wider whitespace-nowrap";
 
  useEffect(() => subscribeEnabled(setEnabledState), []);
 
  const handleToggle = (val: boolean) => {
- // It can only be turned on once every member has a rate; turning it off is always allowed.
- if (val && missing > 0) return;
  setEnabled(val);
  toast.success(val ? 'Time tracking is now ON' : 'Time tracking is now OFF');
+ // The switch is never blocked: turning it on with rates missing only adds the same warning that shows under it.
+ if (val && missing > 0) toast.warning(ratesMissingText(missing));
  };
 
  return (
@@ -1819,16 +1820,15 @@ function TimeTrackingContent({ onClose }: { onClose: () => void }) {
  by tracking individual active time and idle time. Active time is when you are actively working
  and idle time is when you are away from the engagement for longer than 15 minutes.
  </p>
- {/* Off: why it cannot be turned on yet. Already on: only a warning, the switch is left as it is. */}
- {missing > 0 && (enabled ? (
- <p className="text-sm text-amber-800 dark:text-amber-200 mt-2">Hourly rate missing for {missing} team member{missing === 1 ? '' : 's'}.</p>
- ) : (
- <p className="text-sm text-muted-foreground mt-2">Set an hourly rate for every team member to enable time tracking ({missing} missing).</p>
- ))}
+ {enabled && missing > 0 && (
+ <p className="text-sm text-amber-800 dark:text-amber-200 mt-2">
+ {ratesMissingText(missing)}{" "}
+ <Link to="/teams" onClick={onClose} className="text-sm text-link hover:underline">Go to Teams</Link>
+ </p>
+ )}
  </div>
  <Switch
  checked={enabled}
- disabled={!enabled && missing > 0}
  onCheckedChange={handleToggle}
  className="mt-0.5 shrink-0"
  />
@@ -1842,39 +1842,6 @@ function TimeTrackingContent({ onClose }: { onClose: () => void }) {
  </p>
  </div>
  )}
-
- <div className="space-y-3">
- <p className="text-sm font-medium text-foreground">Team member rates</p>
- <div className="rounded-lg border border-border overflow-auto">
- <table className="w-full text-sm">
- <thead>
- <tr className="bg-muted">
- <th className={thCls}>Name</th>
- <th className={thCls}>Title</th>
- <th className={thCls}>Hourly rate ($)</th>
- </tr>
- </thead>
- <tbody>
- {members.map(m => (
- <tr key={m.key} className="border-t border-border hover:bg-muted/10 transition-colors">
- <td className="px-2.5 py-2.5 whitespace-nowrap text-foreground">{m.name}</td>
- <td className="px-2.5 py-2.5 whitespace-nowrap text-foreground">{m.title}</td>
- <td className="px-2.5 py-2.5 whitespace-nowrap">
- {hasRate(m) ? (
- <span className="text-foreground">{m.hourlyRate}</span>
- ) : (
- <div className="flex items-center gap-3">
- <span className="text-destructive">Rate required</span>
- <Link to={`/teams/${m.key}/edit`} onClick={onClose} aria-label={`Edit ${m.name}`} className="text-sm text-link hover:underline">Edit</Link>
- </div>
- )}
- </td>
- </tr>
- ))}
- </tbody>
- </table>
- </div>
- </div>
 
  <div className="space-y-3">
  <p className="text-sm font-medium text-foreground">How it works</p>
@@ -2046,8 +2013,7 @@ function RolesContent() {
          <td className={cn("px-2.5 py-2.5 whitespace-nowrap text-foreground", off && "opacity-50")}>{r.signoffLevel}</td>
          <td className="px-2.5 py-2.5 whitespace-nowrap">
           <div className="flex items-center gap-2 h-5">
-           {/* A master row keeps its own name, so there is no custom name to show. */}
-           <span className={cn("text-foreground", off && "opacity-50")}>{locked && r.name.trim().toLowerCase() === r.signoffLevel.toLowerCase() ? "—" : r.name}</span>
+           <span className={cn("text-foreground", off && "opacity-50")}>{r.name}</span>
            {off && <Badge variant="secondary">Hidden</Badge>}
           </div>
          </td>
