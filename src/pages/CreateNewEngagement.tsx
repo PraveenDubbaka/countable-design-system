@@ -671,6 +671,17 @@ export default function CreateNewEngagement() {
     engagementType !== "" &&
     accountingStandards !== "";
 
+  // Time allocation across the whole Assigned team table: confirmed rows (a row being edited counts what is typed), recommended rows not yet
+  // confirmed and the open add row. Typing may take it over 100 while the user rebalances; the error shows and Create stays off until it is fixed.
+  const rowAlloc = (m: TeamMember) => parseFloat(m.timeAllocation) || 0;
+  const tableAlloc = Math.round((
+    teamMembers.reduce((s, m) => s + rowAlloc(pendingRow?.mode === "edit" && pendingRow.originalId === m.id ? pendingRow.draft : m), 0) +
+    recommendedPending.reduce((s, m) => s + rowAlloc(m), 0) +
+    (pendingRow?.mode === "add" ? rowAlloc(pendingRow.draft) : 0)
+  ) * 100) / 100;
+  const allocOver = tableAlloc > 100;
+  const allocText = String(tableAlloc);
+
   const isFormValid =
     clientName.trim() !== "" &&
     engagementType !== "" &&
@@ -681,12 +692,16 @@ export default function CreateNewEngagement() {
     additionalDisclosures !== "" &&
     currentYearStart.trim() !== "" &&
     currentYearEnd.trim() !== "" &&
-    teamMembers.length > 0;
+    teamMembers.length > 0 &&
+    !allocOver;
 
   // Team handlers
   const addRecommendedTeam = () => {
     const recs = getRecommendedRoles(firmRoles, engagementTypeKey(engagementType)).filter(r => !isRoleHidden(r));
-    const shares = splitAllocation(recs.length);
+    // The new rows share only what is left of the 100% (every row already in the table counts, confirmed or not); with nothing left they are added at 0.
+    const left = Math.max(0, Math.floor(100 - tableAlloc));
+    const shares = splitAllocation(recs.length, left);
+    if (recs.length > 0 && left === 0) toast.info("Time allocation is already at 100%");
     setRecommendedPending(prev => [
       ...prev,
       ...recs.map((r, i) => ({ id: uid(), role: r.name, name: "", email: "", title: "", hourlyRate: "", timeAllocation: String(shares[i]) })),
@@ -740,7 +755,6 @@ export default function CreateNewEngagement() {
   const avgRate = teamMembers.length && totalAlloc > 0
     ? (teamMembers.reduce((s, m) => s + (parseFloat(m.hourlyRate) || 0) * (parseFloat(m.timeAllocation) || 0), 0) / totalAlloc).toFixed(2)
     : "0.00";
-  const avgAlloc = totalAlloc.toFixed(0);
   const avgCost = teamMembers.reduce((s, m) => s + parseFloat(calcBudgetedCost(m.hourlyRate, m.timeAllocation)), 0).toFixed(2);
   const avgHours = teamMembers.reduce((s, m) => s + parseFloat(calcBudgetedHours(m.timeAllocation)), 0).toFixed(2);
 
@@ -1125,7 +1139,7 @@ export default function CreateNewEngagement() {
                         <td className="px-4 py-3" /><td className="px-4 py-3" /><td className="px-4 py-3" /><td className="px-4 py-3" />
                         <td className="px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Avg Engagement Rate</td>
                         <td className="px-4 py-3 text-sm font-semibold text-foreground text-right">{avgRate}</td>
-                        <td className="px-4 py-3 text-sm font-semibold text-foreground text-right">{avgAlloc}</td>
+                        <td className={`px-4 py-3 text-sm font-semibold text-right ${allocOver ? "text-destructive" : "text-foreground"}`}>{allocText}</td>
                         <td className="px-4 py-3 text-sm font-semibold text-foreground text-right">{avgCost}</td>
                         <td className="px-4 py-3 text-sm font-semibold text-foreground text-right">{avgHours}</td>
                         <td />
@@ -1133,6 +1147,7 @@ export default function CreateNewEngagement() {
                     </tfoot>
                   </table>
                 </div>
+                {allocOver && <p className="text-xs text-destructive mt-2">{`Total time allocation can't exceed 100% (currently ${allocText}%)`}</p>}
                 <div className="mt-4">
                   <button type="button" onClick={startAddMember} disabled={!!pendingRow}
                     className="inline-flex items-center gap-1.5 h-9 px-4 text-sm font-semibold rounded-[10px] bg-[#1C63A6] text-white hover:bg-[#1a5a9e] disabled:opacity-40 disabled:cursor-not-allowed transition-colors">

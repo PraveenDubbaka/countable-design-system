@@ -31,20 +31,41 @@ const ALL: EngagementType[] = [...ENGAGEMENT_TYPES];
 const mk = (id: string, name: string, defaultRate: number, signoffLevel: SignoffLevel, opts: { appliesTo?: EngagementType[]; recommendedFor?: EngagementType[] } = {}): Omit<Role, "order"> =>
   ({ id, name, defaultRate, signoffLevel, appliesTo: opts.appliesTo ?? [...ALL], recommendedFor: opts.recommendedFor ?? [], allowedTitles: [], active: true });
 
-// The four production roles first, then the firm titles.
+// The four production roles first, then the firm titles, then the roles added later (ADDED_ROLE_IDS; each starts at its master role's rate).
+// The recommended team, for every engagement type, is the twelve roles in RECOMMENDED_ROLE_IDS.
 const SEED: Role[] = ([
-  mk("role-preparer", "Preparer", 150, "Preparer"),
-  mk("role-1st-reviewer", "1st Reviewer", 275, "1st Reviewer"),
-  mk("role-2nd-reviewer", "2nd Reviewer", 400, "2nd Reviewer"),
+  mk("role-preparer", "Preparer", 150, "Preparer", { recommendedFor: [...ALL] }),
+  mk("role-1st-reviewer", "1st Reviewer", 275, "1st Reviewer", { recommendedFor: [...ALL] }),
+  mk("role-2nd-reviewer", "2nd Reviewer", 400, "2nd Reviewer", { recommendedFor: [...ALL] }),
   mk("role-admin", "Admin", 90, "Admin"),
-  mk("role-staff-auditor", "Staff Auditor", 150, "Preparer", { recommendedFor: [...ALL] }),
-  mk("role-senior-auditor", "Senior Auditor", 200, "Preparer", { recommendedFor: [...ALL] }),
-  mk("role-manager", "Manager", 275, "1st Reviewer", { recommendedFor: [...ALL] }),
+  mk("role-staff-auditor", "Staff Auditor", 150, "Preparer"),
+  mk("role-senior-auditor", "Senior Auditor", 200, "Preparer"),
+  mk("role-manager", "Manager", 275, "1st Reviewer"),
   mk("role-eqr", "Engagement Quality Reviewer", 350, "2nd Reviewer", { appliesTo: ["Audit"] }),
-  mk("role-partner", "Partner", 400, "2nd Reviewer", { recommendedFor: [...ALL] }),
+  mk("role-partner", "Partner", 400, "2nd Reviewer"),
   mk("role-admin-staff", "Admin Staff", 90, "Admin"),
-  mk("role-qc-reviewer", "Quality Control Reviewer", 350, "2nd Reviewer"),
+  mk("role-qc-reviewer", "Quality Control Reviewer", 350, "2nd Reviewer", { recommendedFor: [...ALL] }),
+  mk("role-junior-preparer", "Junior Preparer", 150, "Preparer", { recommendedFor: [...ALL] }),
+  mk("role-senior-preparer", "Senior Preparer", 150, "Preparer", { recommendedFor: [...ALL] }),
+  mk("role-3rd-reviewer", "3rd Reviewer", 400, "2nd Reviewer", { recommendedFor: [...ALL] }),
+  mk("role-4th-reviewer", "4th Reviewer", 400, "2nd Reviewer", { recommendedFor: [...ALL] }),
+  mk("role-tax-reviewer-1", "Tax Reviewer 1", 400, "2nd Reviewer", { recommendedFor: [...ALL] }),
+  mk("role-tax-reviewer-2", "Tax Reviewer 2", 400, "2nd Reviewer", { recommendedFor: [...ALL] }),
+  mk("role-admin-1", "Admin 1", 90, "Admin", { recommendedFor: [...ALL] }),
+  mk("role-admin-2", "Admin 2", 90, "Admin", { recommendedFor: [...ALL] }),
 ] as Omit<Role, "order">[]).map((r, i) => ({ ...r, order: i + 1 }));
+
+// What the seed gained after roles were first saved. A browser with saved roles gets the missing roles appended and the recommended team
+// set again (withSeedUpdates). A saved role is matched by id or by name and is never replaced, renamed or moved.
+const ADDED_ROLE_IDS = ["role-junior-preparer", "role-senior-preparer", "role-3rd-reviewer", "role-4th-reviewer", "role-tax-reviewer-1", "role-tax-reviewer-2", "role-admin-1", "role-admin-2"];
+// The recommended team in the order Add Recommended lists it (every engagement type).
+const RECOMMENDED_ROLE_IDS = ["role-preparer", "role-junior-preparer", "role-senior-preparer", "role-1st-reviewer", "role-2nd-reviewer", "role-3rd-reviewer", "role-4th-reviewer", "role-qc-reviewer", "role-tax-reviewer-1", "role-tax-reviewer-2", "role-admin-1", "role-admin-2"];
+// Seeded titles that used to be recommended and no longer are (they stay as roles).
+const UNRECOMMENDED_ROLE_IDS = ["role-staff-auditor", "role-senior-auditor", "role-manager", "role-partner"];
+const SEED_NAMES: Record<string, string> = Object.fromEntries(SEED.map(s => [s.id, s.name]));
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const isSeeded = (r: Role, id: string) => r.id === id || sameName(r.name, SEED_NAMES[id]);
+const recommendedRank = (r: Role) => RECOMMENDED_ROLE_IDS.findIndex(id => isSeeded(r, id));
 
 // Sorted by order, then renumbered. The locked roles are always 1-4 in their fixed order (wherever saved data had them);
 // every other role follows in its existing relative order.
@@ -108,15 +129,30 @@ const migrateEqrOrder = (list: Role[]): Role[] => {
   return moved;
 };
 
+// Brings saved roles up to date with the seed, on every read: the roles the seed gained are appended last (a saved role with the same id or
+// name counts as already there) and the recommended team is set (the twelve roles for every type they apply to, the four retired titles for none).
+// Nothing the firm saved is removed, renamed, hidden or moved; the result is kept with the next change.
+const withSeedUpdates = (list: Role[]): Role[] => {
+  const next = normalise(list);
+  SEED.filter(s => ADDED_ROLE_IDS.includes(s.id)).forEach(seed => {
+    if (!next.some(r => isSeeded(r, seed.id))) next.push({ ...seed, order: next.length + 1 });
+  });
+  return normalise(next.map(r => {
+    if (RECOMMENDED_ROLE_IDS.some(id => isSeeded(r, id))) return { ...r, recommendedFor: ALL.filter(t => r.appliesTo.includes(t)) };
+    if (UNRECOMMENDED_ROLE_IDS.some(id => isSeeded(r, id))) return { ...r, recommendedFor: [] };
+    return r;
+  }));
+};
+
 const read = (): Role[] => {
   try {
     const raw = localStorage.getItem(ROLES_KEY);
     const parsed: unknown = raw ? JSON.parse(raw) : null;
     if (Array.isArray(parsed) && parsed.length) {
       const ok = parsed.filter((r): r is Record<string, unknown> => !!r && typeof r.id === "string" && typeof r.name === "string");
-      if (ok.length && ok.some(r => !("signoffLevel" in r))) { try { localStorage.setItem(ORDER_MIGRATED_KEY, "1"); } catch { /* ignore */ } return normalise(migrate(ok)); }
+      if (ok.length && ok.some(r => !("signoffLevel" in r))) { try { localStorage.setItem(ORDER_MIGRATED_KEY, "1"); } catch { /* ignore */ } return withSeedUpdates(migrate(ok)); }
       if (ok.length) {
-        return migrateEqrOrder(normalise(ok.map((r, i) => {
+        return migrateEqrOrder(withSeedUpdates(ok.map((r, i) => {
           const applies = types(r.appliesTo);
           return {
             id: String(r.id), name: String(r.name),
@@ -169,9 +205,13 @@ export const engagementTypeKey = (label: string | undefined | null): EngagementT
 // Active roles in store order; with a type, only those that apply to it.
 export const getActiveRoles = (roleList: Role[] = roles, type?: EngagementType | null) =>
   roleList.filter(r => r.active && (!type || r.appliesTo.includes(type)));
-// Active roles recommended for the type, in store order.
-export const getRecommendedRoles = (roleList: Role[] = roles, type?: EngagementType | null) =>
-  type ? roleList.filter(r => r.active && r.appliesTo.includes(type) && r.recommendedFor.includes(type)) : [];
+// Active roles recommended for the type, in the recommended order (RECOMMENDED_ROLE_IDS, not store order: the four production roles are always
+// first in the store); any other recommended role follows in store order.
+export const getRecommendedRoles = (roleList: Role[] = roles, type?: EngagementType | null) => {
+  if (!type) return [];
+  const rank = (r: Role) => { const i = recommendedRank(r); return i < 0 ? RECOMMENDED_ROLE_IDS.length : i; };
+  return roleList.filter(r => r.active && r.appliesTo.includes(type) && r.recommendedFor.includes(type)).sort((a, b) => rank(a) - rank(b));
+};
 // A hidden role is not offered for new teams. A role deactivated before Hide existed (active false) counts as hidden, so it can be shown again.
 export const isRoleHidden = (r: Role) => r.hidden === true || !r.active;
 // The role a team member holds (matched on name, active or not), for sign-off levels.
@@ -222,17 +262,13 @@ export const moveRole = (id: string, toPosition: number) => {
 
 export const deleteRole = (id: string) => { if (!isLockedRole(id)) commit(roles.filter(r => r.id !== id)); };
 
-// Splits 100% across `count` recommended rows (given in store order, junior first): more for junior roles.
-// The first four get 35/30/20/10, any further rows share the remaining 5, then everything is normalised to a whole-number total of 100.
-export const splitAllocation = (count: number): number[] => {
-  if (count <= 0) return [];
-  const base = [35, 30, 20, 10];
-  const extras = Math.max(0, count - base.length);
-  const weights = Array.from({ length: count }, (_, i) => (i < base.length ? base[i] : 5 / extras));
-  const total = weights.reduce((a, b) => a + b, 0);
-  const exact = weights.map(w => (w / total) * 100);
-  const floors = exact.map(Math.floor);
-  let left = 100 - floors.reduce((a, b) => a + b, 0);
-  exact.map((v, i) => ({ i, frac: v - floors[i] })).sort((a, b) => b.frac - a.frac).forEach(({ i }) => { if (left > 0) { floors[i] += 1; left -= 1; } });
-  return floors;
+// Splits `budget` percent (100 by default) evenly across `count` rows: whole numbers, the remainder going to the first rows,
+// so the shares always add up to exactly the budget (a fractional budget is rounded down; nothing or less than 1 left gives all zeros).
+export const splitAllocation = (count: number, budget = 100): number[] => {
+  const n = Math.floor(count);
+  if (!(n > 0)) return [];
+  const total = Number.isFinite(budget) ? Math.max(0, Math.floor(budget)) : 0;
+  const base = Math.floor(total / n);
+  const extra = total - base * n;
+  return Array.from({ length: n }, (_, i) => base + (i < extra ? 1 : 0));
 };
