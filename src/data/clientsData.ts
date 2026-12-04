@@ -76,6 +76,12 @@ export const clientsData: Client[] = [
   engagements: [
    { id: 'AUD-NPM-Dec312025', type: 'Audit (AUD)', periodEnd: 'Dec 31, 2025', status: 'In Progress', hasRF: false, dateCreated: 'Jul 27, 2026 09:00 AM' },
   ],
+  people: [
+   { id: 'P1', firstName: 'Northline', lastName: 'Demo', name: 'Northline Demo', title: 'Controller', roles: ['Primary contact'], email: 'demo@northlineprecision.ca', phone: '(905) 555-0142', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P2', firstName: 'Kavita', lastName: 'Menon', name: 'Kavita Menon', title: 'VP Finance', roles: ['Signing officer'], email: 'kavita@northlineprecision.ca', phone: '(905) 555-0143', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P3', firstName: 'Owen', lastName: 'Bradley', name: 'Owen Bradley', title: 'Plant Accountant', roles: [], email: 'owen@northlineprecision.ca', phone: '(905) 555-0147', userType: 'internal', access: 'user', portalAccess: false },
+   { id: 'P4', firstName: 'Helena', lastName: 'Voss', name: 'Helena Voss', title: 'Bookkeeper', roles: [], email: 'helena@northlineprecision.ca', phone: '(905) 555-0151', userType: 'external', access: 'user', portalAccess: false },
+  ],
  },
  {
   id: 'CR001',
@@ -102,6 +108,11 @@ export const clientsData: Client[] = [
    { id: 'COM-CRT-Dec312022', type: 'Compilation (COM)', periodEnd: 'Dec 31, 2022', status: 'Archived', dateCreated: 'Feb 01, 2023 08:30 AM' },
    { id: 'COM-CRT-Dec312021', type: 'Compilation (COM)', periodEnd: 'Dec 31, 2021', status: 'Archived', dateCreated: 'Mar 12, 2022 10:15 AM' },
   ],
+  people: [
+   { id: 'P1', firstName: 'Cr', lastName: 'Tickets', name: 'Cr Tickets', title: 'Finance Manager', roles: ['Primary contact'], email: 'crtick@yopmail.com', phone: '(416) 555-0112', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P2', firstName: 'Chris', lastName: 'Roberts', name: 'Chris Roberts', title: 'Controller', roles: ['Signing officer'], email: 'chris.roberts@yopmail.com', phone: '(416) 555-0113', userType: 'internal', access: 'user', portalAccess: false },
+   { id: 'P3', firstName: 'Dana', lastName: 'Whitfield', name: 'Dana Whitfield', title: 'Box Office Accountant', roles: [], email: 'dana.whitfield@yopmail.com', phone: '(416) 555-0114', userType: 'external', access: 'user', portalAccess: false },
+  ],
  },
  {
   id: 'CR002',
@@ -124,6 +135,10 @@ export const clientsData: Client[] = [
   engagements: [
    { id: 'COM-CSV-Dec312024', type: 'Compilation (COM)', periodEnd: 'Dec 31, 2024', status: 'In Progress', dateCreated: 'Dec 20, 2024 02:00 PM' },
    { id: 'COM-CSV-Dec312023', type: 'Compilation (COM)', periodEnd: 'Dec 31, 2023', status: 'Archived', dateCreated: 'Jan 05, 2024 09:45 AM' },
+  ],
+  people: [
+   { id: 'P1', firstName: 'Automation', lastName: 'Team', name: 'Automation Team', title: 'Operations Lead', roles: ['Primary contact'], email: 'csvclient41@yopmail.com', phone: '(416) 555-0121', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P2', firstName: 'Amanda', lastName: 'Chen', name: 'Amanda Chen', title: 'Finance Manager', roles: ['Signing officer'], email: 'amanda.chen@yopmail.com', phone: '(416) 555-0122', userType: 'internal', access: 'user', portalAccess: false },
   ],
  },
  {
@@ -149,6 +164,12 @@ export const clientsData: Client[] = [
    { id: 'AUD-S41-Mar312024', type: 'Audit (AUD)', periodEnd: 'Mar 31, 2024', status: 'Completed', dateCreated: 'Apr 08, 2024 09:30 AM' },
    { id: 'AUD-S41-Mar312023', type: 'Audit (AUD)', periodEnd: 'Mar 31, 2023', status: 'Archived', dateCreated: 'Apr 05, 2023 11:00 AM' },
    { id: 'COM-S41-Dec312022', type: 'Compilation (COM)', periodEnd: 'Dec 31, 2022', status: 'Archived', dateCreated: 'Jan 20, 2023 08:00 AM' },
+  ],
+  people: [
+   { id: 'P1', firstName: 'Automation', lastName: 'Team', name: 'Automation Team', title: 'Engineering Manager', roles: ['Primary contact'], email: 'source41@yopmail.com', phone: '(416) 555-0134', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P2', firstName: 'Sarah', lastName: 'Mitchell', name: 'Sarah Mitchell', title: 'Chief Financial Officer', roles: ['Signing officer'], email: 'sarah.mitchell@yopmail.com', phone: '(416) 555-0135', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P3', firstName: 'Jason', lastName: 'Park', name: 'Jason Park', title: 'Accounting Analyst', roles: [], email: 'jason.park@yopmail.com', phone: '(416) 555-0136', userType: 'internal', access: 'user', portalAccess: false },
+   { id: 'P4', firstName: 'Linda', lastName: 'Okoro', name: 'Linda Okoro', title: 'Tax Advisor', roles: [], email: 'linda.okoro@yopmail.com', phone: '(416) 555-0137', userType: 'external', access: 'user', portalAccess: false },
   ],
  },
  {
@@ -178,6 +199,11 @@ export const clientsData: Client[] = [
    { id: 'COM-XV-Jun302020', type: 'Compilation (COM)', periodEnd: 'Jun 30, 2020', status: 'Archived', dateCreated: 'Jul 04, 2020 08:00 AM' },
    { id: 'COM-XV-Jun302019', type: 'Compilation (COM)', periodEnd: 'Jun 30, 2019', status: 'Archived', dateCreated: 'Jul 02, 2019 08:00 AM' },
   ],
+  people: [
+   { id: 'P1', firstName: 'Xero', lastName: 'Vizhen', name: 'Xero Vizhen', title: 'Managing Consultant', roles: ['Primary contact'], email: 'xerov@yopmail.com', phone: '(604) 555-0141', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P2', firstName: 'Victor', lastName: 'Zhang', name: 'Victor Zhang', title: 'Finance Director', roles: ['Signing officer'], email: 'victor.zhang@yopmail.com', phone: '(604) 555-0142', userType: 'internal', access: 'user', portalAccess: false },
+   { id: 'P3', firstName: 'Amrit', lastName: 'Gill', name: 'Amrit Gill', title: 'Bookkeeper', roles: [], email: 'amrit.gill@yopmail.com', phone: '(604) 555-0143', userType: 'external', access: 'user', portalAccess: false },
+  ],
  },
  {
   id: 'CR005',
@@ -202,6 +228,11 @@ export const clientsData: Client[] = [
    { id: 'AUD-FST-Dec312023', type: 'Audit (AUD)', periodEnd: 'Dec 31, 2023', status: 'Completed', dateCreated: 'Jan 18, 2024 09:00 AM' },
    { id: 'AUD-FST-Dec312022', type: 'Audit (AUD)', periodEnd: 'Dec 31, 2022', status: 'Archived', dateCreated: 'Jan 15, 2023 10:00 AM' },
   ],
+  people: [
+   { id: 'P1', firstName: 'Fs', lastName: 'Temps', name: 'Fs Temps', title: 'Operations Manager', roles: ['Primary contact'], email: 'fst@yopmail.com', phone: '(604) 555-0198', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P2', firstName: 'Frank', lastName: 'Summers', name: 'Frank Summers', title: 'Chief Compliance Officer', roles: ['Signing officer'], email: 'frank.summers@yopmail.com', phone: '(604) 555-0199', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P3', firstName: 'Gwen', lastName: 'Tanaka', name: 'Gwen Tanaka', title: 'Staff Accountant', roles: [], email: 'gwen.tanaka@yopmail.com', phone: '(604) 555-0197', userType: 'internal', access: 'user', portalAccess: false },
+  ],
  },
  {
   id: 'CR006',
@@ -223,6 +254,10 @@ export const clientsData: Client[] = [
   industryType: 'Logistics',
   engagements: [
    { id: 'COM-CON-Dec312024', type: 'Compilation (COM)', periodEnd: 'Dec 31, 2024', status: 'In Progress', dateCreated: 'Jan 21, 2026 09:00 AM' },
+  ],
+  people: [
+   { id: 'P1', firstName: 'Test', lastName: 'Toc', name: 'Test Toc', title: 'Logistics Controller', roles: ['Primary contact'], email: 'toc@yopmail.com', phone: '(905) 555-0161', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P2', firstName: 'Thomas', lastName: 'Chen', name: 'Thomas Chen', title: 'Finance Manager', roles: ['Signing officer'], email: 'thomas.chen@yopmail.com', phone: '(905) 555-0162', userType: 'internal', access: 'user', portalAccess: false },
   ],
  },
  {
@@ -246,6 +281,11 @@ export const clientsData: Client[] = [
   engagements: [
    { id: 'COM-UAT-Dec312024', type: 'Compilation (COM)', periodEnd: 'Dec 31, 2024', status: 'In Progress', dateCreated: 'Dec 15, 2024 01:00 PM' },
    { id: 'COM-UAT-Dec312023', type: 'Compilation (COM)', periodEnd: 'Dec 31, 2023', status: 'Archived', dateCreated: 'Dec 10, 2023 10:00 AM' },
+  ],
+  people: [
+   { id: 'P1', firstName: 'Uat', lastName: 'Test', name: 'Uat Test', title: 'QA Manager', roles: ['Primary contact'], email: 'uat41test@yopmail.com', phone: '(647) 555-0171', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P2', firstName: 'Uma', lastName: 'Thakkar', name: 'Uma Thakkar', title: 'Finance Lead', roles: ['Signing officer'], email: 'uma.thakkar@yopmail.com', phone: '(647) 555-0172', userType: 'internal', access: 'user', portalAccess: false },
+   { id: 'P3', firstName: 'Neil', lastName: 'Fernandes', name: 'Neil Fernandes', title: 'Payroll Specialist', roles: [], email: 'neil.fernandes@yopmail.com', phone: '(647) 555-0173', userType: 'external', access: 'user', portalAccess: false },
   ],
  },
  {
@@ -274,6 +314,11 @@ export const clientsData: Client[] = [
    { id: 'COM-GIG-Dec312024', type: 'Compilation (COM)', periodEnd: 'Dec 31, 2024', status: 'Archived', dateCreated: 'Mar 10, 2026 02:49 PM' },
    { id: 'COM-GIG-Jun302021', type: 'Compilation (COM)', periodEnd: 'Jun 30, 2021', status: 'Archived', dateCreated: 'Aug 12, 2025 10:12 AM' },
   ],
+  people: [
+   { id: 'P1', firstName: 'Falah', lastName: 'Naeem', name: 'Falah Naeem', title: 'Owner', roles: ['Primary contact', 'Signing officer'], email: 'falah@gigglegoods.com', phone: '(416) 555-0166', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P2', firstName: 'Priya', lastName: 'Nair', name: 'Priya Nair', title: 'Operations Manager', roles: [], email: 'priya@gigglegoods.com', phone: '(416) 555-0167', userType: 'internal', access: 'user', portalAccess: false },
+   { id: 'P3', firstName: 'Marcus', lastName: 'Dube', name: 'Marcus Dube', title: 'Bookkeeper', roles: [], email: 'marcus@gigglegoods.com', phone: '(416) 555-0168', userType: 'external', access: 'user', portalAccess: false },
+  ],
  },
  {
   id: 'AP001',
@@ -298,6 +343,12 @@ export const clientsData: Client[] = [
    { id: 'AUD-AYP-Dec312024', type: 'Audit (AUD)', periodEnd: 'Dec 31, 2024', status: 'Completed', dateCreated: 'Jan 28, 2025 09:00 AM' },
    { id: 'AUD-AYP-Dec312023', type: 'Audit (AUD)', periodEnd: 'Dec 31, 2023', status: 'Archived', dateCreated: 'Jan 25, 2024 08:00 AM' },
   ],
+  people: [
+   { id: 'P1', firstName: 'Ayasha', lastName: 'Patel', name: 'Ayasha Patel', title: 'Physician & Owner', roles: ['Primary contact', 'Signing officer'], email: 'ayasha@ayashapractice.com', phone: '(905) 555-0173', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P2', firstName: 'Rohan', lastName: 'Desai', name: 'Rohan Desai', title: 'Practice Manager', roles: [], email: 'rohan@ayashapractice.com', phone: '(905) 555-0174', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P3', firstName: 'Sandra', lastName: 'Kowalski', name: 'Sandra Kowalski', title: 'Billing Coordinator', roles: [], email: 'sandra@ayashapractice.com', phone: '(905) 555-0175', userType: 'internal', access: 'user', portalAccess: false },
+   { id: 'P4', firstName: 'Ming', lastName: 'Wu', name: 'Ming Wu', title: 'Outsourced Accountant', roles: [], email: 'ming@ayashapractice.com', phone: '(905) 555-0176', userType: 'external', access: 'user', portalAccess: false },
+  ],
  },
  {
   id: 'MC001',
@@ -321,6 +372,11 @@ export const clientsData: Client[] = [
    { id: 'COM-MON-Sep302025', type: 'Compilation (COM)', periodEnd: 'Sep 30, 2025', status: 'In Progress', dateCreated: 'Oct 15, 2025 11:00 AM' },
    { id: 'COM-MON-Sep302024', type: 'Compilation (COM)', periodEnd: 'Sep 30, 2024', status: 'In Progress', hasRF: true, dateCreated: 'Oct 12, 2024 10:00 AM' },
    { id: 'COM-MON-Sep302023', type: 'Compilation (COM)', periodEnd: 'Sep 30, 2023', status: 'Archived', dateCreated: 'Oct 10, 2023 09:00 AM' },
+  ],
+  people: [
+   { id: 'P1', firstName: 'Marco', lastName: 'Moncayo', name: 'Marco Moncayo', title: 'President', roles: ['Primary contact', 'Signing officer'], email: 'marco@moncayo.com', phone: '(647) 555-0229', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P2', firstName: 'Isabel', lastName: 'Reyes', name: 'Isabel Reyes', title: 'Property Manager', roles: [], email: 'isabel@moncayo.com', phone: '(647) 555-0230', userType: 'internal', access: 'user', portalAccess: false },
+   { id: 'P3', firstName: 'Tyler', lastName: 'Brandt', name: 'Tyler Brandt', title: 'Accounts Receivable Clerk', roles: [], email: 'tyler@moncayo.com', phone: '(647) 555-0231', userType: 'internal', access: 'user', portalAccess: false },
   ],
  },
  {
@@ -349,6 +405,12 @@ export const clientsData: Client[] = [
    { id: 'COM-CON-Dec312024', type: 'Compilation (COM)', periodEnd: 'Dec 31, 2024', status: 'In Progress', dateCreated: 'Jan 21, 2026 09:00 AM' },
    { id: 'AUD-SL-Mar312023', type: 'Audit (AUD)', periodEnd: 'Mar 31, 2023', status: 'Completed', dateCreated: 'Apr 05, 2023 10:00 AM' },
   ],
+  people: [
+   { id: 'P1', firstName: 'Robert', lastName: 'Morrison', name: 'Robert Morrison', title: 'Chief Executive Officer', roles: ['Primary contact', 'Signing officer'], email: 'robert.morrison@shippingline.com', phone: '(416) 555-0101', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P2', firstName: 'Elaine', lastName: 'Dufresne', name: 'Elaine Dufresne', title: 'Chief Financial Officer', roles: ['Signing officer'], email: 'elaine.dufresne@shippingline.com', phone: '(416) 555-0102', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P3', firstName: 'Kwame', lastName: 'Mensah', name: 'Kwame Mensah', title: 'Fleet Accounting Supervisor', roles: [], email: 'kwame.mensah@shippingline.com', phone: '(416) 555-0103', userType: 'internal', access: 'user', portalAccess: false },
+   { id: 'P4', firstName: 'Carla', lastName: 'Benedetti', name: 'Carla Benedetti', title: 'Tax Advisor', roles: [], email: 'carla.benedetti@shippingline.com', phone: '(416) 555-0104', userType: 'external', access: 'user', portalAccess: false },
+  ],
  },
  {
   id: 'HF001',
@@ -374,6 +436,11 @@ export const clientsData: Client[] = [
    { id: 'AUD-US-Dec312024', type: 'Audit (AUD)', periodEnd: 'Dec 31, 2024', status: 'In Progress', dateCreated: 'Jan 20, 2025 08:00 AM' },
    { id: 'AUD-HF-Dec312023', type: 'Audit (AUD)', periodEnd: 'Dec 31, 2023', status: 'Completed', dateCreated: 'Jan 15, 2024 09:00 AM' },
   ],
+  people: [
+   { id: 'P1', firstName: 'Dan', lastName: 'Morrison', name: 'Dan Morrison', title: 'President', roles: ['Primary contact', 'Signing officer'], email: 'dan@harborfreight.com', phone: '(310) 555-0188', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P2', firstName: 'Jennifer', lastName: 'Alvarez', name: 'Jennifer Alvarez', title: 'Controller', roles: ['Signing officer'], email: 'jennifer@harborfreight.com', phone: '(310) 555-0189', userType: 'internal', access: 'user', portalAccess: false },
+   { id: 'P3', firstName: 'Brandon', lastName: 'Cole', name: 'Brandon Cole', title: 'Accounts Payable Specialist', roles: [], email: 'brandon@harborfreight.com', phone: '(310) 555-0190', userType: 'internal', access: 'user', portalAccess: false },
+  ],
  },
  {
   id: 'QB001',
@@ -398,6 +465,10 @@ export const clientsData: Client[] = [
    { id: 'COM-QB-Dec312024', type: 'Compilation (COM)', periodEnd: 'Dec 31, 2024', status: 'In Progress', dateCreated: 'Jan 13, 2026 01:36 AM' },
    { id: 'COM-QB-Jan142026', type: 'Compilation (COM)', periodEnd: 'Jan 14, 2026', status: 'New', dateCreated: 'Jan 13, 2026 04:36 AM' },
   ],
+  people: [
+   { id: 'P1', firstName: 'Quickbooks', lastName: 'Admin', name: 'Quickbooks Admin', title: 'Systems Administrator', roles: ['Primary contact'], email: 'qb@qb40.com', phone: '(604) 555-0181', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P2', firstName: 'Quinn', lastName: 'Bremer', name: 'Quinn Bremer', title: 'Finance Manager', roles: ['Signing officer'], email: 'quinn.bremer@qb40.com', phone: '(604) 555-0182', userType: 'internal', access: 'user', portalAccess: false },
+  ],
  },
  {
   id: 'TF001',
@@ -420,6 +491,11 @@ export const clientsData: Client[] = [
   engagements: [
    { id: 'COM-TOF-Mar312025', type: 'Compilation (COM)', periodEnd: 'Mar 31, 2025', status: 'In Progress', dateCreated: 'Apr 20, 2025 09:00 AM' },
    { id: 'COM-TOF-Mar312024', type: 'Compilation (COM)', periodEnd: 'Mar 31, 2024', status: 'Archived', dateCreated: 'Apr 18, 2024 10:00 AM' },
+  ],
+  people: [
+   { id: 'P1', firstName: 'Tom', lastName: 'Fischer', name: 'Tom Fischer', title: 'Owner & General Manager', roles: ['Primary contact', 'Signing officer'], email: 'tom@tofinofisheries.ca', phone: '(250) 555-0145', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P2', firstName: 'Leah', lastName: 'Hartwell', name: 'Leah Hartwell', title: 'Office Manager', roles: [], email: 'leah@tofinofisheries.ca', phone: '(250) 555-0146', userType: 'internal', access: 'user', portalAccess: false },
+   { id: 'P3', firstName: 'Wayne', lastName: 'Sutherland', name: 'Wayne Sutherland', title: 'Bookkeeper', roles: [], email: 'wayne@tofinofisheries.ca', phone: '(250) 555-0147', userType: 'external', access: 'user', portalAccess: false },
   ],
  },
  {
@@ -445,6 +521,12 @@ export const clientsData: Client[] = [
    { id: 'AUD-RIV-Jun302024', type: 'Audit (AUD)', periodEnd: 'Jun 30, 2024', status: 'Completed', dateCreated: 'Jul 08, 2024 10:00 AM' },
    { id: 'AUD-RIV-Jun302023', type: 'Audit (AUD)', periodEnd: 'Jun 30, 2023', status: 'Archived', dateCreated: 'Jul 05, 2023 09:00 AM' },
   ],
+  people: [
+   { id: 'P1', firstName: 'Renata', lastName: 'Vasquez', name: 'Renata Vasquez', title: 'Chief Executive Officer', roles: ['Primary contact', 'Signing officer'], email: 'renata@rivierawellness.com', phone: '(514) 555-0217', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P2', firstName: 'Julien', lastName: 'Tremblay', name: 'Julien Tremblay', title: 'Finance Director', roles: [], email: 'julien@rivierawellness.com', phone: '(514) 555-0218', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P3', firstName: 'Amelie', lastName: 'Roy', name: 'Amelie Roy', title: 'Payroll Coordinator', roles: [], email: 'amelie@rivierawellness.com', phone: '(514) 555-0219', userType: 'internal', access: 'user', portalAccess: false },
+   { id: 'P4', firstName: 'Hassan', lastName: 'Karim', name: 'Hassan Karim', title: 'Tax Consultant', roles: [], email: 'hassan@rivierawellness.com', phone: '(514) 555-0220', userType: 'external', access: 'user', portalAccess: false },
+  ],
  },
  {
   id: 'PT001',
@@ -468,6 +550,11 @@ export const clientsData: Client[] = [
    { id: 'AUD-PIN-Dec312025', type: 'Audit (AUD)', periodEnd: 'Dec 31, 2025', status: 'New', dateCreated: 'Jan 05, 2026 08:00 AM' },
    { id: 'AUD-PIN-Dec312024', type: 'Audit (AUD)', periodEnd: 'Dec 31, 2024', status: 'In Progress', dateCreated: 'Jan 03, 2025 09:00 AM' },
   ],
+  people: [
+   { id: 'P1', firstName: 'Peter', lastName: 'Tang', name: 'Peter Tang', title: 'Founder & CEO', roles: ['Primary contact', 'Signing officer'], email: 'peter@pinnacletech.io', phone: '(778) 555-0264', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P2', firstName: 'Sofia', lastName: 'Lindqvist', name: 'Sofia Lindqvist', title: 'Head of Finance', roles: [], email: 'sofia@pinnacletech.io', phone: '(778) 555-0265', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P3', firstName: 'Arjun', lastName: 'Mehta', name: 'Arjun Mehta', title: 'Accounting Associate', roles: [], email: 'arjun@pinnacletech.io', phone: '(778) 555-0266', userType: 'internal', access: 'user', portalAccess: false },
+  ],
  },
  {
   id: 'NV001',
@@ -489,6 +576,10 @@ export const clientsData: Client[] = [
   industryType: 'Real Estate',
   engagements: [
    { id: 'AUD-NVP-Dec312024', type: 'Audit (AUD)', periodEnd: 'Dec 31, 2024', status: 'In Progress', dateCreated: 'Feb 14, 2025 02:00 PM' },
+  ],
+  people: [
+   { id: 'P1', firstName: 'Nancy', lastName: 'Varga', name: 'Nancy Varga', title: 'Property Controller', roles: ['Primary contact'], email: 'nancy@northviewprop.ca', phone: '(613) 555-0309', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P2', firstName: 'Ethan', lastName: 'Caldwell', name: 'Ethan Caldwell', title: 'Managing Partner', roles: ['Signing officer'], email: 'ethan@northviewprop.ca', phone: '(613) 555-0310', userType: 'internal', access: 'admin', portalAccess: false },
   ],
  },
  {
@@ -512,6 +603,11 @@ export const clientsData: Client[] = [
   engagements: [
    { id: 'COM-BOR-Jun302025', type: 'Compilation (COM)', periodEnd: 'Jun 30, 2025', status: 'In Progress', dateCreated: 'Jul 20, 2025 10:30 AM' },
    { id: 'COM-BOR-Jun302024', type: 'Compilation (COM)', periodEnd: 'Jun 30, 2024', status: 'Completed', dateCreated: 'Jul 18, 2024 09:30 AM' },
+  ],
+  people: [
+   { id: 'P1', firstName: 'Boris', lastName: 'Kelman', name: 'Boris Kelman', title: 'Owner', roles: ['Primary contact', 'Signing officer'], email: 'boris@borealiskitchen.ca', phone: '(780) 555-0342', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P2', firstName: 'Camille', lastName: 'Fontaine', name: 'Camille Fontaine', title: 'Catering Operations Manager', roles: [], email: 'camille@borealiskitchen.ca', phone: '(780) 555-0343', userType: 'internal', access: 'user', portalAccess: false },
+   { id: 'P3', firstName: 'Dev', lastName: 'Patel', name: 'Dev Patel', title: 'Bookkeeper', roles: [], email: 'dev@borealiskitchen.ca', phone: '(780) 555-0344', userType: 'external', access: 'user', portalAccess: false },
   ],
  },
  {
@@ -537,6 +633,11 @@ export const clientsData: Client[] = [
    { id: 'AUD-EVG-Mar312025', type: 'Audit (AUD)', periodEnd: 'Mar 31, 2025', status: 'Completed', dateCreated: 'Apr 01, 2025 09:00 AM' },
    { id: 'AUD-EVG-Mar312024', type: 'Audit (AUD)', periodEnd: 'Mar 31, 2024', status: 'Archived', dateCreated: 'Mar 28, 2024 10:00 AM' },
   ],
+  people: [
+   { id: 'P1', firstName: 'Elena', lastName: 'Larson', name: 'Elena Larson', title: 'Chief Operating Officer', roles: ['Primary contact', 'Signing officer'], email: 'elena@evergreenlabs.com', phone: '(604) 555-0412', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P2', firstName: 'Victor', lastName: 'Almeida', name: 'Victor Almeida', title: 'Finance Manager', roles: [], email: 'victor@evergreenlabs.com', phone: '(604) 555-0413', userType: 'internal', access: 'user', portalAccess: false },
+   { id: 'P3', firstName: 'Hannah', lastName: 'Brooks', name: 'Hannah Brooks', title: 'Lab Operations Accountant', roles: [], email: 'hannah@evergreenlabs.com', phone: '(604) 555-0414', userType: 'internal', access: 'user', portalAccess: false },
+  ],
  },
  {
   id: 'MH001',
@@ -558,6 +659,10 @@ export const clientsData: Client[] = [
   industryType: 'Agriculture',
   engagements: [
    { id: 'COM-MHF-Dec312024', type: 'Compilation (COM)', periodEnd: 'Dec 31, 2024', status: 'In Progress', dateCreated: 'Jan 10, 2025 08:00 AM' },
+  ],
+  people: [
+   { id: 'P1', firstName: 'Margaret', lastName: 'Hill', name: 'Margaret Hill', title: 'Owner', roles: ['Primary contact', 'Signing officer'], email: 'margaret@maplehillfarms.ca', phone: '(519) 555-0489', userType: 'internal', access: 'admin', portalAccess: false },
+   { id: 'P2', firstName: 'George', lastName: 'Hill', name: 'George Hill', title: 'Farm Manager', roles: [], email: 'george@maplehillfarms.ca', phone: '(519) 555-0490', userType: 'internal', access: 'user', portalAccess: false },
   ],
  },
 ];
@@ -586,7 +691,14 @@ export function saveClientGroups(groups: string[]): void {
 export function loadClients(): Client[] {
  try {
   const raw = localStorage.getItem(CLIENTS_KEY);
-  if (raw) return JSON.parse(raw);
+  if (raw) {
+   // A stored copy of a built-in client that has no team yet (saved before the built-ins had one) gets the built-in team; a stored team is never replaced
+   return (JSON.parse(raw) as Client[]).map(c => {
+    if (c.people && c.people.length > 0) return c;
+    const seed = clientsData.find(s => s.id === c.id);
+    return seed?.people ? { ...c, people: seed.people } : c;
+   });
+  }
  } catch {}
  return clientsData;
 }
