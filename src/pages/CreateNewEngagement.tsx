@@ -232,18 +232,13 @@ type PendingRow =
   | { mode: "add"; draft: TeamMember }
   | { mode: "edit"; originalId: string; draft: TeamMember };
 
-function calcBudgetedCost(hourlyRate: string, timeAllocation: string) {
-  return ((parseFloat(hourlyRate) || 0) * ((parseFloat(timeAllocation) || 0) / 100)).toFixed(2);
-}
-
-function calcBudgetedHours(timeAllocation: string) {
-  return (((parseFloat(timeAllocation) || 0) / 100)).toFixed(2);
-}
+// Budgeted Cost ($) and Budgeted Hours (H) of one row, already formatted ("—" when they cannot be worked out); the page computes them from the whole table and the Budget ($)
+type Budgeted = { cost: string; hours: string };
 
 const TeamMemberViewRow = ({
-  member, checked, onCheck, onEdit, onDelete,
+  member, budgeted, checked, onCheck, onEdit, onDelete,
 }: {
-  member: TeamMember; checked: boolean; onCheck: () => void; onEdit: () => void; onDelete: () => void;
+  member: TeamMember; budgeted: Budgeted; checked: boolean; onCheck: () => void; onEdit: () => void; onDelete: () => void;
 }) => (
   <tr className="hover:bg-muted/40 transition-colors border-b border-border/40">
     <td className="px-4 py-3 w-10"><Checkbox checked={checked} onCheckedChange={onCheck} /></td>
@@ -253,8 +248,8 @@ const TeamMemberViewRow = ({
     <td className="px-4 py-3 text-sm text-muted-foreground whitespace-nowrap">{member.title}</td>
     <td className="px-4 py-3 text-sm text-right text-foreground">{parseFloat(member.hourlyRate || "0").toFixed(2)}</td>
     <td className="px-4 py-3 text-sm text-right text-foreground">{member.timeAllocation}</td>
-    <td className="px-4 py-3 text-sm text-right text-foreground">{calcBudgetedCost(member.hourlyRate, member.timeAllocation)}</td>
-    <td className="px-4 py-3 text-sm text-right text-foreground">{calcBudgetedHours(member.timeAllocation)}</td>
+    <td className="px-4 py-3 text-sm text-right text-foreground">{budgeted.cost}</td>
+    <td className="px-4 py-3 text-sm text-right text-foreground">{budgeted.hours}</td>
     <td className="px-4 py-3">
       <div className="flex items-center gap-0.5">
         <button type="button" onClick={onEdit} className="p-1.5 hover:bg-muted rounded-lg transition-colors">
@@ -269,9 +264,9 @@ const TeamMemberViewRow = ({
 );
 
 const TeamMemberEditRow = ({
-  draft, onChangeDraft, onConfirm, onCancel, roleOptions, onAddRole,
+  draft, budgeted, onChangeDraft, onConfirm, onCancel, roleOptions, onAddRole,
 }: {
-  draft: TeamMember; onChangeDraft: (d: TeamMember) => void;
+  draft: TeamMember; budgeted: Budgeted; onChangeDraft: (d: TeamMember) => void;
   onConfirm: () => void; onCancel: () => void;
   roleOptions: string[]; onAddRole?: () => void;
 }) => {
@@ -318,10 +313,10 @@ const TeamMemberEditRow = ({
           className={numCls} />
       </td>
       <td className="px-6 py-2 text-sm text-right text-muted-foreground min-w-[110px]">
-        {calcBudgetedCost(draft.hourlyRate, draft.timeAllocation)}
+        {budgeted.cost}
       </td>
       <td className="px-6 py-2 text-sm text-right text-muted-foreground min-w-[100px]">
-        {calcBudgetedHours(draft.timeAllocation)}
+        {budgeted.hours}
       </td>
       <td className="px-6 py-2">
         <div className="flex items-center gap-0.5">
@@ -671,14 +666,15 @@ export default function CreateNewEngagement() {
     engagementType !== "" &&
     accountingStandards !== "";
 
-  // Time allocation across the whole Assigned team table: confirmed rows (a row being edited counts what is typed), recommended rows not yet
-  // confirmed and the open add row. Typing may take it over 100 while the user rebalances; the error shows and Create stays off until it is fixed.
+  // Every row of the Assigned team table as the totals see it: confirmed rows (a row being edited counts what is typed), recommended rows not yet
+  // confirmed and the open add row. Time allocation and Budgeted Cost / Hours are both worked out over these rows.
+  const confirmedRows = teamMembers.map(m => (pendingRow?.mode === "edit" && pendingRow.originalId === m.id ? pendingRow.draft : m));
+  const addRows = pendingRow?.mode === "add" ? [pendingRow.draft] : [];
+  const tableRows = [...confirmedRows, ...recommendedPending, ...addRows];
+  // Typing may take the allocation over 100 while the user rebalances; the error shows and Create stays off until it is fixed.
   const rowAlloc = (m: TeamMember) => parseFloat(m.timeAllocation) || 0;
-  const tableAlloc = Math.round((
-    teamMembers.reduce((s, m) => s + rowAlloc(pendingRow?.mode === "edit" && pendingRow.originalId === m.id ? pendingRow.draft : m), 0) +
-    recommendedPending.reduce((s, m) => s + rowAlloc(m), 0) +
-    (pendingRow?.mode === "add" ? rowAlloc(pendingRow.draft) : 0)
-  ) * 100) / 100;
+  const sumAlloc = (rows: TeamMember[]) => rows.reduce((s, m) => s + rowAlloc(m), 0);
+  const tableAlloc = Math.round((sumAlloc(confirmedRows) + sumAlloc(recommendedPending) + sumAlloc(addRows)) * 100) / 100;
   const allocOver = tableAlloc > 100;
   const allocText = String(tableAlloc);
 
@@ -751,12 +747,24 @@ export default function CreateNewEngagement() {
   const filteredMembers = teamMembers.filter(m =>
     !teamSearch || m.name.toLowerCase().includes(teamSearch.toLowerCase()) || m.role.toLowerCase().includes(teamSearch.toLowerCase())
   );
-  const totalAlloc = teamMembers.reduce((s, m) => s + (parseFloat(m.timeAllocation) || 0), 0);
-  const avgRate = teamMembers.length && totalAlloc > 0
-    ? (teamMembers.reduce((s, m) => s + (parseFloat(m.hourlyRate) || 0) * (parseFloat(m.timeAllocation) || 0), 0) / totalAlloc).toFixed(2)
-    : "0.00";
-  const avgCost = teamMembers.reduce((s, m) => s + parseFloat(calcBudgetedCost(m.hourlyRate, m.timeAllocation)), 0).toFixed(2);
-  const avgHours = teamMembers.reduce((s, m) => s + parseFloat(calcBudgetedHours(m.timeAllocation)), 0).toFixed(2);
+  // Budgeted Cost and Hours: the Budget ($) is shared by the rows that have both a rate and an allocation (the rows of tableRows), in proportion to their allocation.
+  //   blended rate = sum(rate x allocation / 100) / (sum of allocations / 100)       total hours = Budget / blended rate x (sum of allocations / 100)
+  //   row hours = total hours x allocation / sum of allocations                      row cost = row hours x rate
+  // A row without a rate, or an empty / zero Budget, shows "—". Nothing is rounded before the totals, so the total cost is the Budget once the allocations reach 100.
+  const rateOf = (m: TeamMember) => parseFloat(m.hourlyRate); // NaN while the rate is empty
+  const hasRate = (m: TeamMember) => rateOf(m) >= 0;
+  const pricedRows = tableRows.filter(m => hasRate(m) && rowAlloc(m) > 0);
+  const pricedAlloc = sumAlloc(pricedRows);
+  const blendedRate = pricedAlloc > 0 ? pricedRows.reduce((s, m) => s + rateOf(m) * rowAlloc(m) / 100, 0) / (pricedAlloc / 100) : 0;
+  const budgetAmount = parseFloat(budget.replace(/,/g, "")) || 0;
+  const totalHours = budgetAmount <= 0 ? null : pricedAlloc === 0 ? 0 : blendedRate > 0 ? budgetAmount / blendedRate * (pricedAlloc / 100) : null;
+  const hoursOf = (m: TeamMember) => totalHours === null || !hasRate(m) ? null : rowAlloc(m) > 0 ? totalHours * rowAlloc(m) / pricedAlloc : 0;
+  const costOf = (m: TeamMember) => { const h = hoursOf(m); return h === null ? null : h * rateOf(m); };
+  const show = (n: number | null) => n === null ? "—" : n.toFixed(2);
+  const budgetedOf = (m: TeamMember): Budgeted => ({ cost: show(costOf(m)), hours: show(hoursOf(m)) });
+  const avgRate = blendedRate.toFixed(2);
+  const avgCost = show(totalHours === null ? null : pricedRows.reduce((s, m) => s + (costOf(m) ?? 0), 0));
+  const avgHours = show(totalHours);
 
   const handleCreate = () => {
     const record: EngagementRecord = {
@@ -1106,12 +1114,12 @@ export default function CreateNewEngagement() {
                     <tbody>
                       {filteredMembers.map(member =>
                         pendingRow?.mode === "edit" && pendingRow.originalId === member.id ? (
-                          <TeamMemberEditRow key={member.id} draft={pendingRow.draft}
+                          <TeamMemberEditRow key={member.id} draft={pendingRow.draft} budgeted={budgetedOf(pendingRow.draft)}
                             onChangeDraft={d => setPendingRow({ mode: "edit", originalId: member.id, draft: d })}
                             onConfirm={confirmPendingRow} onCancel={cancelPendingRow}
                             roleOptions={roleOptions} onAddRole={() => { setNewRoleName(""); setShowAddRoleModal(true); }} />
                         ) : (
-                          <TeamMemberViewRow key={member.id} member={member}
+                          <TeamMemberViewRow key={member.id} member={member} budgeted={budgetedOf(member)}
                             checked={selectedIds.has(member.id)} onCheck={() => toggleSelect(member.id)}
                             onEdit={() => startEditMember(member)} onDelete={() => deleteMember(member.id)} />
                         )
@@ -1120,6 +1128,7 @@ export default function CreateNewEngagement() {
                         <TeamMemberEditRow
                           key={rec.id}
                           draft={rec}
+                          budgeted={budgetedOf(rec)}
                           onChangeDraft={d => setRecommendedPending(prev => prev.map(r => r.id === d.id ? d : r))}
                           onConfirm={() => confirmRecommendedRow(rec.id)}
                           onCancel={() => cancelRecommendedRow(rec.id)}
@@ -1128,7 +1137,7 @@ export default function CreateNewEngagement() {
                         />
                       ))}
                       {pendingRow?.mode === "add" && (
-                        <TeamMemberEditRow draft={pendingRow.draft}
+                        <TeamMemberEditRow draft={pendingRow.draft} budgeted={budgetedOf(pendingRow.draft)}
                           onChangeDraft={d => setPendingRow({ mode: "add", draft: d })}
                           onConfirm={confirmPendingRow} onCancel={cancelPendingRow}
                           roleOptions={roleOptions} onAddRole={() => { setNewRoleName(""); setShowAddRoleModal(true); }} />
