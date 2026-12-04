@@ -1952,7 +1952,7 @@ function RolesContent() {
       <h3 className="font-semibold text-lg">Roles</h3>
       <Badge variant="secondary">Super admin only</Badge>
      </div>
-     <p className="text-sm text-muted-foreground mt-1">Roles available when assigning engagement teams. The order here is the order Add Recommended uses.</p>
+     <p className="text-sm text-muted-foreground mt-1">Roles available when assigning engagement teams.</p>
     </div>
     {canEdit && (
      <Button className="h-9 gap-1.5 shrink-0" onClick={openAdd} disabled={!!form && form.id === null}>

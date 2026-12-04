@@ -151,7 +151,7 @@ const DEMO_PEOPLE_US: Record<string, string> = {
 const EXTRA_PEOPLE_CA = ["R. Singh", "M. Okafor", "L. Tremblay", "E. Haddad", "P. Dubois", "N. Fraser"];
 const EXTRA_PEOPLE_US = ["C. Brooks", "T. Nguyen", "A. Rivera", "S. Hughes", "D. Coleman", "J. Foster"];
 // The four production roles and the other seeded titles are not demo team members.
-const SEEDED_WITHOUT_PERSON = new Set(["role-preparer", "role-1st-reviewer", "role-2nd-reviewer", "role-admin", "role-admin-staff", "role-qc-reviewer"]);
+const SEEDED_WITHOUT_PERSON = new Set(["role-preparer", "role-1st-reviewer", "role-2nd-reviewer", "role-admin", "role-admin-staff", "role-qc-reviewer", "role-junior-preparer", "role-senior-preparer", "role-3rd-reviewer", "role-4th-reviewer", "role-tax-reviewer-1", "role-tax-reviewer-2", "role-admin-1", "role-admin-2"]);
 
 // Display order: most senior sign-off level first, then reverse store order within a level.
 const LEVEL_RANK: Record<string, number> = { "2nd Reviewer": 0, "1st Reviewer": 1, "Preparer": 2, "Admin": 3 };
