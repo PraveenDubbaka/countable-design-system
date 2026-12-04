@@ -1795,9 +1795,9 @@ function TimeTrackingContent({ onClose }: { onClose: () => void }) {
 
  const handleToggle = (val: boolean) => {
  setEnabled(val);
- toast.success(val ? 'Time tracking is now ON' : 'Time tracking is now OFF');
- // The switch is never blocked: turning it on with rates missing only adds the same warning that shows under it.
+ // The switch is never blocked. Turning it on with rates missing shows only the warning (the same message as under the switch); every other case keeps the success toast.
  if (val && missing > 0) toast.warning(ratesMissingText(missing));
+ else toast.success(val ? 'Time tracking is now ON' : 'Time tracking is now OFF');
  };
 
  return (
