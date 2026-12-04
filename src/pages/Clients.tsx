@@ -158,8 +158,17 @@ const textCell = (value?: string | null) => (
  <td className="px-6 py-2 text-sm text-foreground whitespace-nowrap">{value || '—'}</td>
 );
 
-// Avatar background colours, all at least 5:1 against white text (AA needs 4.5:1). A person always gets the same one: it is picked from their email (id if none).
-const AVATAR_COLORS = ["bg-blue-700", "bg-emerald-700", "bg-violet-700", "bg-rose-700", "bg-amber-700", "bg-cyan-700", "bg-fuchsia-700", "bg-slate-700"];
+// Soft tints with dark text, each with an opaque dark-mode variant (a translucent one would show the previous avatar through the overlap); every pair passes AA (4.5:1) in light and dark. A person always gets the same one: it is picked from their email (id if none).
+const AVATAR_COLORS = [
+ "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-100",
+ "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-100",
+ "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-100",
+ "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-100",
+ "bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-100",
+ "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-100",
+ "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-100",
+ "bg-stone-200 text-stone-700 dark:bg-stone-800 dark:text-stone-100",
+];
 const avatarColor = (key: string) => {
  let h = 2166136261;
  for (const ch of String(key).toLowerCase()) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
@@ -176,12 +185,12 @@ const initialsOf = (p: NonNullable<Client["people"]>[number]) => {
 const ClientTeamCell = ({ clientId, people }: { clientId: string; people: Client["people"] }) => {
  const list = people ?? [];
  if (list.length === 0) return <span className="text-sm text-foreground">—</span>;
- const avatar = "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ring-2 ring-card";
+ const avatar = "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ring-2 ring-card";
  return (
   <Popover>
    <PopoverTrigger asChild>
-    <button type="button" onClick={e => e.stopPropagation()} className="inline-flex items-center -space-x-2 cursor-pointer">
-     {list.slice(0, 3).map(p => <span key={p.id} title={p.name} className={`${avatar} text-white ${avatarColor(p.email || p.id)}`}>{initialsOf(p)}</span>)}
+    <button type="button" onClick={e => e.stopPropagation()} className="inline-flex items-center -space-x-1.5 cursor-pointer">
+     {list.slice(0, 3).map(p => <span key={p.id} title={p.name} className={`${avatar} ${avatarColor(p.email || p.id)}`}>{initialsOf(p)}</span>)}
      {list.length > 3 && <span className={`${avatar} bg-muted text-foreground`}>+{list.length - 3}</span>}
     </button>
    </PopoverTrigger>
