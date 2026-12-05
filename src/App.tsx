@@ -51,6 +51,7 @@ const App = () => (
  <Route path="/clients/add-new-v3" element={<AddNewClientV3 />} />
  <Route path="/clients/new" element={<AddNewClient />} />
  <Route path="/clients/:clientId" element={<ClientDetail />} />
+ <Route path="/clients/:clientId/edit" element={<AddNewClientV2 />} />
  <Route path="/teams" element={<Teams />} />
  <Route path="/teams/add-new" element={<AddTeamMember />} />
  <Route path="/teams/upload" element={<UploadTeamMembers />} />

@@ -33,6 +33,8 @@ export interface Client {
  dbaName?: string;
  dbaDisplay?: string;
  nameOnDeliverables?: "legal" | "operating" | "both"; // chosen in AddNewClientV2; CreateNewEngagement follows it
+ subCorpType?: string; // the Corporation / Partnership / Trust type chosen in AddNewClientV2 (AddNewClientV3 saves the same choice as subType)
+ naicsCode?: string; // typed next to a "not listed" industry in AddNewClientV2
  subType?: string;
  jurisdiction?: string;
  fiscalYearEnd?: string;

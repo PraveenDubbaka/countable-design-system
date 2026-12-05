@@ -279,7 +279,7 @@ export default function Clients() {
 
  const handleEditClient = (clientId: string, e: React.MouseEvent) => {
  e.stopPropagation();
- toast.info(`Edit client ${clientId}`);
+ navigate(`/clients/${clientId}/edit`);
  };
 
  const handleSendInvite = (clientId: string, e: React.MouseEvent) => {

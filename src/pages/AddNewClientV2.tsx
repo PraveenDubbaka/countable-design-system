@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { canSendInvites } from "@/lib/permissions";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Building2, FileText, ChevronLeft, ChevronDown, CalendarDays, CheckCircle2, X, Sparkles, Search, SlidersHorizontal, MapPin, Info } from "lucide-react";
 import { Layout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
@@ -15,9 +15,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { SourceConnectionModal, type ModalProvider } from "@/components/SourceConnectionModal";
-import { loadClientGroups, saveClientGroups, loadClients, saveClients, SEED_GROUPS } from "@/data/clientsData";
+import { loadClientGroups, saveClientGroups, loadClients, saveClients, SEED_GROUPS, type Client } from "@/data/clientsData";
 import { REGION_OPTIONS } from "@/data/regionOptions";
 import { ClientTeamTable, type Person } from "@/components/clients/ClientTeamTable";
+import { clientNameChoice } from "@/lib/entityName";
 
 // Shared primitives mirrored from AddNewClient.tsx — keep in sync
 
@@ -55,7 +56,8 @@ const formatNational = (v: string) => {
 
 // Controlled: value/onChange carry the full string, e.g. "+1 (604) 555-0192"
 const PhoneInput = ({ value, onChange, placeholder = "(000) 000-0000" }: { value: string; onChange: (v: string) => void; placeholder?: string }) => {
-  const [dialCode, setDialCode] = React.useState("ca");
+  // A stored number starts on its own dial code ("+44 ..." -> United Kingdom; the longest matching code wins, "+1-268" before "+1"); an empty or unknown one on Canada
+  const [dialCode, setDialCode] = React.useState(() => [...DIAL_CODES].sort((a, b) => b.code.length - a.code.length).find(d => value.startsWith(d.code))?.value ?? "ca");
   const sel = DIAL_CODES.find(d => d.value === dialCode) ?? DIAL_CODES[31];
   const national = value.startsWith(sel.code) ? value.slice(sel.code.length).trim() : value;
   const emit = (code: string, nat: string) => onChange(nat ? `${code} ${nat}` : "");
@@ -695,8 +697,24 @@ const ENGAGEMENT_PEOPLE: { name: string; title?: string }[] = [
 // The "Name on deliverables" card picked for the client, as it is saved (Client.nameOnDeliverables)
 const NAME_ON_DELIVERABLES: Record<string, "legal" | "operating" | "both"> = { "legal-only": "legal", "dba-only": "operating", both: "both" };
 
+// Edit Client: the stored entity type as a form value. Add Client saves "corporation"; the built-in clients have "Corporation" and "Corporation (CCPC)"
+const entityTypeFromStored = (stored?: string) => {
+  const t = (stored ?? "").trim().toLowerCase().replace(/\s+/g, "-");
+  const keys = Object.keys(ENTITY_CONFIG);
+  return keys.find(k => t === k) ?? keys.find(k => t.startsWith(k)) ?? "";
+};
+
+// Edit Client: the same normalisation as ClientDetail's toPerson (older clients can lack the first / last name or the Team type and carry the access value "normal"), without assuming any field exists
+const toPerson = (p: NonNullable<Client["people"]>[number]): Person => {
+  const { firstName, lastName } = splitName(p.name ?? "");
+  return { ...p, name: p.name ?? "", firstName: p.firstName ?? firstName, lastName: p.lastName ?? lastName, title: p.title ?? "", roles: p.roles ?? [], email: p.email ?? "", phone: p.phone ?? "", portalAccess: !!p.portalAccess, userType: p.userType ?? "external", access: p.access === "admin" ? "admin" : "user" };
+};
+
 export default function AddNewClientV2() {
   const navigate = useNavigate();
+  // Edit Client reuses this form on /clients/:clientId/edit. The route param is read as `editId`: `clientId` below is the typed Client ID
+  const { clientId: editId } = useParams<{ clientId: string }>();
+  const isEdit = !!editId;
 
   // ── Flow state ──────────────────────────────────────────────────────────────
   const [entryOption, setEntryOption] = useState<"manual" | "integration">("manual");
@@ -834,6 +852,64 @@ export default function AddNewClientV2() {
     resetForm();
   };
 
+  // ── Edit mode: fill the form from the stored client, once per client ────────
+  // Every form state is set, from the stored value or its empty default (built-in clients are sparse). Each line undoes what handleAdd saves.
+  const handledFor = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!editId || handledFor.current === editId) return;
+    const c = loadClients().find(x => x.id === editId);
+    if (!c) return;
+    handledFor.current = editId;
+    const choice = clientNameChoice(c);
+    setClientId(c.clientCode ?? "");
+    setCountry(c.clientCountry === "us" ? "us" : "ca");
+    setEntityType(entityTypeFromStored(c.entityType));
+    setSubCorpType(c.subCorpType ?? "");
+    setJurisdiction(c.jurisdiction ?? "");
+    setShowDba(!!c.dbaName);
+    setDbaName(c.dbaName ?? "");
+    setDbaDisplay(Object.keys(NAME_ON_DELIVERABLES).find(k => NAME_ON_DELIVERABLES[k] === choice) ?? "legal-only");
+    setEngagementPartner(c.engagementPartner ?? "");
+    setEngagementManager(c.engagementManager ?? "");
+    setPeople((c.people ?? []).map(toPerson));
+    setLegalEntityName(c.legalEntityName ?? "");
+    setBusinessPhone(c.businessPhone ?? "");
+    setCellPhone(c.cellPhone ?? "");
+    setAddressLine1(c.address?.line1 ?? "");
+    setAddressLine2(c.address?.line2 ?? "");
+    setCity(c.address?.city ?? "");
+    setProvince(c.address?.region ?? "");
+    setPostalCode(c.address?.postal ?? "");
+    setMailingSame(c.mailingSame ?? true);
+    setMailLine1(c.mailingAddress?.line1 ?? "");
+    setMailLine2(c.mailingAddress?.line2 ?? "");
+    setMailCity(c.mailingAddress?.city ?? "");
+    setMailProvince(c.mailingAddress?.region ?? "");
+    setMailPostal(c.mailingAddress?.postal ?? "");
+    setWebsite(c.website ?? "");
+    setGstRegistered(c.gstRegistered ?? "");
+    setNaics(c.naics ?? "");
+    setNaicsNotListed(!!c.industryDescription);
+    setIndustryDescription(c.industryDescription ?? "");
+    setNaicsCode(c.naicsCode ?? "");
+    setFiscalYearEnd(c.fiscalYearEnd ?? "");
+    setIncorporationDate(c.incorporationDate ?? "");
+    setBusinessNumber(c.businessNumber ?? "");
+    setCraPrograms(CRA_PROGRAMS.filter(code => c.craAccounts?.some(a => a.label === code)));
+    setGroupName(c.groupName ?? "");
+    const group = c.groupName;
+    if (group) setClientGroups(prev => (prev.includes(group) ? prev : [...prev, group]));
+  }, [editId]);
+
+  // No such client: say so and go back to the list. A passive effect on purpose: on the first render the router and the toaster only start listening once the layout effects have run.
+  // `replace` keeps the Back button from returning to the bad address.
+  useEffect(() => {
+    if (!editId || handledFor.current === editId) return;
+    handledFor.current = editId;
+    toast.error("Client not found");
+    navigate("/clients", { replace: true });
+  }, [editId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ── Client Team handlers ────────────────────────────────────────────────────
   const hasPrimaryContact = people.some(p => p.roles.includes("Primary contact"));
   const primaryContact = people.find(p => p.roles.includes("Primary contact"));
@@ -887,6 +963,8 @@ export default function AddNewClientV2() {
       people,
       clientCountry: country as 'ca' | 'us',
       jurisdiction: jurisdiction || undefined,
+      subCorpType: subCorpType || undefined,
+      gstRegistered: gstRegistered || undefined,
       naics: naicsNotListed ? undefined : (naics || undefined),
       industryDescription: naicsNotListed ? industryDescription.trim() : undefined,
       naicsCode: naicsNotListed && naicsCode.trim() ? naicsCode.trim() : undefined,
@@ -899,6 +977,29 @@ export default function AddNewClientV2() {
       incorporationDate: cfg?.hasIncorporation && incorporationDate ? incorporationDate : undefined,
       engagements: [],
     };
+    if (isEdit) {
+      // Edit: the fields built above replace the stored ones; what the form does not own (id, status, integration, repository, assigned team, engagements, ...) stays as stored
+      const stored = loadClients().find(c => c.id === editId);
+      if (!stored) {
+        toast.error("Client not found");
+        navigate("/clients", { replace: true });
+        return;
+      }
+      const updated: Client = {
+        ...stored,
+        ...newClient,
+        id: stored.id, status: stored.status, integration: stored.integration, repository: stored.repository, assignedTeam: stored.assignedTeam, engagements: stored.engagements,
+        // Client ID, short name, type and assigned partner are rewritten only when what they come from was changed, so a built-in client keeps its own spelling ("Corporation (CCPC)") and its blank Client ID
+        clientCode: clientId.trim() === (stored.clientCode ?? "") ? stored.clientCode : newClient.clientCode,
+        entityName: legalEntityName === stored.legalEntityName ? stored.entityName : newClient.entityName,
+        entityType: entityTypeFromStored(stored.entityType) === entityType ? stored.entityType : newClient.entityType,
+        assignedPartner: engagementPartner === (stored.engagementPartner ?? "") ? stored.assignedPartner : newClient.assignedPartner,
+      };
+      saveClients(loadClients().map(c => (c.id === stored.id ? updated : c)));
+      toast.success("Client updated");
+      navigate(`/clients/${editId}`);
+      return;
+    }
     const existing = loadClients();
     saveClients([...existing, newClient]);
     toast.success(mode === "invite" ? "Client added and invite sent" : "Client added");
@@ -906,7 +1007,8 @@ export default function AddNewClientV2() {
   };
 
   const addDisabled = fetching;
-  const canInvite = canSendInvites();
+  const canInvite = canSendInvites() && !isEdit; // "Add and Invite" is an Add-only option
+  const backPath = isEdit ? `/clients/${editId}` : "/clients";
 
   const deliverableCards = [
     { value: "legal-only", label: "Legal name" },
@@ -915,20 +1017,20 @@ export default function AddNewClientV2() {
   ];
 
   return (
-    <Layout title="Add New Client">
+    <Layout title={isEdit ? "Edit Client" : "Add New Client"}>
       <div className="flex flex-col h-full overflow-hidden bg-background">
 
         {/* Sticky header bar */}
         <div className="flex items-center justify-between px-6 pt-6 pb-4 flex-shrink-0 border-b border-border/60">
           <button
-            onClick={() => navigate("/clients")}
+            onClick={() => navigate(backPath)}
             className="flex items-center gap-2 text-link font-medium text-sm hover:underline"
           >
             <ArrowLeft className="h-4 w-4" />
-            Back to Clients
+            {isEdit ? "Back to client" : "Back to Clients"}
           </button>
           <div className="flex items-center gap-2">
-            <Button variant="outline" className="h-9 px-4 text-sm" onClick={() => navigate("/clients")}>
+            <Button variant="outline" className="h-9 px-4 text-sm" onClick={() => navigate(backPath)}>
               Cancel
             </Button>
             <div className="inline-flex">
@@ -937,7 +1039,7 @@ export default function AddNewClientV2() {
                 disabled={addDisabled}
                 onClick={() => handleAdd("add")}
               >
-                Add
+                {isEdit ? "Save" : "Add"}
               </Button>
               {canInvite && (
               <DropdownMenu>
@@ -964,7 +1066,7 @@ export default function AddNewClientV2() {
         <div ref={scrollRef} className="flex-1 overflow-auto px-6 pb-8 pt-4 space-y-4">
 
             {/* How to start — hidden for now, manual add only until integrations are built (SHOW_ENTRY_OPTIONS) */}
-            {SHOW_ENTRY_OPTIONS && (
+            {SHOW_ENTRY_OPTIONS && !isEdit && (
               <div className="grid grid-cols-3 gap-3">
                 <button type="button" role="radio" aria-checked={entryOption === "manual"} onClick={handleAddManually}
                   className={`flex flex-col gap-1 rounded-[10px] border px-4 py-3 text-left transition-colors ${entryOption === "manual" ? "border-[#1C63A6] bg-[#1C63A6]/5" : "border-border bg-card hover:bg-muted/40"}`}>
@@ -1016,7 +1118,7 @@ export default function AddNewClientV2() {
             {!fetching && (<>
 
             {/* Prefill banner */}
-            {showPrefillBanner && (
+            {showPrefillBanner && !isEdit && (
               <div className="flex items-center gap-3 px-4 py-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg text-sm text-green-800 dark:text-green-300">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span className="flex-1">
@@ -1417,7 +1519,7 @@ export default function AddNewClientV2() {
             </>)}
           </div>
 
-        {SHOW_ENTRY_OPTIONS && (
+        {SHOW_ENTRY_OPTIONS && !isEdit && (
           <SourceConnectionModal
             open={showConnectModal}
             onOpenChange={setShowConnectModal}
@@ -1427,7 +1529,7 @@ export default function AddNewClientV2() {
             onConnected={handleConnected}
           />
         )}
-        <AlertDialog open={showClearConfirm} onOpenChange={setShowClearConfirm}>
+        <AlertDialog open={showClearConfirm && !isEdit} onOpenChange={setShowClearConfirm}>
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>Clear the form and start again?</AlertDialogTitle>

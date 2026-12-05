@@ -163,7 +163,8 @@ export default function ClientDetail() {
  return (
  <Layout title={formatEntityName(client.legalEntityName, client.dbaName, clientNameChoice(client), "inline")}>
  <div className="flex-1 p-6 overflow-auto flex flex-col gap-5">
- {/* Back link */}
+ {/* Back link + page actions */}
+ <div className="flex items-center justify-between">
  <button
  onClick={() => navigate('/clients')}
  className="flex items-center gap-1.5 text-sm text-link hover:underline w-fit"
@@ -171,6 +172,11 @@ export default function ClientDetail() {
  <ArrowLeft className="h-4 w-4" />
  Back to Clients
  </button>
+ <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => navigate(`/clients/${client.id}/edit`)}>
+ <Pencil className="h-3.5 w-3.5" />
+ Edit client
+ </Button>
+ </div>
 
  {client.groupName && (() => {
  const allGroupMembers = loadClients().filter(
