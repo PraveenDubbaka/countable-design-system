@@ -70,10 +70,10 @@ export function useColumnLayout(storageKey: string, ids: string[], defaultHidden
 
 export type ColumnLayout = ReturnType<typeof useColumnLayout>;
 
-/** Table header cell that can be dragged left/right to reorder; shows a grip on hover and a drop line while dragging. */
+/** Table header cell that can be dragged left/right to reorder; shows a grip on hover (`showGrip`: always, dimmed) and a drop line while dragging. */
 export function DraggableTh({
-  layout, id, className = "", children,
-}: { layout: ColumnLayout; id: string; className?: string; children: React.ReactNode }) {
+  layout, id, className = "", showGrip = false, children,
+}: { layout: ColumnLayout; id: string; className?: string; showGrip?: boolean; children: React.ReactNode }) {
   const { dragId, drop, setDragId, setDrop, moveTo, endDrag } = layout;
   const showLeft = drop?.id === id && drop.side === "left" && dragId !== id;
   const showRight = drop?.id === id && drop.side === "right" && dragId !== id;
@@ -94,7 +94,7 @@ export function DraggableTh({
       onDragEnd={endDrag}
       className={`group relative cursor-grab active:cursor-grabbing select-none ${dragId === id ? "opacity-50" : ""} ${className}`}
     >
-      <GripVertical className="pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground opacity-0 group-hover:opacity-70 transition-opacity" />
+      <GripVertical className={`pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground ${showGrip ? "opacity-40" : "opacity-0"} group-hover:opacity-70 transition-opacity`} />
       {children}
       {showLeft && <span className="pointer-events-none absolute left-0 top-0 bottom-0 w-0.5 bg-primary" />}
       {showRight && <span className="pointer-events-none absolute right-0 top-0 bottom-0 w-0.5 bg-primary" />}

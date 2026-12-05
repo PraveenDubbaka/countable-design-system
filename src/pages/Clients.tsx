@@ -22,9 +22,9 @@ function Highlight({ text, query }: { text: string; query: string }) {
 }
 import { useNavigate, Link } from "react-router-dom";
 import { toast } from "sonner";
-import { Search, Pencil, Trash2, Download, Mail, ClipboardPlus, UserPlus, RefreshCw, Users, UserX, UserCheck, Clock, UsersRound, Globe2, Check, ChevronDown, Columns3, Wrench } from "lucide-react";
+import { Search, Pencil, Trash2, Download, Mail, ClipboardPlus, UserPlus, RefreshCw, Users, UserX, UserCheck, Clock, UsersRound, Globe2, Check, ChevronDown, Wrench } from "lucide-react";
 import { ExpandableIconButton } from "@/components/ui/expandable-icon-button";
-import { ManageGridPopover } from "@/components/ManageGridPopover";
+import { ManageColumnsSubmenu } from "@/components/ManageColumnsSubmenu";
 import { ColFilterHeader } from "@/components/clients/ColFilterHeader";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -217,12 +217,13 @@ export default function Clients() {
  const navigate = useNavigate();
  const [searchQuery, setSearchQuery] = useState("");
  const [partnerSearch, setPartnerSearch] = useState("");
- // The Actions menu opens the partner picker and the Manage columns panel; both are anchored to its button. A panel
- // opens once the menu has closed (nextPanel): opened while the menu's focus trap is still on, it loses the focus and closes.
+ // The Actions menu opens the partner picker (anchored to its button) and holds the Manage columns submenu, which closes the
+ // whole menu itself on Save / Cancel (so the menu's open state is controlled). The picker opens once the menu has closed
+ // (nextPanel): opened while the menu's focus trap is still on, it loses the focus and closes.
  const actionsRef = useRef<HTMLButtonElement>(null);
- const nextPanel = useRef<"partner" | "columns" | null>(null);
+ const [actionsOpen, setActionsOpen] = useState(false);
+ const nextPanel = useRef<"partner" | null>(null);
  const [partnerOpen, setPartnerOpen] = useState(false);
- const [columnsOpen, setColumnsOpen] = useState(false);
  const partnerClickedOutside = useRef(false);
  const [activeTab, setActiveTab] = useState("my-clients");
  const [selectedClient, setSelectedClient] = useState<string | null>(null);
@@ -518,7 +519,7 @@ export default function Clients() {
  {/* Actions and Add Client Button */}
  <div className="flex items-center gap-2">
  <ExpandableIconButton variant="secondary" icon={<RefreshCw className="h-4 w-4" />} label="Refresh" />
- <DropdownMenu>
+ <DropdownMenu open={actionsOpen} onOpenChange={setActionsOpen}>
  <DropdownMenuTrigger asChild>
  <ExpandableIconButton ref={actionsRef} variant="secondary" icon={<Wrench className="h-4 w-4" />} label={<span className="inline-flex items-center gap-1">Actions<ChevronDown className="h-3 w-3" /></span>} />
  </DropdownMenuTrigger>
@@ -530,7 +531,7 @@ export default function Clients() {
   if (!panel) return;
   e.preventDefault();
   nextPanel.current = null;
-  if (panel === "partner") setPartnerOpen(true); else setColumnsOpen(true);
+  setPartnerOpen(true);
  }}
  >
  <DropdownMenuItem className="cursor-pointer" onSelect={() => { nextPanel.current = "partner"; }}>
@@ -544,9 +545,7 @@ export default function Clients() {
  <DropdownMenuItem className="cursor-pointer">
  <Download className="h-4 w-4 mr-2 shrink-0" />Export
  </DropdownMenuItem>
- <DropdownMenuItem className="cursor-pointer" onSelect={() => { nextPanel.current = "columns"; }}>
- <Columns3 className="h-4 w-4 mr-2 shrink-0" />Manage columns
- </DropdownMenuItem>
+ <ManageColumnsSubmenu layout={layout} columns={columns} lockedIds={LOCKED_COLUMNS} onClose={() => setActionsOpen(false)} />
  </DropdownMenuContent>
  </DropdownMenu>
  <Popover open={partnerOpen} onOpenChange={setPartnerOpen}>
@@ -592,7 +591,6 @@ export default function Clients() {
  </ScrollArea>
  </PopoverContent>
  </Popover>
- <ManageGridPopover layout={layout} columns={columns} lockedIds={LOCKED_COLUMNS} open={columnsOpen} onOpenChange={setColumnsOpen} anchorRef={actionsRef} />
  <div className="relative">
  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
  <Input placeholder="Search" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-9 w-44 h-9 text-sm" />
@@ -623,7 +621,7 @@ export default function Clients() {
  <Checkbox />
  </th>
  {visibleColumns.map(col => (
- <DraggableTh key={col.id} layout={layout} id={col.id} className="text-left px-6 py-4 text-xs font-semibold text-foreground uppercase tracking-wider whitespace-nowrap">
+ <DraggableTh key={col.id} layout={layout} id={col.id} showGrip className="text-left px-6 py-4 text-xs font-semibold text-foreground uppercase tracking-wider whitespace-nowrap">
  {col.header ?? col.label}
  </DraggableTh>
  ))}
