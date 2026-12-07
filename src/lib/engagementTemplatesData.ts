@@ -231,11 +231,15 @@ export function getTemplateFileNodes(items: TreeItem[] = templateTree): TreeItem
 
 // ── Global Templates navigation tree ──
 // The Sidebar's Global Templates tab has one folder per engagement type (Compilation / Review / Audit / Tax, in that
-// order) with the templates directly inside it: Canada first, then the United States, each in Corporation /
-// Partnership / Trust order, labelled "<Type> <Standard> (<Entity>)". There are no country folders: the firm's
-// Template countries setting (Settings › Firm Info) decides which countries' templates show, see
-// filterNavTreeByCountries. It is built from the SAME file nodes as templateTree (same ids, so selection,
-// TEMPLATE_META and the filters keep working) and only gives each leaf the label that reads in these folders.
+// order) with the templates inside it: Canada first, then the United States, each in Corporation / Partnership /
+// Trust order. A leaf is named "Type · Framework (Entity)" with no standard, section or form-number code in the name
+// (Atin, Nov 24 / Dec 4): "Compilation (Corporation)", "Review · ASPE (Trust)", "Audit · US GAAP (Partnership)"; Tax is
+// named by its return, "T2 (Corporation)", "1065 (Partnership)". The standard (CSRS 4200, AR-C 90 ...) stays on the
+// template's own view, not in the name. This flat tree is the source: the firm's Template countries setting
+// (Settings › Firm Info) decides what shows, see filterNavTreeByCountries. One country keeps the leaves directly in
+// each type folder; Both groups them under "Canada" / "United States" sub-folders (nav-<type>-ca / nav-<type>-us).
+// It is built from the SAME file nodes as templateTree (same ids, so selection, TEMPLATE_META and the filters keep
+// working) and only gives each leaf the label that reads in these folders.
 // templateTree itself is unchanged: TemplatePickerPanel reads it. Folder ids are prefixed "nav-".
 // The Partnership / Trust audits exist only here, not in templateTree: allTemplateViews and TEMPLATE_CONFIG open
 // them as the Corporation audit of their country, and TEMPLATE_META gives each its own entity.
@@ -247,43 +251,63 @@ const navFile = (id: string, label: string): TreeItem => {
 
 export const globalTemplateNavTree: TreeItem[] = [
  { id: "nav-compilation", label: "Compilation", type: "folder", children: [
- navFile("comp4200", "Compilation CSRS 4200 (Corporation)"),
- navFile("partnership-ca-comp", "Compilation CSRS 4200 (Partnership)"),
- navFile("trust-ca-comp", "Compilation CSRS 4200 (Trust)"),
- navFile("corp-us-comp", "Compilation AR-C 80 (Corporation)"),
- navFile("partnership-us-comp", "Compilation AR-C 80 (Partnership)"),
- navFile("trust-us-comp", "Compilation AR-C 80 (Trust)"),
+ navFile("comp4200", "Compilation (Corporation)"),
+ navFile("partnership-ca-comp", "Compilation (Partnership)"),
+ navFile("trust-ca-comp", "Compilation (Trust)"),
+ navFile("corp-us-comp", "Compilation (Corporation)"),
+ navFile("partnership-us-comp", "Compilation (Partnership)"),
+ navFile("trust-us-comp", "Compilation (Trust)"),
  ]},
  { id: "nav-review", label: "Review", type: "folder", children: [
- navFile("rev2400", "Review Section 2400 (Corporation)"),
- navFile("partnership-ca-review", "Review Section 2400 (Partnership)"),
- navFile("trust-ca-review", "Review Section 2400 (Trust)"),
- navFile("corp-us-review", "Review AR-C 90 (Corporation)"),
- navFile("partnership-us-review", "Review AR-C 90 (Partnership)"),
- navFile("trust-us-review", "Review AR-C 90 (Trust)"),
+ navFile("rev2400", "Review · ASPE (Corporation)"),
+ navFile("partnership-ca-review", "Review · ASPE (Partnership)"),
+ navFile("trust-ca-review", "Review · ASPE (Trust)"),
+ navFile("corp-us-review", "Review · US GAAP (Corporation)"),
+ navFile("partnership-us-review", "Review · US GAAP (Partnership)"),
+ navFile("trust-us-review", "Review · US GAAP (Trust)"),
  ]},
  { id: "nav-audit", label: "Audit", type: "folder", children: [
- navFile("audit5100", "Audit ASPE (Corporation)"),
- ...(SHOW_NFP_PCAOB_TEMPLATES ? [navFile("audit5101", "Audit ASNPO (Corporation)")] : []),
- { id: "audit-ca-partnership", label: "Audit ASPE (Partnership)", type: "file" },
- { id: "audit-ca-trust", label: "Audit ASPE (Trust)", type: "file" },
- navFile("audit6100", "Audit US GAAP (Corporation)"),
- ...(SHOW_NFP_PCAOB_TEMPLATES ? [navFile("audit6200", "Audit PCAOB (Corporation)")] : []),
- { id: "audit-us-partnership", label: "Audit US GAAP (Partnership)", type: "file" },
- { id: "audit-us-trust", label: "Audit US GAAP (Trust)", type: "file" },
+ navFile("audit5100", "Audit · ASPE (Corporation)"),
+ ...(SHOW_NFP_PCAOB_TEMPLATES ? [navFile("audit5101", "Audit · ASNPO (Corporation)")] : []),
+ { id: "audit-ca-partnership", label: "Audit · ASPE (Partnership)", type: "file" },
+ { id: "audit-ca-trust", label: "Audit · ASPE (Trust)", type: "file" },
+ navFile("audit6100", "Audit · US GAAP (Corporation)"),
+ ...(SHOW_NFP_PCAOB_TEMPLATES ? [navFile("audit6200", "Audit · PCAOB (Corporation)")] : []),
+ { id: "audit-us-partnership", label: "Audit · US GAAP (Partnership)", type: "file" },
+ { id: "audit-us-trust", label: "Audit · US GAAP (Trust)", type: "file" },
  ]},
  { id: "nav-tax", label: "Tax", type: "folder", children: [
  navFile("tax-t2", "T2 (Corporation)"),
  navFile("partnership-ca-tax", "T5013 (Partnership)"),
  navFile("trust-ca-tax", "T3 (Trust)"),
- navFile("corp-us-tax", "1120 / 1120-S (Corporation)"),
+ navFile("corp-us-tax", "1120 (Corporation)"),
  navFile("partnership-us-tax", "1065 (Partnership)"),
  navFile("trust-us-tax", "1041 (Trust)"),
  ]},
 ];
 
+// In the Both view a type folder's leaves are split into these two sub-folders, Canada first. A sub-folder's id is its type
+// folder's id plus the suffix ("nav-compilation-ca", "nav-compilation-us"), so expand / collapse state works on it.
+const NAV_COUNTRY_FOLDERS: { country: TemplateMeta["country"]; suffix: string }[] = [
+ { country: "Canada", suffix: "ca" },
+ { country: "United States", suffix: "us" },
+];
+
+// A folder's leaves under its country sub-folders (one that would be empty is left out); folders already inside it stay as
+// they are, after them.
+function groupLeavesByCountry(folderId: string, children: TreeItem[]): TreeItem[] {
+ const files = children.filter(child => child.type === "file");
+ if (files.length === 0) return children;
+ const byCountry = NAV_COUNTRY_FOLDERS.flatMap(({ country, suffix }): TreeItem[] => {
+ const inCountry = files.filter(file => TEMPLATE_META[file.id]?.country === country);
+ return inCountry.length > 0 ? [{ id: `${folderId}-${suffix}`, label: country, type: "folder", children: inCountry }] : [];
+ });
+ return [...byCountry, ...children.filter(child => child.type === "folder")];
+}
+
 // The nav tree as one firm sees it: only the leaves whose country (TEMPLATE_META) its Template countries setting includes,
-// and no folder left without leaves.
+// and no folder left without leaves. One country keeps its leaves directly in each type folder; Both puts them under a
+// "Canada" and a "United States" sub-folder, so a mixed list says which country each template is for.
 export function filterNavTreeByCountries(items: TreeItem[], countries: TemplateCountries): TreeItem[] {
  return items.flatMap((item): TreeItem[] => {
  if (item.type === "file") {
@@ -291,8 +315,17 @@ export function filterNavTreeByCountries(items: TreeItem[], countries: TemplateC
  return country && showsCountry(countries, country) ? [item] : [];
  }
  const children = filterNavTreeByCountries(item.children ?? [], countries);
- return children.length > 0 ? [{ ...item, children }] : [];
+ const shown = countries === "Both" ? groupLeavesByCountry(item.id, children) : children;
+ return shown.length > 0 ? [{ ...item, children: shown }] : [];
  });
+}
+
+// The folders the Global Templates tree opens on: Compilation (it holds comp4200, the template selected on arrival) and, in
+// the Both view, its Canada and United States sub-folders too, so its templates show without a click.
+export function defaultNavExpandedFolderIds(countries: TemplateCountries): string[] {
+ return countries === "Both"
+ ? ["nav-compilation", ...NAV_COUNTRY_FOLDERS.map(({ suffix }) => `nav-compilation-${suffix}`)]
+ : ["nav-compilation"];
 }
 
 // ── Compilation Section 4200 ──

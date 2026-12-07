@@ -25,7 +25,7 @@ const DEFAULT_CA_SO_HIDDEN: Record<string, string[]> = {
 import { createPortal } from "react-dom";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { ChevronDown, ChevronRight, ChevronLeft, Search, Plus, Expand, Trash2, Folder, Check, FileText, FileBarChart, NotebookPen, Table, Copy, Pencil, FolderInput, MoreVertical, GripVertical, X, Save, Files, Send, AlertCircle, MessageSquare, FilePlus2, FolderPlus, ArrowUpDown, Upload, Image, Download, Move, Eye, ListFilter } from "lucide-react";
-import { globalTemplateNavTree, filterNavTreeByCountries, allTemplateViews, type TreeItem, TEMPLATE_CONFIG, TEMPLATE_META, getTemplateFileNodes } from "@/lib/engagementTemplatesData";
+import { globalTemplateNavTree, filterNavTreeByCountries, defaultNavExpandedFolderIds, allTemplateViews, type TreeItem, TEMPLATE_CONFIG, TEMPLATE_META, getTemplateFileNodes } from "@/lib/engagementTemplatesData";
 import { readTemplateCountries, type TemplateCountries } from "@/lib/templateCountries";
 import { FolderSolidIcon, FolderPlusIcon, FolderMinusIcon } from "@/components/icons/FolderIcons";
 import { Input } from "@/components/ui/input";
@@ -742,7 +742,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
 
  // Engagement Templates tree state
  const [engTemplateExpandedFolders, setEngTemplateExpandedFolders] = useState<Set<string>>(
- () => new Set(["nav-compilation"])
+ () => new Set(defaultNavExpandedFolderIds(readTemplateCountries()))
  );
  const engTemplateSelectedId = searchParams.get("template") || "comp4200";
  const [engTemplateSearchQuery, setEngTemplateSearchQuery] = useState("");
@@ -824,10 +824,11 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  return null;
  };
 
- // Auto-expand ancestor folders whenever the selected template changes
+ // Auto-expand ancestor folders whenever the selected template changes. Looked up in the Both-shaped tree, which holds the
+ // type folder AND the country sub-folder of every template: an id with no folder in the firm's own tree is harmless.
  useEffect(() => {
  if (!engTemplateSelectedId) return;
- const ancestors = findAncestorFolderIds(globalTemplateNavTree, engTemplateSelectedId);
+ const ancestors = findAncestorFolderIds(filterNavTreeByCountries(globalTemplateNavTree, "Both"), engTemplateSelectedId);
  if (ancestors && ancestors.length > 0) {
  setEngTemplateExpandedFolders(prev => {
  const next = new Set(prev);
@@ -1139,8 +1140,8 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  // Already on the page — just update the search param to select first item.
  setSearchParams({ template: firstTemplate }, { replace: true });
  }
- // Expand Compilation · Canada so the default selection (comp4200) is visible in the Global Templates tree.
- setEngTemplateExpandedFolders(prev => new Set([...prev, "nav-compilation", "nav-compilation-ca"]));
+ // Expand Compilation (and its country sub-folders when the firm sees both) so the default selection (comp4200) is visible in the Global Templates tree.
+ setEngTemplateExpandedFolders(prev => new Set([...prev, ...defaultNavExpandedFolderIds(engTemplateCountries)]));
  } else if (itemId === "checklists") {
  navigate("/create", { state: { contentType: "checklists" } });
  } else {
