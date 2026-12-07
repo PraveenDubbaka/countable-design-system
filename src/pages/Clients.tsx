@@ -43,6 +43,7 @@ import { clientsData, loadClients, Client } from "@/data/clientsData";
 import { REGION_OPTIONS } from "@/data/regionOptions";
 import { getClientSourceIntegration, CLIENT_CONNECTION_EVENT } from "@/lib/clientSource";
 import { formatEntityName, clientNameChoice } from "@/lib/entityName";
+import { resolveEntityType } from "@/lib/entityTypes";
 import { SourceConnectionModal } from "@/components/SourceConnectionModal";
 import { accountingProviders } from "@/lib/accountingProviders";
 
@@ -323,9 +324,23 @@ export default function Clients() {
     </Link>
    </td>
   ) },
-  { id: "entityType", label: "Entity Type", cell: client => (
-   <td className="px-6 py-2 text-sm text-foreground whitespace-nowrap">{client.entityType}</td>
-  ) },
+  { id: "entityType", label: "Entity Type", cell: client => {
+   // "<Entity type> · <ACRONYM>", the full name on hover (entityTypes.ts maps the older stored values on read)
+   const { typeLabel, subType } = resolveEntityType(client);
+   return (
+    <td className="px-6 py-2 text-sm text-foreground whitespace-nowrap">
+     {typeLabel}
+     {subType && (
+      <> · {subType.acronym ? (
+       <Tooltip>
+        <TooltipTrigger asChild><span className="cursor-help">{subType.acronym}</span></TooltipTrigger>
+        <TooltipContent>{subType.label}</TooltipContent>
+       </Tooltip>
+      ) : subType.label}</>
+     )}
+    </td>
+   );
+  } },
   { id: "status", label: "Status", cell: client => (
    <td className="px-6 py-2 whitespace-nowrap"><StatusBadge status={client.status} /></td>
   ) },

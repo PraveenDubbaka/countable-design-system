@@ -104,10 +104,9 @@ export function AuditFinalReviewWorksheet() {
   const storageKey = `audit-fr-final-review-${engagementId ?? "default"}`;
 
   const engRec = loadEngagements().find(e => e.id === (engagementId ?? "")) ?? null;
-  // The client as the engagement's "Name on deliverables" choice shows it (stacked); the context's name when the engagement record is missing.
+  // The Client Team Info heading shows the client as the engagement's "Name on deliverables" choice has it (stacked); the context's name when the engagement record is missing.
+  // The "Legal Entity Name" cell is a data field, not a deliverable: it always shows the legal name, whatever that choice is.
   const clientLabel = engRec?.client != null ? entityNameFor(engRec.client, engagementId, "stacked") : (ctx.entityName ?? "—");
-  // In the Engagement Info table cell line 2 is capped at 260px: a cell has no width limit of its own, so an uncapped truncating line would stretch the whole table.
-  const clientCellLabel = engRec?.client != null ? entityNameFor(engRec.client, engagementId, "stacked", undefined, "block max-w-[260px] truncate text-xs text-muted-foreground/70") : clientLabel;
   const team = ctx.team;
 
   const [data, setData] = useState<FinalReviewData>(() => {
@@ -205,7 +204,7 @@ export function AuditFinalReviewWorksheet() {
                 <td className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase bg-muted/10 border-b border-border">Year End Date</td>
                 <td className="px-4 py-3 text-sm text-foreground border-b border-border border-r border-border/40">{engRec?.yearEnd ?? ctx.periodEndDisplay ?? "—"}</td>
                 <td className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase bg-muted/10 border-b border-border">Legal Entity Name</td>
-                <td className="px-4 py-3 text-sm text-foreground border-b border-border border-r border-border/40">{clientCellLabel}</td>
+                <td className="px-4 py-3 text-sm text-foreground border-b border-border border-r border-border/40">{engRec?.client ?? ctx.entityName ?? "—"}</td>
                 <td className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase bg-muted/10 border-b border-border">Engagement Status</td>
                 <td className="px-4 py-3 border-b border-border">
                   {engRec ? (

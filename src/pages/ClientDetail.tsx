@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { loadClients, saveClients } from "@/data/clientsData";
 import type { Client, ClientEngagement } from "@/data/clientsData";
 import { formatEntityName, clientNameChoice } from "@/lib/entityName";
+import { resolveEntityType } from "@/lib/entityTypes";
 import { ClientTeamTable, type Person } from "@/components/clients/ClientTeamTable";
 import intuitQuickbooksLogo from "@/assets/intuit-quickbooks-logo.svg";
 
@@ -140,10 +141,24 @@ export default function ClientDetail() {
  toast.success(`${selected.size} engagement(s) deleted`);
  };
 
+ // "<Entity type> · <ACRONYM>", the full name on hover (entityTypes.ts maps the older stored values on read)
+ const { typeLabel, subType } = resolveEntityType(client);
  const infoFields = [
  { label: 'Legal Entity Name', value: client.legalEntityName },
  ...(client.dbaName?.trim() ? [{ label: 'Operating Name', value: client.dbaName.trim() }] : []),
- { label: 'Entity Type', value: client.entityType },
+ { label: 'Entity Type', value: (
+  <>
+  {typeLabel}
+  {subType && (
+   <> · {subType.acronym ? (
+   <Tooltip>
+    <TooltipTrigger asChild><span className="cursor-help">{subType.acronym}</span></TooltipTrigger>
+    <TooltipContent>{subType.label}</TooltipContent>
+   </Tooltip>
+   ) : subType.label}</>
+  )}
+  </>
+ ) },
  { label: 'Country', value: client.clientCountry === 'us' ? '🇺🇸 United States' : '🇨🇦 Canada' },
  ...(client.groupName ? [{ label: 'Client Group', value: client.groupName }] : []),
  { label: 'Contact Person', value: client.contactPerson },

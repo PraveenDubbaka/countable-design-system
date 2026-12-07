@@ -19,6 +19,7 @@ import { loadClientGroups, saveClientGroups, loadClients, saveClients, SEED_GROU
 import { REGION_OPTIONS } from "@/data/regionOptions";
 import { ClientTeamTable, type Person } from "@/components/clients/ClientTeamTable";
 import { clientNameChoice } from "@/lib/entityName";
+import { getSubTypeGroup, findSubType, isValidSubType, entityTypeKeyFromStored, resolveEntityType } from "@/lib/entityTypes";
 
 // Shared primitives mirrored from AddNewClient.tsx — keep in sync
 
@@ -395,86 +396,6 @@ const DIAL_CODES = [
   { value: "zw", flag: "🇿🇼", label: "Zimbabwe", code: "+263" },
 ];
 
-// ── Entity sub-type options (country × entity-type) ─────────────────────────
-
-type SubTypeOption = { value: string; label: string };
-type SubTypeConfig = { label: string; hint: string; options: SubTypeOption[] };
-
-const SUB_TYPE_CONFIG: Record<string, SubTypeConfig> = {
-  "ca-corporation": {
-    label: "Corporation Type",
-    hint: "Determines applicable tax rules under the Income Tax Act.",
-    options: [
-      { value: "ccpc", label: "CCPC — Canadian-Controlled Private Corporation" },
-      { value: "non-ccpc", label: "Non-CCPC / Public Corporation" },
-      { value: "professional-corp", label: "Professional Corporation" },
-    ],
-  },
-  "us-corporation": {
-    label: "Corporation Type",
-    hint: "C-Corp is taxed as a separate entity; S-Corp income passes through to shareholders.",
-    options: [
-      { value: "c-corp", label: "C-Corp (C Corporation)" },
-      { value: "s-corp", label: "S-Corp (S Corporation)" },
-    ],
-  },
-  "ca-partnership": {
-    label: "Partnership Type",
-    hint: "Determines liability exposure and T5013 filing requirements.",
-    options: [
-      { value: "gp", label: "General Partnership (GP)" },
-      { value: "lp", label: "Limited Partnership (LP)" },
-      { value: "llp", label: "Limited Liability Partnership (LLP)" },
-    ],
-  },
-  "us-partnership": {
-    label: "Partnership Type",
-    hint: "Determines liability exposure and filing requirements.",
-    options: [
-      { value: "gp", label: "General Partnership (GP)" },
-      { value: "lp", label: "Limited Partnership (LP)" },
-      { value: "llp", label: "Limited Liability Partnership (LLP)" },
-      { value: "llc", label: "Limited Liability Company (LLC)" },
-    ],
-  },
-  "ca-trust": {
-    label: "Trust Type",
-    hint: "Determines trust taxation rules and T3 filing obligations.",
-    options: [
-      { value: "family", label: "Family / Discretionary Trust" },
-      { value: "alter-ego", label: "Alter Ego Trust" },
-      { value: "spousal", label: "Spousal / Joint Spousal Trust" },
-      { value: "testamentary", label: "Testamentary Trust / Estate" },
-    ],
-  },
-  "us-trust": {
-    label: "Trust Type",
-    hint: "Determines revocability, filing, and tax treatment.",
-    options: [
-      { value: "revocable", label: "Revocable Living Trust" },
-      { value: "irrevocable", label: "Irrevocable Trust" },
-      { value: "testamentary", label: "Testamentary Trust" },
-      { value: "special-needs", label: "Special Needs Trust" },
-    ],
-  },
-  "ca-sole-proprietor": {
-    label: "Structure",
-    hint: "Determines applicable deductions and T1 reporting schedule.",
-    options: [
-      { value: "individual", label: "Individual / Sole Proprietor" },
-      { value: "professional", label: "Professional Practice" },
-    ],
-  },
-  "us-sole-proprietor": {
-    label: "Structure",
-    hint: "Determines Schedule C filing and self-employment tax treatment.",
-    options: [
-      { value: "individual", label: "Individual / Sole Proprietor" },
-      { value: "smllc", label: "Single-Member LLC (SMLLC)" },
-    ],
-  },
-};
-
 // ── Source connection labels ─────────────────────────────────────────────────
 
 const SOURCE_CONNECTIONS: Array<{ value: string; label: string }> = [
@@ -697,13 +618,6 @@ const ENGAGEMENT_PEOPLE: { name: string; title?: string }[] = [
 // The "Name on deliverables" card picked for the client, as it is saved (Client.nameOnDeliverables)
 const NAME_ON_DELIVERABLES: Record<string, "legal" | "operating" | "both"> = { "legal-only": "legal", "dba-only": "operating", both: "both" };
 
-// Edit Client: the stored entity type as a form value. Add Client saves "corporation"; the built-in clients have "Corporation" and "Corporation (CCPC)"
-const entityTypeFromStored = (stored?: string) => {
-  const t = (stored ?? "").trim().toLowerCase().replace(/\s+/g, "-");
-  const keys = Object.keys(ENTITY_CONFIG);
-  return keys.find(k => t === k) ?? keys.find(k => t.startsWith(k)) ?? "";
-};
-
 // Edit Client: the same normalisation as ClientDetail's toPerson (older clients can lack the first / last name or the Team type and carry the access value "normal"), without assuming any field exists
 const toPerson = (p: NonNullable<Client["people"]>[number]): Person => {
   const { firstName, lastName } = splitName(p.name ?? "");
@@ -774,7 +688,8 @@ export default function AddNewClientV2() {
   const [clientGroups, setClientGroups] = useState<string[]>(() => loadClientGroups());
   const [newGroupInput, setNewGroupInput] = useState<string>("");
 
-  const subTypeCfg = entityType ? (SUB_TYPE_CONFIG[`${country}-${entityType}`] ?? null) : null;
+  const subTypeCfg = getSubTypeGroup(country, entityType);
+  const selectedSubType = findSubType(country, entityType, subCorpType);
   const cfg = entityType ? ENTITY_CONFIG[entityType] : null;
   const taxCfg = COUNTRY_TAX_CONFIG[country];
   const regions = REGION_OPTIONS[country] ?? [];
@@ -863,8 +778,10 @@ export default function AddNewClientV2() {
     const choice = clientNameChoice(c);
     setClientId(c.clientCode ?? "");
     setCountry(c.clientCountry === "us" ? "us" : "ca");
-    setEntityType(entityTypeFromStored(c.entityType));
-    setSubCorpType(c.subCorpType ?? "");
+    // Old values are mapped on read (never rewritten): "Corporation (CCPC)" -> Corporation + CCPC, "non-ccpc" / "professional-corp" -> sub-type empty (required), US partnership "llc" -> US corporation LLC
+    const resolved = resolveEntityType(c);
+    setEntityType(resolved.typeKey);
+    setSubCorpType(resolved.subType?.value ?? "");
     setJurisdiction(c.jurisdiction ?? "");
     setShowDba(!!c.dbaName);
     setDbaName(c.dbaName ?? "");
@@ -992,7 +909,7 @@ export default function AddNewClientV2() {
         // Client ID, short name, type and assigned partner are rewritten only when what they come from was changed, so a built-in client keeps its own spelling ("Corporation (CCPC)") and its blank Client ID
         clientCode: clientId.trim() === (stored.clientCode ?? "") ? stored.clientCode : newClient.clientCode,
         entityName: legalEntityName === stored.legalEntityName ? stored.entityName : newClient.entityName,
-        entityType: entityTypeFromStored(stored.entityType) === entityType ? stored.entityType : newClient.entityType,
+        entityType: entityTypeKeyFromStored(stored.entityType) === entityType ? stored.entityType : newClient.entityType,
         assignedPartner: engagementPartner === (stored.engagementPartner ?? "") ? stored.assignedPartner : newClient.assignedPartner,
       };
       saveClients(loadClients().map(c => (c.id === stored.id ? updated : c)));
@@ -1144,7 +1061,7 @@ export default function AddNewClientV2() {
                   <Input value={clientId} onChange={e => setClientId(e.target.value)} />
                 </InlineField>
                 <InlineField label="Legal Entity Country" tooltip="Where is the legal entity located?">
-                  <Select value={country} onValueChange={v => { setCountry(v); setGstRegistered(""); setSubCorpType(""); setJurisdiction(""); setCraPrograms([]); setProvince(""); setMailProvince(""); }}>
+                  <Select value={country} onValueChange={v => { setCountry(v); setGstRegistered(""); setSubCorpType(prev => (isValidSubType(v, entityType, prev) ? prev : "")); setJurisdiction(""); setCraPrograms([]); setProvince(""); setMailProvince(""); }}>
                     <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ca">Canada</SelectItem>
@@ -1253,7 +1170,7 @@ export default function AddNewClientV2() {
                       setDbaName("");
                       setDbaDisplay("legal-only");
                       setGstRegistered("");
-                      setSubCorpType("");
+                      setSubCorpType(prev => (isValidSubType(country, v, prev) ? prev : ""));
                       setCraPrograms([]);
                     }}
                   >
@@ -1268,10 +1185,26 @@ export default function AddNewClientV2() {
                 {subTypeCfg && (
                   <InlineField label={subTypeCfg.label} required invalid={!subCorpType}>
                     <Select value={subCorpType} onValueChange={setSubCorpType}>
-                      <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue placeholder={`Select ${subTypeCfg.label.toLowerCase()}`} /></SelectTrigger>
+                      {/* Closed: the acronym alone, the full name on hover and in aria-label. Open: every item is acronym + full name (entityTypes.ts).
+                          The tooltip opens on keyboard focus but not when the select hands focus back after a mouse pick (it would then stay on screen over the field above). */}
+                      <Tooltip>
+                        <TooltipTrigger asChild onFocus={e => { if (!e.currentTarget.matches(":focus-visible")) e.preventDefault(); }}>
+                          <SelectTrigger className="data-[placeholder]:text-muted-foreground/70" aria-label={selectedSubType?.acronym ? selectedSubType.label : undefined}>
+                            <SelectValue placeholder={`Select ${subTypeCfg.label.toLowerCase()}`}>{selectedSubType ? (selectedSubType.acronym ?? selectedSubType.label) : undefined}</SelectValue>
+                          </SelectTrigger>
+                        </TooltipTrigger>
+                        {selectedSubType?.acronym && <TooltipContent>{selectedSubType.label}</TooltipContent>}
+                      </Tooltip>
                       <SelectContent>
                         {subTypeCfg.options.map(o => (
-                          <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                          <SelectItem key={o.value} value={o.value} textValue={o.acronym ? `${o.acronym} ${o.label}` : o.label}>
+                            {o.acronym ? (
+                              <span className="flex items-baseline">
+                                <span className="w-[72px] shrink-0 whitespace-nowrap font-semibold">{o.acronym}</span>
+                                <span>{o.label}</span>
+                              </span>
+                            ) : o.label}
+                          </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
