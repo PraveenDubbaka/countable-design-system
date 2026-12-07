@@ -301,7 +301,7 @@ export default function ClientDetail() {
  <Button
  size="sm"
  className="h-8 text-xs bg-[#1C63A6] hover:bg-[#1a5a9e] text-white"
- onClick={() => navigate('/engagements/create', { state: { clientName: client.legalEntityName } })}
+ onClick={() => navigate('/engagements/create-new', { state: { clientId: client.id } })}
  >
  Create Engagement
  </Button>

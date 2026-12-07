@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { useRoles, getActiveRoles, getRecommendedRoles, isRoleHidden, formatRate, splitAllocation, engagementTypeKey } from "@/lib/rolesStore";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useEngagements } from "@/store/EngagementsContext";
 import { EngagementRecord, setEngagementMeta } from "@/store/engagementsStore";
 import { toast } from "sonner";
@@ -25,6 +25,7 @@ import { getClientConnectionState, rowProvider, CLIENT_CONNECTION_EVENT, type Ac
 import { accountingProviders } from "@/lib/accountingProviders";
 import { savedYearSources } from "@/lib/yearSourceSave";
 import { loadClients } from "@/data/clientsData";
+import { findClientByName } from "@/lib/entityName";
 
 // Mirror of CLIENT_DATA in CreateEngagement.tsx — keep in sync if client data changes
 const CLIENT_DATA: Record<string, {
@@ -438,10 +439,26 @@ const DateField = ({
 
 export default function CreateNewEngagement() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { engagements, addEngagement } = useEngagements();
 
+  // Client options: from existing engagements + CLIENT_DATA keys + every stored client (Add Client) that none of those already names, by its legal name
+  const storedClients = useMemo(() => loadClients(), []);
+  const clientOptions = useMemo(() => {
+    const named = [...engagements.map(e => e.client), ...Object.keys(CLIENT_DATA)];
+    const added = storedClients.filter(c => !named.some(n => findClientByName(n, [c]))).map(c => (c.legalEntityName || c.entityName || "").trim()).filter(Boolean);
+    return Array.from(new Set([...named, ...added])).sort();
+  }, [engagements, storedClients]);
+
   // Section 1: Client + Type
-  const [clientName, setClientName] = useState("");
+  // Opened from a client page (Client Detail passes { clientId }; an older { clientName } works too): that client starts selected, as if it had been picked in the
+  // select. The option is the one that names the stored client (its legal name first); a client that is not found leaves the select empty.
+  const [clientName, setClientName] = useState(() => {
+    const { clientId, clientName: name } = (location.state ?? {}) as { clientId?: string; clientName?: string };
+    const client = storedClients.find(c => c.id === clientId) ?? findClientByName(name, storedClients);
+    if (!client) return clientOptions.find(o => o === name) ?? "";
+    return clientOptions.find(o => o === client.legalEntityName) ?? clientOptions.find(o => findClientByName(o, [client])) ?? "";
+  });
   const [engagementType, setEngagementType] = useState("");
 
   // CLIENT_DATA mirrors three clients and has no NAICS or industry description, so those two come from the stored client
@@ -468,8 +485,6 @@ export default function CreateNewEngagement() {
   const [budget, setBudget] = useState("10000.00");
   const [accountingStandards, setAccountingStandards] = useState("");
   const [additionalDisclosures, setAdditionalDisclosures] = useState("");
-  // Same types and defaults as CreateNewEngagementV3.tsx
-  const [purpose, setPurpose] = useState<"General purpose" | "Special purpose">("General purpose");
   const [deliverableName, setDeliverableName] = useState("Legal name");
   // Follows the selected client's saved choice (Add Client). Without one: "both" when the client has an operating name (DBA), else "legal".
   // Only a client set to "both" can change it here; for the others the select is disabled and shows the client's choice.
@@ -537,12 +552,6 @@ export default function CreateNewEngagement() {
   const firmRoles = useRoles();
   // Hidden roles (Settings › Roles › Hide) are not offered for new teams; engagements that already have them keep showing them.
   const roleOptions = [...getActiveRoles(firmRoles, engagementTypeKey(engagementType)).filter(r => !isRoleHidden(r)).map(r => r.name), ...customRoles];
-
-  // Client options: from existing engagements + CLIENT_DATA keys
-  const clientOptions = Array.from(new Set([
-    ...engagements.map(e => e.client),
-    ...Object.keys(CLIENT_DATA),
-  ])).sort();
 
   const handleEngagementTypeChange = (newType: string) => {
     setEngagementType(newType);
@@ -793,7 +802,6 @@ export default function CreateNewEngagement() {
       accountingFramework: isAudit ? accountingStandards : undefined,
       accountingStandards,
       budget,
-      purpose,
       deliverableName,
       periodStart: currentYearStart,
       periodEnd: currentYearEnd,
@@ -930,15 +938,6 @@ export default function CreateNewEngagement() {
                           <ExternalLink className="h-4 w-4 text-muted-foreground" />
                         </button>
                       </div>
-                    </InlineRow>
-                    <InlineRow label="Purpose of the financial statements">
-                      <Select value={purpose} onValueChange={v => setPurpose(v as "General purpose" | "Special purpose")}>
-                        <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="General purpose">General purpose</SelectItem>
-                          <SelectItem value="Special purpose">Special purpose</SelectItem>
-                        </SelectContent>
-                      </Select>
                     </InlineRow>
                     <InlineRow label="Name on deliverables">
                       <Select value={deliverableName} onValueChange={setDeliverableName} disabled={clientNameOnDeliverables !== "both"}>
