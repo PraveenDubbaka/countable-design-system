@@ -612,7 +612,7 @@ const NAME_ON_DELIVERABLES: Record<string, "legal" | "operating" | "both"> = { "
 // Edit Client: the same normalisation as ClientDetail's toPerson (older clients can lack the first / last name or the Team type and carry the access value "normal"), without assuming any field exists
 const toPerson = (p: NonNullable<Client["people"]>[number]): Person => {
   const { firstName, lastName } = splitName(p.name ?? "");
-  return { ...p, name: p.name ?? "", firstName: p.firstName ?? firstName, lastName: p.lastName ?? lastName, title: p.title ?? "", roles: p.roles ?? [], email: p.email ?? "", phone: p.phone ?? "", portalAccess: !!p.portalAccess, userType: p.userType ?? "external", access: p.access === "admin" ? "admin" : "user" };
+  return { ...p, name: p.name ?? "", firstName: p.firstName ?? firstName, lastName: p.lastName ?? lastName, title: p.title ?? "", email: p.email ?? "", phone: p.phone ?? "", portalAccess: !!p.portalAccess, userType: p.userType ?? "external", access: p.access === "admin" ? "admin" : "user" };
 };
 
 export default function AddNewClientV2() {
@@ -716,7 +716,7 @@ export default function AddNewClientV2() {
     setShowDba(false);
     setDbaName("");
     setLegalEntityName("Northline Precision Manufacturing Inc.");
-    setPeople([{ id: newPersonId(), ...splitName("David Chen"), name: "David Chen", title: "", roles: ["Primary contact"], email: "david.chen@northline.ca", phone: formatNational("6045550192"), userType: "external", access: "user", portalAccess: false }]);
+    setPeople([{ id: newPersonId(), ...splitName("David Chen"), name: "David Chen", title: "", email: "david.chen@northline.ca", phone: formatNational("6045550192"), userType: "external", access: "user", portalAccess: false }]);
     setBusinessPhone("+1 (604) 555-0192");
     setAddressLine1("120 Industrial Parkway");
     setCity("Mississauga");
@@ -829,8 +829,8 @@ export default function AddNewClientV2() {
   }, [editId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Client Team handlers ────────────────────────────────────────────────────
-  const hasPrimaryContact = people.some(p => p.roles.includes("Primary contact"));
-  const primaryContact = people.find(p => p.roles.includes("Primary contact"));
+  // The client's contact (Contact Name, Contact Person and email) is the first person in the team
+  const contact = people[0];
 
   const handleAdd = (mode: "add" | "invite") => {
     setAttemptedAdd(true);
@@ -842,8 +842,8 @@ export default function AddNewClientV2() {
       toast.error("Fill in the required business and mailing address fields");
       return;
     }
-    if (!hasPrimaryContact) {
-      toast.error("Add at least one person with the Primary contact role");
+    if (!contact) {
+      toast.error("Add at least one team member");
       return;
     }
     const resolvedGroup = groupName === "__new__" ? newGroupInput.trim() : groupName;
@@ -853,7 +853,7 @@ export default function AddNewClientV2() {
       setClientGroups(updated);
     }
     const newId = `CLI-${Date.now()}`;
-    const contactName = primaryContact?.name ?? "";
+    const contactName = contact?.name ?? "";
     // United States only: the ticked state tax accounts that the entity type offers, in income, payroll, sales order; a ticked account with no number yet is kept
     const stateAccounts: StateTaxAccount[] = country === "us"
       ? STATE_TAX_ACCOUNTS.flatMap(({ type }) => {
@@ -875,7 +875,7 @@ export default function AddNewClientV2() {
       contactPerson: contactName,
       engagementPartner,
       engagementManager: engagementManager || undefined,
-      email: primaryContact?.email ?? "",
+      email: contact?.email ?? "",
       repository: 'Repository',
       assignedPartner: engagementPartner,
       assignedTeam: null,
@@ -1445,7 +1445,7 @@ export default function AddNewClientV2() {
                   people={people}
                   onChange={setPeople}
                   startWithAddRow
-                  error={attemptedAdd && !hasPrimaryContact ? "At least one Primary contact is required" : undefined}
+                  error={attemptedAdd && !contact ? "At least one team member is required" : undefined}
                 />
 
               </div>

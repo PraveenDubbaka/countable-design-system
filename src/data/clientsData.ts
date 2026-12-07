@@ -51,7 +51,8 @@ export interface Client {
  mailingSame?: boolean;
  mailingAddress?: { line1: string; line2: string; city: string; region: string; postal: string };
  website?: string;
- people?: { id: string; name: string; firstName?: string; lastName?: string; title: string; roles: string[]; email: string; phone: string; portalAccess: boolean; userType?: "internal" | "external"; access?: "admin" | "user" | "normal" }[];
+ // roles: old data only (Primary contact / Signing officer were removed from the Client Team); nothing shows, edits or writes them any more
+ people?: { id: string; name: string; firstName?: string; lastName?: string; title: string; roles?: string[]; email: string; phone: string; portalAccess: boolean; userType?: "internal" | "external"; access?: "admin" | "user" | "normal" }[];
 }
 
 export const clientsData: Client[] = [

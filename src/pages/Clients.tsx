@@ -180,11 +180,6 @@ const ClientTeamCell = ({ clientId, people }: { clientId: string; people: Client
       return (
        <div key={p.id} className="px-2.5 py-2 border-b border-border/40 last:border-b-0">
         <p className="text-sm font-medium text-foreground">{p.name}</p>
-        {p.roles.length > 0 && (
-         <div className="flex flex-wrap gap-1 mt-1">
-          {p.roles.map(r => <span key={r} className="inline-flex items-center px-2 py-0.5 bg-primary/10 text-primary text-xs rounded-full">{r}</span>)}
-         </div>
-        )}
         <p className="text-xs text-primary mt-1 truncate">{p.email}</p>
         {access && <p className="text-xs text-muted-foreground">{access}</p>}
        </div>

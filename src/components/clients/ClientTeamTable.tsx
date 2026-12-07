@@ -12,15 +12,18 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 // ── Client Team ──────────────────────────────────────────────────────────────
 // The Client Team card of Add New Client (people table, search and filters, add / edit row, delete confirmation),
 // shared with the Client Team tab of a client. The people live in the parent (people / onChange); everything else is local.
+// Columns, in order: checkbox, First name*, Last name*, Title, Email*, Business Phone, Team type, Access type, Actions (* = needed to confirm a row).
+// No roles: the client app's Invite & Assign Team flow only has Team type, Access type, name, email and title.
 
-const PEOPLE_ROLES = ["Primary contact", "Signing officer"];
 // Team type and Access type mirror the client portal / client app (Atin, Nov 30)
 const USER_TYPES = [{ value: "internal", label: "Internal" }, { value: "external", label: "External" }] as const;
 const ACCESS_TYPES = [{ value: "user", label: "Client User" }, { value: "admin", label: "Client Admin" }] as const;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // `name` is derived (first name + last name, set when a row is confirmed) so everything that reads a person's name keeps working
 export type Person = {
-  id: string; firstName: string; lastName: string; name: string; title: string; roles: string[]; email: string; phone: string;
+  id: string; firstName: string; lastName: string; name: string; title: string; email: string; phone: string;
+  // Old data only: a client saved when the team still had roles carries them. Nothing shows, edits or writes them any more
+  roles?: string[];
   userType: (typeof USER_TYPES)[number]["value"]; access: (typeof ACCESS_TYPES)[number]["value"]; portalAccess: boolean;
 };
 // `attempted` switches the email messages on after the first Confirm click on that row
@@ -33,7 +36,7 @@ const newPersonId = (taken: { id: string }[] = []) => {
   do { id = `P${++_pid}`; } while (taken.some(p => p.id === id));
   return id;
 };
-const blankPerson = (roles: string[] = [], taken: { id: string }[] = []): Person => ({ id: newPersonId(taken), firstName: "", lastName: "", name: "", title: "", roles, email: "", phone: "", userType: "external", access: "user", portalAccess: false });
+const blankPerson = (taken: { id: string }[] = []): Person => ({ id: newPersonId(taken), firstName: "", lastName: "", name: "", title: "", email: "", phone: "", userType: "external", access: "user", portalAccess: false });
 
 // Same formatter as the phone field of Add New Client
 const formatNational = (v: string) => {
@@ -51,20 +54,6 @@ const PersonEditRow = ({
     <td className="px-4 py-2 min-w-[120px]"><Input className="h-8 text-sm" placeholder="First name" value={draft.firstName} onChange={e => onChange({ ...draft, firstName: e.target.value })} /></td>
     <td className="px-4 py-2 min-w-[120px]"><Input className="h-8 text-sm" placeholder="Last name" value={draft.lastName} onChange={e => onChange({ ...draft, lastName: e.target.value })} /></td>
     <td className="px-4 py-2 min-w-[140px]"><Input className="h-8 text-sm" placeholder="Title" value={draft.title} onChange={e => onChange({ ...draft, title: e.target.value })} /></td>
-    <td className="px-4 py-2 min-w-[180px]">
-      <div className="flex flex-wrap gap-1">
-        {PEOPLE_ROLES.map(r => {
-          const on = draft.roles.includes(r);
-          return (
-            <button key={r} type="button"
-              onClick={() => onChange({ ...draft, roles: on ? draft.roles.filter(x => x !== r) : [...draft.roles, r] })}
-              className={`h-7 px-2.5 rounded-full border text-xs font-medium transition-colors ${on ? "border-[#1C63A6] bg-[#1C63A6]/10 text-[#1C63A6]" : "border-border text-muted-foreground hover:bg-muted"}`}>
-              {r}
-            </button>
-          );
-        })}
-      </div>
-    </td>
     <td className="px-4 py-2 min-w-[200px]">
       <Input className="h-8 text-sm" type="email" placeholder="name@company.com" value={draft.email} onChange={e => onChange({ ...draft, email: e.target.value })} />
       {emailError && <p className="text-xs text-destructive mt-1">{emailError}</p>}
@@ -103,14 +92,14 @@ const PersonEditRow = ({
 type ClientTeamTableProps = {
   people: Person[];
   onChange: (people: Person[]) => void;
-  // Add New Client: opens a row for the Primary contact on the first render while the team is still empty
+  // Add New Client: opens an empty row on the first render while the team is still empty
   startWithAddRow?: boolean;
-  // Red line under the table, e.g. "At least one Primary contact is required"
+  // Red line under the table, e.g. "At least one team member is required"
   error?: string;
 };
 
 export function ClientTeamTable({ people, onChange, startWithAddRow, error }: ClientTeamTableProps) {
-  const [pendingPerson, setPendingPerson] = useState<PendingPerson | null>(() => (startWithAddRow && people.length === 0 ? { mode: "add", draft: blankPerson(["Primary contact"], people) } : null));
+  const [pendingPerson, setPendingPerson] = useState<PendingPerson | null>(() => (startWithAddRow && people.length === 0 ? { mode: "add", draft: blankPerson(people) } : null));
   const [selectedPeople, setSelectedPeople] = useState<Set<string>>(new Set());
   const [teamSearch, setTeamSearch] = useState("");
   const [teamTypeFilter, setTeamTypeFilter] = useState<Person["userType"][]>([]);
@@ -136,7 +125,7 @@ export function ClientTeamTable({ people, onChange, startWithAddRow, error }: Cl
     else onChange(people.map(p => (p.id === pendingPerson.originalId ? person : p)));
     setPendingPerson(null);
   };
-  const startAddPerson = () => { if (!pendingPerson) setPendingPerson({ mode: "add", draft: blankPerson([], people) }); };
+  const startAddPerson = () => { if (!pendingPerson) setPendingPerson({ mode: "add", draft: blankPerson(people) }); };
   const startEditPerson = (p: Person) => { if (!pendingPerson) setPendingPerson({ mode: "edit", originalId: p.id, draft: { ...p } }); };
   // The row trash and the Delete button below the table both ask first: one person shows their name, several show the count
   const askDeletePeople = (ids: string[]) => {
@@ -200,7 +189,6 @@ export function ClientTeamTable({ people, onChange, startWithAddRow, error }: Cl
                 <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">First name<span className="text-destructive ml-0.5">*</span></th>
                 <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Last name<span className="text-destructive ml-0.5">*</span></th>
                 <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Title</th>
-                <th className="text-left px-4 py-3 text-sm font-semibold text-foreground">Roles</th>
                 <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Email<span className="text-destructive ml-0.5">*</span></th>
                 <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Business Phone</th>
                 <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">
@@ -260,13 +248,6 @@ export function ClientTeamTable({ people, onChange, startWithAddRow, error }: Cl
                     <td className="px-4 py-3 text-sm font-medium text-foreground whitespace-nowrap">{p.firstName}</td>
                     <td className="px-4 py-3 text-sm font-medium text-foreground whitespace-nowrap">{p.lastName || "—"}</td>
                     <td className="px-4 py-3 text-sm text-muted-foreground whitespace-nowrap">{p.title || "—"}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap gap-1">
-                        {p.roles.length === 0 ? <span className="text-muted-foreground">—</span> : p.roles.map(r => (
-                          <span key={r} className="inline-flex items-center px-2 py-0.5 bg-primary/10 text-primary text-xs rounded-full">{r}</span>
-                        ))}
-                      </div>
-                    </td>
                     <td className="px-4 py-3 text-sm text-muted-foreground">{p.email}</td>
                     <td className="px-4 py-3 text-sm text-muted-foreground whitespace-nowrap">{p.phone || "—"}</td>
                     <td className="px-4 py-3 text-sm text-muted-foreground whitespace-nowrap">{USER_TYPES.find(o => o.value === p.userType)?.label}</td>
@@ -285,7 +266,7 @@ export function ClientTeamTable({ people, onChange, startWithAddRow, error }: Cl
                 )
               )}
               {teamFiltering && visiblePeople.length === 0 && (
-                <tr><td colSpan={10} className="px-4 py-12 text-center text-sm text-muted-foreground">No team members match</td></tr>
+                <tr><td colSpan={9} className="px-4 py-12 text-center text-sm text-muted-foreground">No team members match</td></tr>
               )}
               {pendingPerson?.mode === "add" && (
                 <PersonEditRow draft={pendingPerson.draft}
