@@ -1,6 +1,5 @@
 import { useState, useEffect, type ReactNode } from "react";
 import { ArrowLeft, X, Zap, Bell, Shield, ChevronDown, ChevronUp, Sparkles, CheckSquare, Database, CircleHelp, MessageSquare, FileOutput, RotateCcw, Check, Info, Clock, Pencil, Trash2, Plus, Upload, Building2, Search, AlignLeft, AlignCenter, AlignRight, CircleUser, Signature, ShieldCheck, PanelLeft, Layers, UserMinus, UserPlus, UserCog, GripVertical, Lock, Eye, EyeOff } from "lucide-react";
-import { Link } from "react-router-dom";
 import { getEnabled, setEnabled, subscribeEnabled } from "@/lib/timeTrackerStore";
 import { toast } from "sonner";
 import * as SheetPrimitive from "@radix-ui/react-dialog";
@@ -16,7 +15,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DeleteTeamMemberDialog } from "@/components/DeleteTeamMemberDialog";
-import { loadMembers, type TeamMemberRow } from "@/data/teamMembersData";
+import { loadMembers, saveMemberRecord, type TeamMemberRow } from "@/data/teamMembersData";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { applyReassignments, findAssignedWork, type ReassignGroup } from "@/lib/teamAssignments";
 import { useEngagements } from "@/store/EngagementsContext";
 import { getEngagementMeta, setEngagementMeta } from "@/store/engagementsStore";
@@ -201,7 +201,7 @@ export function SettingsPanel({ open, onOpenChange, firmNav }: SettingsPanelProp
  {activeSection === "roles" && <RolesContent />}
  {activeSection === "privacy" && <PlaceholderContent title="Privacy & Security" />}
  {activeSection === "export" && <PlaceholderContent title="Export Data" />}
- {activeSection === "time-tracking" && <TimeTrackingContent onClose={() => onOpenChange(false)} />}
+ {activeSection === "time-tracking" && <TimeTrackingContent />}
  </div>
  </div>
  </SheetPrimitive.Content>
@@ -1785,15 +1785,35 @@ function PlaceholderContent({ title }: { title: string }) {
 // A member's rate is missing when it is "-" or blank (how the Teams page shows it; Edit team member saves a blank rate as "-").
 const hasRate = (m: TeamMemberRow) => !["", "-"].includes(m.hourlyRate.trim());
 // The warning under the switch and the toast when it is turned on use the same sentence.
-const ratesMissingText = (n: number) => `${n} team member${n === 1 ? " has" : "s have"} no hourly rate. Set rates in Teams so their time can be costed.`;
+const ratesMissingText = (n: number) => `${n} team member${n === 1 ? " has" : "s have"} no hourly rate. Add them below.`;
+// A rate is saved the way Edit team member saves it: two decimals, and a blank or invalid one becomes "-".
+const formatRate = (value: string) => {
+ const rate = parseFloat(value);
+ return Number.isFinite(rate) && rate >= 0 ? rate.toFixed(2) : "-";
+};
+// What the rates grid starts from for a member: the saved rate, or blank while there is none.
+const savedRate = (m: TeamMemberRow) => (hasRate(m) ? m.hourlyRate.trim() : "");
 
-function TimeTrackingContent({ onClose }: { onClose: () => void }) {
+function TimeTrackingContent() {
  const [enabled, setEnabledState] = useState(() => getEnabled());
- // The same members and rates as the Teams page: read from the same store, so a rate saved on Edit team member shows up here.
+ // The same members, rates and order as the Teams page: read from the same store, so a rate saved on Edit team member shows up here, and one saved below shows up on the Teams page the next time it opens.
  const members = loadMembers();
+ // The warning and the toast count the saved rates, not the edits in the grid below.
  const missing = members.filter(m => !hasRate(m)).length;
+ // The grid edits a draft (a rate as typed, only for the members touched) that stays out of the store until Save; Cancel drops it.
+ const [draft, setDraft] = useState<Record<string, string>>({});
+ const [allRate, setAllRate] = useState("");
+ const rateOf = (m: TeamMemberRow) => draft[m.key] ?? savedRate(m);
+ const changed = members.filter(m => formatRate(rateOf(m)) !== formatRate(savedRate(m)));
 
  useEffect(() => subscribeEnabled(setEnabledState), []);
+
+ const applyToAll = () => setDraft(Object.fromEntries(members.map(m => [m.key, formatRate(allRate)])));
+ const saveRates = () => {
+ changed.forEach(m => saveMemberRecord({ ...m, hourlyRate: formatRate(rateOf(m)) }));
+ setDraft({});
+ toast.success("Hourly rates saved");
+ };
 
  const handleToggle = (val: boolean) => {
  setEnabled(val);
@@ -1809,7 +1829,33 @@ function TimeTrackingContent({ onClose }: { onClose: () => void }) {
  <Clock className="h-5 w-5 text-primary" />
  </div>
  <div>
+ <div className="flex items-center gap-1.5">
  <h3 className="font-semibold text-lg">Time Tracking</h3>
+ <Popover>
+ <PopoverTrigger asChild>
+ <button type="button" className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors" aria-label="How it works">
+ <Info className="h-4 w-4" />
+ </button>
+ </PopoverTrigger>
+ <PopoverContent align="start" className="w-80 space-y-3" aria-label="How it works">
+ <p className="text-sm font-medium text-foreground">How it works</p>
+ {[
+ 'Timer starts automatically when you open an engagement',
+ 'After 15 minutes of inactivity, time moves from Active to Idle',
+ 'Click the timer icon in the top bar to view all tracked time',
+ 'Log your time directly from the header panel',
+ 'All outstanding time is automatically logged at 11:59 PM',
+ ].map((item, i) => (
+ <div key={i} className="flex items-start gap-2.5">
+ <div className="w-5 h-5 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+ <span className="text-[10px] font-bold text-primary">{i + 1}</span>
+ </div>
+ <p className="text-sm text-muted-foreground">{item}</p>
+ </div>
+ ))}
+ </PopoverContent>
+ </Popover>
+ </div>
  <p className="text-sm text-muted-foreground">Manage automatic time tracking for engagements.</p>
  </div>
  </div>
@@ -1823,10 +1869,7 @@ function TimeTrackingContent({ onClose }: { onClose: () => void }) {
  and idle time is when you are away from the engagement for longer than 15 minutes.
  </p>
  {enabled && missing > 0 && (
- <p className="text-sm text-amber-800 dark:text-amber-200 mt-2">
- {ratesMissingText(missing)}{" "}
- <Link to="/teams" onClick={onClose} className="text-sm text-link hover:underline">Go to Teams</Link>
- </p>
+ <p className="text-sm text-amber-800 dark:text-amber-200 mt-2">{ratesMissingText(missing)}</p>
  )}
  </div>
  <Switch
@@ -1845,22 +1888,56 @@ function TimeTrackingContent({ onClose }: { onClose: () => void }) {
  </div>
  )}
 
+ {/* Team hourly rates: one rate on top fills every row, then any row can be changed. Nothing reaches the Teams page until Save. */}
  <div className="space-y-3">
- <p className="text-sm font-medium text-foreground">How it works</p>
- {[
- 'Timer starts automatically when you open an engagement',
- 'After 15 minutes of inactivity, time moves from Active to Idle',
- 'Click the timer icon in the top bar to view all tracked time',
- 'Log your time directly from the header panel',
- 'All outstanding time is automatically logged at 11:59 PM',
- ].map((item, i) => (
- <div key={i} className="flex items-start gap-2.5">
- <div className="w-5 h-5 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
- <span className="text-[10px] font-bold text-primary">{i + 1}</span>
+ <p className="text-sm font-medium text-foreground">Team hourly rates</p>
+ <div className="flex items-center gap-3">
+ <Label htmlFor="rate-for-all" className="whitespace-nowrap">Rate for all</Label>
+ <div className="relative">
+ <span className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">$</span>
+ <Input id="rate-for-all" type="number" min="0" step="0.01" placeholder="0.00" value={allRate} onChange={e => setAllRate(e.target.value.replace(/-/g, ""))} className="pl-6 w-32" />
  </div>
- <p className="text-sm text-muted-foreground">{item}</p>
+ <Button variant="outline" disabled={formatRate(allRate) === "-"} onClick={applyToAll}>Apply to all</Button>
  </div>
+ <div className="max-h-80 overflow-auto rounded-lg border border-border">
+ <table className="w-full text-sm">
+ <thead className="sticky top-0 z-10">
+ <tr className="bg-muted">
+ {["Name", "Category", "Title", "Hourly rate ($)"].map(h => (
+ <th key={h} className="text-left px-2.5 py-3.5 font-medium text-foreground whitespace-nowrap">{h}</th>
  ))}
+ </tr>
+ </thead>
+ <tbody>
+ {members.map(m => {
+ const value = rateOf(m);
+ return (
+ <tr key={m.key} className="border-t border-border hover:bg-muted/10 transition-colors">
+ <td className="px-2.5 py-2.5 text-foreground">{m.name}</td>
+ <td className="px-2.5 py-2.5 text-foreground">{m.category}</td>
+ <td className="px-2.5 py-2.5 text-foreground">{m.title}</td>
+ <td className="px-2.5 py-1.5">
+ <Input
+ type="number"
+ min="0"
+ step="0.01"
+ placeholder="0.00"
+ aria-label={`Hourly rate for ${m.name}`}
+ value={value}
+ onChange={e => { const rate = e.target.value.replace(/-/g, ""); setDraft(d => ({ ...d, [m.key]: rate })); }}
+ className={cn("w-28", value.trim() === "" && "!border-amber-500")}
+ />
+ </td>
+ </tr>
+ );
+ })}
+ </tbody>
+ </table>
+ </div>
+ <div className="flex justify-end gap-2">
+ <Button variant="outline" onClick={() => setDraft({})}>Cancel</Button>
+ <Button disabled={changed.length === 0} onClick={saveRates}>Save</Button>
+ </div>
  </div>
  </div>
  );
@@ -2099,7 +2176,7 @@ function RolesContent() {
      onConfirm={confirmHide}
      title="Hide Role"
      question={`Are you sure you want to hide "${hideTarget.role.name}"?`}
-     warnings={["New teams won't be offered this role.", "Engagements reassigned above will use the role you picked."]}
+     warnings={hideTarget.groups.length > 0 ? ["New teams won't be offered this role.", "Engagements reassigned above will use the role you picked."] : ["New teams won't be offered this role."]}
      confirmLabel="Hide"
      reassignTitle={`Reassign ${hideTarget.role.name} before hiding`}
      icon={EyeOff}
