@@ -35,6 +35,7 @@ import { Layout } from "@/components/Layout";
 import { StyledCard } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { SHOW_REGION_LABELS, SHOW_MULTI_OFFICE, activeFirmIdOrMain } from "@/lib/featureFlags";
+import { entityNameFor } from "@/lib/entityName";
 
 function getActiveFirm() {
   try {
@@ -215,7 +216,7 @@ export default function Engagements() {
   { id: "clientName", label: "Client Name", cell: engagement => (
    <td className="px-6 py-2 text-sm text-foreground whitespace-nowrap truncate max-w-[240px]">
     <div className="flex items-center gap-2">
-     <Highlight text={engagement.client} query={searchQuery} />
+     <div className="min-w-0 truncate">{entityNameFor(engagement.client, engagement.id, "stacked", text => <Highlight text={text} query={searchQuery} />)}</div>
      {engagement.id === 'AUD-NPM-Dec312025' && (
       <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#39ADAD] text-white shrink-0">🎬 Demo</span>
      )}

@@ -25,9 +25,11 @@ interface CashFlowsPreviewProps {
  isEditMode?: boolean;
  onContentChanged?: (hasChanges: boolean) => void;
  entityName?: string;
+ /** "Operating as <Operating>", written under the entity name of the heading (entityLinesFor). */
+ entityLine2?: string;
 }
 
-const CashFlowsPreview = ({ isEditMode = false, onContentChanged, entityName = "Northline Precision Manufacturing Inc." }: CashFlowsPreviewProps) => {
+const CashFlowsPreview = ({ isEditMode = false, onContentChanged, entityName = "Northline Precision Manufacturing Inc.", entityLine2 }: CashFlowsPreviewProps) => {
  const { settings, addManualColumn } = useLayoutSettings();
  const { pageRef, renderOverlays } = useStatementOverlays(isEditMode);
  const fontFamily = getFontFamily(settings);
@@ -167,6 +169,7 @@ const CashFlowsPreview = ({ isEditMode = false, onContentChanged, entityName = "
  isEditMode={isEditMode}
  onContentChanged={onContentChanged}
  entityName={entityName}
+ entityLine2={entityLine2}
  pageName="Statement of Cash Flows"
  dateLabel="For the year ended December 31, 2025"
  />

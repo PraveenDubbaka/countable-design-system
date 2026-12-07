@@ -21,6 +21,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { toast } from "sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { lukaSequentialFill } from "@/lib/lukaInlineFill";
+import { entityNameFor } from "@/lib/entityName";
+import { loadEngagements } from "@/store/engagementsStore";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -432,7 +434,10 @@ export function AuditMaterialityWorksheetV3({ isUS = false, engagementId }: Audi
  const tbSig = JSON.stringify(TB);
  // A trial balance exists once it was imported for the engagement (same flag the Trial Balance page sets); the demo engagement always has one
  const tbAvailable = isDemoEngagement || !engagementId || !!localStorage.getItem(`tb-loaded-${engagementId}`);
- const entityLabel = isDemoEngagement ? "Northline Precision Manufacturing Inc." : (isUS ? "Harbor Freight LLC" : "Shipping Line Inc.");
+ // The rows' entity name follows the engagement's client and its "Name on deliverables" choice (one line: it is a field value, not a heading);
+ // the demo names are only the fallback when there is no client name
+ const engClient = loadEngagements().find(e => e.id === engagementId)?.client;
+ const entityLabel = engClient ? entityNameFor(engClient, engagementId, "inline") : (isDemoEngagement ? "Northline Precision Manufacturing Inc." : (isUS ? "Harbor Freight LLC" : "Shipping Line Inc."));
  // Saved state (V3 keys only) — read once
  const stateKey = `audit-materiality-state-v3-${scope}`;
  const attrBase = `mat-v3-${scope}`;

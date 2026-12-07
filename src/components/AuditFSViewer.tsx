@@ -229,6 +229,10 @@ const HEAD_NAVY = 'hsl(215 75% 22%)';
 const SUBTLE = 'hsl(222 15% 55%)';
 const BODY_COL = 'hsl(222 35% 16%)';
 
+// Line 2 of a stacked client name ("Operating as <Operating>") in the document's own type: it inherits the heading's font and colour, smaller and regular weight
+const COVER_NAME_LINE2 = 'block mt-1 text-base font-normal';
+const STMT_NAME_LINE2 = 'block mt-0.5 text-[13px] font-normal';
+
 // Legacy tokens — kept for table rows (dark-mode aware)
 const FG = 'hsl(var(--foreground))';
 const MFG = 'hsl(var(--muted-foreground))';
@@ -342,7 +346,7 @@ function NumCell({ value, fieldKey, section, isEditing, onUpdate, style }: NumCe
 
 // ─── Statement header block ───────────────────────────────────────────────────
 
-function StmtHeader({ entityName, title, subTitle }: { entityName: string; title: string; subTitle: string }) {
+function StmtHeader({ entityName, title, subTitle }: { entityName: React.ReactNode; title: string; subTitle: string }) {
  return (
  <div style={{ marginBottom: '24px', textAlign: 'center' }}>
  <div style={{ fontSize: '18px', fontWeight: 800, color: HEAD_NAVY, letterSpacing: '0.04em', textTransform: 'uppercase', fontFamily: FONT }}>{entityName}</div>
@@ -487,8 +491,8 @@ function TocPage({ data }: { data: FSData }) {
 
 // ─── Page: Balance Sheet ──────────────────────────────────────────────────────
 
-function BSPage({ data, entityLabel, isEditing, onUpdate }: {
- data: FSData; entityLabel: string; isEditing: boolean;
+function BSPage({ data, entityHeading, isEditing, onUpdate }: {
+ data: FSData; entityHeading: React.ReactNode; isEditing: boolean;
  onUpdate: (section: 'bs' | 'is' | 'cf' | 'eq', key: string, val: number) => void;
 }) {
  const c = computedBS(data.bs);
@@ -499,7 +503,7 @@ function BSPage({ data, entityLabel, isEditing, onUpdate }: {
 
  return (
  <div style={{ padding: '64px' }}>
- <StmtHeader entityName={entityLabel} title="Balance Sheet" subTitle={`As at ${data.yearEnd}`} />
+ <StmtHeader entityName={entityHeading} title="Balance Sheet" subTitle={`As at ${data.yearEnd}`} />
  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
  <ColHeaders yearEnd={data.yearEnd} priorYearEnd={data.priorYearEnd} />
  <tbody>
@@ -551,8 +555,8 @@ function BSPage({ data, entityLabel, isEditing, onUpdate }: {
 
 // ─── Page: Income Statement ────────────────────────────────────────────────────
 
-function ISPage({ data, entityLabel, isEditing, onUpdate }: {
- data: FSData; entityLabel: string; isEditing: boolean;
+function ISPage({ data, entityHeading, isEditing, onUpdate }: {
+ data: FSData; entityHeading: React.ReactNode; isEditing: boolean;
  onUpdate: (section: 'bs' | 'is' | 'cf' | 'eq', key: string, val: number) => void;
 }) {
  const c = computedIS(data.is);
@@ -564,7 +568,7 @@ function ISPage({ data, entityLabel, isEditing, onUpdate }: {
 
  return (
  <div style={{ padding: '64px' }}>
- <StmtHeader entityName={entityLabel} title="Statement of Income (Loss) and Retained Earnings (Deficit)" subTitle={data.periodLabel} />
+ <StmtHeader entityName={entityHeading} title="Statement of Income (Loss) and Retained Earnings (Deficit)" subTitle={data.periodLabel} />
  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
  <ColHeaders yearEnd={data.yearEnd} priorYearEnd={data.priorYearEnd} />
  <tbody>
@@ -607,8 +611,8 @@ function ISPage({ data, entityLabel, isEditing, onUpdate }: {
 
 // ─── Page: Cash Flows ─────────────────────────────────────────────────────────
 
-function CFPage({ data, entityLabel, isEditing, onUpdate }: {
- data: FSData; entityLabel: string; isEditing: boolean;
+function CFPage({ data, entityHeading, isEditing, onUpdate }: {
+ data: FSData; entityHeading: React.ReactNode; isEditing: boolean;
  onUpdate: (section: 'bs' | 'is' | 'cf' | 'eq', key: string, val: number) => void;
 }) {
  const c = computedCF(data.cf);
@@ -620,7 +624,7 @@ function CFPage({ data, entityLabel, isEditing, onUpdate }: {
 
  return (
  <div style={{ padding: '64px' }}>
- <StmtHeader entityName={entityLabel} title="Statement of Cash Flows" subTitle={data.periodLabel} />
+ <StmtHeader entityName={entityHeading} title="Statement of Cash Flows" subTitle={data.periodLabel} />
  <table style={{ width: '100%', borderCollapse: 'collapse' }}>
  <ColHeaders yearEnd={data.yearEnd} priorYearEnd={data.priorYearEnd} />
  <tbody>
@@ -753,14 +757,14 @@ const NOTE_TITLES: Record<string, string> = {
  '7': 'Commitments and Contingencies',
 };
 
-function NotesPage({ data, entityLabel, isEditing, onUpdateNote }: {
- data: FSData; entityLabel: string; isEditing: boolean;
+function NotesPage({ data, entityHeading, isEditing, onUpdateNote }: {
+ data: FSData; entityHeading: React.ReactNode; isEditing: boolean;
  onUpdateNote: (key: string, val: string) => void;
 }) {
  const keys = Object.keys(data.notes).sort((a, b) => Number(a) - Number(b));
  return (
  <div style={{ padding: '64px' }}>
- <StmtHeader entityName={entityLabel} title="Notes to Financial Statements" subTitle={data.yearEnd} />
+ <StmtHeader entityName={entityHeading} title="Notes to Financial Statements" subTitle={data.yearEnd} />
  <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
  {keys.map(k => (
  <div key={k}>
@@ -973,8 +977,11 @@ export function AuditFSViewer({ pageType, engagementId, isUS, isCompilation, isE
  setData(prev => ({...prev, [field]: val }));
  }, []);
 
- // The stored entity name is the legal name (the cover page edits it); the label follows the engagement's / client's "Name on deliverables" choice
+ // The stored entity name is the legal name (the cover page edits it); what the pages show follows the engagement's / client's "Name on deliverables" choice:
+ // the cover and the statement headings stack it (legal name, then "Operating as <Operating>" in smaller regular type), the report sentences write it on one line
  const entityLabel = entityNameFor(data.entityName, engagementId, 'inline');
+ const coverName = entityNameFor(data.entityName, engagementId, 'stacked', undefined, COVER_NAME_LINE2);
+ const stmtName = entityNameFor(data.entityName, engagementId, 'stacked', undefined, STMT_NAME_LINE2);
  const watermarkText = isCompilation ? 'DRAFT — COMPILATION' : 'DRAFT';
  const coverTitle = isCompilation ? 'Compiled Financial Information' : 'Financial Statements';
 
@@ -1007,7 +1014,7 @@ export function AuditFSViewer({ pageType, engagementId, isUS, isCompilation, isE
  <input className="text-3xl font-bold text-center border-b border-blue-300 dark:border-blue-700 bg-blue-50 dark:bg-blue-950/40 focus:outline-none w-full max-w-md"
  value={data.entityName} onChange={e => onUpdateText('entityName', e.target.value)} />
  ) : (
- <h1 style={{ fontSize: '26px', fontWeight: 700 }}>{entityLabel}</h1>
+ <h1 style={{ fontSize: '26px', fontWeight: 700 }}>{coverName}</h1>
  )}
  <div style={{ width: '100px', borderTop: `2px solid ${FG}` }} />
  <div>
@@ -1033,11 +1040,11 @@ export function AuditFSViewer({ pageType, engagementId, isUS, isCompilation, isE
  {pageType === 'toc' && <TocPage data={data} />}
  {pageType === 'auditor-report' && <AuditorReportPage data={data} entityLabel={entityLabel} />}
  {pageType === 'comp-report' && <CompReportPage data={data} entityLabel={entityLabel} isCompilation={isCompilation} />}
- {pageType === 'bs' && <BSPage data={data} entityLabel={entityLabel} isEditing={isEditing} onUpdate={onUpdate} />}
- {pageType === 'is' && <ISPage data={data} entityLabel={entityLabel} isEditing={isEditing} onUpdate={onUpdate} />}
- {pageType === 'cf' && <CFPage data={data} entityLabel={entityLabel} isEditing={isEditing} onUpdate={onUpdate} />}
+ {pageType === 'bs' && <BSPage data={data} entityHeading={stmtName} isEditing={isEditing} onUpdate={onUpdate} />}
+ {pageType === 'is' && <ISPage data={data} entityHeading={stmtName} isEditing={isEditing} onUpdate={onUpdate} />}
+ {pageType === 'cf' && <CFPage data={data} entityHeading={stmtName} isEditing={isEditing} onUpdate={onUpdate} />}
  {pageType === 'eq' && <EQPage data={data} isEditing={isEditing} onUpdate={onUpdate} />}
- {pageType === 'notes' && <NotesPage data={data} entityLabel={entityLabel} isEditing={isEditing} onUpdateNote={onUpdateNote} />}
+ {pageType === 'notes' && <NotesPage data={data} entityHeading={stmtName} isEditing={isEditing} onUpdateNote={onUpdateNote} />}
  </div>
  </>
  )}

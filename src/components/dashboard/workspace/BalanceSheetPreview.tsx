@@ -25,9 +25,11 @@ interface BalanceSheetPreviewProps {
  isEditMode?: boolean;
  onContentChanged?: (hasChanges: boolean) => void;
  entityName?: string;
+ /** "Operating as <Operating>", written under the entity name of the heading (entityLinesFor). */
+ entityLine2?: string;
 }
 
-const BalanceSheetPreview = ({ isEditMode = false, onContentChanged, entityName = "Northline Precision Manufacturing Inc." }: BalanceSheetPreviewProps) => {
+const BalanceSheetPreview = ({ isEditMode = false, onContentChanged, entityName = "Northline Precision Manufacturing Inc.", entityLine2 }: BalanceSheetPreviewProps) => {
  const { settings, addManualColumn } = useLayoutSettings();
  const { pageRef, renderOverlays } = useStatementOverlays(isEditMode);
  const fontFamily = getFontFamily(settings);
@@ -198,6 +200,7 @@ const BalanceSheetPreview = ({ isEditMode = false, onContentChanged, entityName 
  isEditMode={isEditMode}
  onContentChanged={onContentChanged}
  entityName={entityName}
+ entityLine2={entityLine2}
  pageName="Balance Sheet"
  dateLabel="As at December 31, 2025"
  />

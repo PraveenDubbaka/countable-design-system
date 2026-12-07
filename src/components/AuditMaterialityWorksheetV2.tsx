@@ -21,6 +21,8 @@ import { toast } from "sonner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { lukaSequentialFill } from "@/lib/lukaInlineFill";
+import { entityNameFor } from "@/lib/entityName";
+import { loadEngagements } from "@/store/engagementsStore";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -218,7 +220,10 @@ export function AuditMaterialityWorksheetV2({ isUS = false, engagementId }: Audi
  const [periodEnd, setPeriodEnd] = useState(isUS ? "2024-12-31" : "2025-03-31");
 
  const TB = isDemoEngagement ? TB_NPM : (isUS ? TB_US : TB_CA);
- const entityLabel = isDemoEngagement ? "Northline Precision Manufacturing Inc." : (isUS ? "Harbor Freight LLC" : "Shipping Line Inc.");
+ // The rows' entity name follows the engagement's client and its "Name on deliverables" choice (one line: it is a field value, not a heading);
+ // the demo names are only the fallback when there is no client name
+ const engClient = loadEngagements().find(e => e.id === engagementId)?.client;
+ const entityLabel = engClient ? entityNameFor(engClient, engagementId, "inline") : (isDemoEngagement ? "Northline Precision Manufacturing Inc." : (isUS ? "Harbor Freight LLC" : "Shipping Line Inc."));
 
  // Preliminary Materiality — two benchmark rows seeded from Trial Balance
  const [selectedRowId, setSelectedRowId] = useState(SEED_ROW_A);

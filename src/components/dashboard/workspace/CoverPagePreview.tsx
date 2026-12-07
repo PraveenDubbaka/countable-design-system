@@ -6,6 +6,8 @@ interface CoverPagePreviewProps {
  onContentChanged?: (hasChanges: boolean) => void;
  templateType?: "compilation" | "review" | "tax" | null;
  entityName?: string;
+ /** "Operating as <Operating>", written under the client name (entityLinesFor). */
+ entityLine2?: string;
 }
 
 type FieldKey = "clientName" | "periodEnd" | "title";
@@ -16,7 +18,7 @@ const fieldDefaults: Record<FieldKey, CoverPageFormatting> = {
  title: {...defaultFormatting, fontSize: 18, fontWeight: 600 },
 };
 
-const CoverPagePreview = ({ isEditMode = false, onContentChanged, templateType = null, entityName = "Northline Precision Manufacturing Inc." }: CoverPagePreviewProps) => {
+const CoverPagePreview = ({ isEditMode = false, onContentChanged, templateType = null, entityName = "Northline Precision Manufacturing Inc.", entityLine2 }: CoverPagePreviewProps) => {
  // Determine default title based on template type
  const getDefaultTitle = () => {
  if (templateType === "review") return "Reviewed Financial Statements";
@@ -222,6 +224,11 @@ const CoverPagePreview = ({ isEditMode = false, onContentChanged, templateType =
 
  const showOutline = toolbarVisible || isHovered || !!editingField;
 
+ // Second line of the client name: read-only, the name's type and colour, smaller and regular weight; a long line wraps in the name's alignment
+ const nameLine2 = entityLine2 ? (
+ <span style={{ fontSize: Math.round(fieldFormatting.clientName.fontSize * 0.55), color: "#000000", marginBottom: "6px", textAlign: globalAlign,...getFieldStyles("clientName"), fontWeight: 400 }}>{applyText(entityLine2, "clientName")}</span>
+ ) : null;
+
  return (
  <div className="flex-1 flex items-center justify-center p-6 bg-muted/30 relative">
  <div
@@ -300,13 +307,15 @@ const CoverPagePreview = ({ isEditMode = false, onContentChanged, templateType =
  >
  {isEditMode ? (
  <>
- {renderField("clientName", clientName, setClientName, 36, { marginBottom: "6px" })}
+ {renderField("clientName", clientName, setClientName, 36, { marginBottom: entityLine2 ? 0 : "6px" })}
+ {nameLine2}
  {renderField("periodEnd", periodEnd, setPeriodEnd, 18, { marginBottom: "10px" })}
  {renderField("title", title, setTitle, 18)}
  </>
  ) : (
  <>
- <span style={{ fontSize: fieldFormatting.clientName.fontSize, color: "#000000", marginBottom: "6px",...getFieldStyles("clientName") }}>{applyText(clientName, "clientName")}</span>
+ <span style={{ fontSize: fieldFormatting.clientName.fontSize, color: "#000000", marginBottom: entityLine2 ? 0 : "6px",...getFieldStyles("clientName") }}>{applyText(clientName, "clientName")}</span>
+ {nameLine2}
  <span style={{ fontSize: fieldFormatting.periodEnd.fontSize, color: "#000000", marginBottom: "10px",...getFieldStyles("periodEnd") }}>{applyText(periodEnd, "periodEnd")}</span>
  <span style={{ fontSize: fieldFormatting.title.fontSize, color: "#000000",...getFieldStyles("title") }}>{applyText(title, "title")}</span>
  </>

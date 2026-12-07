@@ -5,6 +5,8 @@ interface EditableTitleBlockProps {
  isEditMode?: boolean;
  onContentChanged?: (hasChanges: boolean) => void;
  entityName?: string;
+ /** "Operating as <Operating>": a read-only second line under the entity name (entityLinesFor), in the same type, smaller and regular weight. */
+ entityLine2?: string;
  pageName?: string;
  dateLabel?: string;
 }
@@ -21,6 +23,7 @@ const EditableTitleBlock = ({
  isEditMode = false,
  onContentChanged,
  entityName: initialEntity = "Cash Flow qa3",
+ entityLine2,
  pageName: initialPage = "Balance Sheet",
  dateLabel: initialDate = "As at December 31, 2024",
 }: EditableTitleBlockProps) => {
@@ -201,10 +204,18 @@ const EditableTitleBlock = ({
 
  const showOutline = toolbarVisible || isHovered || !!editingField;
 
+ // Second line of the name: read-only, the name's type and colour, smaller and regular weight (view mode draws the name at a fixed 18px)
+ const nameLine2 = entityLine2 ? (
+ <div style={{...getFieldStyles("entityName"), fontWeight: 400, fontSize: Math.round((isEditMode ? fieldFormatting.entityName.fontSize : 18) * 0.72), color: isEditMode ? "#1a1a1a" : undefined }}>
+ {applyText(entityLine2, "entityName")}
+ </div>
+ ) : null;
+
  if (!isEditMode) {
  return (
  <div style={{ marginBottom: 4 }}>
  <div style={{ fontWeight: 700, fontSize: 18,...getFieldStyles("entityName") }}>{applyText(entityName, "entityName")}</div>
+ {nameLine2}
  <div style={{ fontWeight: 700, fontSize: 18,...getFieldStyles("pageName") }}>{applyText(pageName, "pageName")}</div>
  <div style={{ fontWeight: 700, fontSize: 18, marginTop: 2,...getFieldStyles("dateLabel") }}>{applyText(dateLabel, "dateLabel")}</div>
  </div>
@@ -256,6 +267,7 @@ const EditableTitleBlock = ({
  }}
  >
  {renderField("entityName", entityName, setEntityName)}
+ {nameLine2}
  {renderField("pageName", pageName, setPageName)}
  <div style={{ height: 2 }} />
  {renderField("dateLabel", dateLabel, setDateLabel)}

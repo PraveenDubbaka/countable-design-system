@@ -27,7 +27,7 @@ import { StyledCard } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { NewAdjEntryModal, type AdjLine, type AdjEntryMeta } from "@/components/NewAdjEntryModal";
 import { readJsonFromLocalStorage, writeJsonToLocalStorage } from "@/lib/safeJson";
-import { entityNameFor } from "@/lib/entityName";
+import { entityNameFor, HEADER_BAR_LINE2 } from "@/lib/entityName";
 import { getUnresolvedDuplicateCount } from "@/data/mergeAccountsData";
 import { engagementsData } from "@/data/engagementsData";
 import MergeAccounts from "@/pages/MergeAccounts";
@@ -270,7 +270,7 @@ export default function TrialBalance() {
  <div className="w-6 h-6 rounded-md bg-sidebar-foreground/12 border border-sidebar-foreground/15 flex items-center justify-center">
  <Building2 className="h-3.5 w-3.5 text-sidebar-foreground" />
  </div>
- <span className="text-sm font-medium text-sidebar-foreground truncate max-w-[240px] 2xl:max-w-[360px]" title={clientDisplayName}>{clientDisplayName}</span>
+ <span className="text-sm font-medium leading-4 text-sidebar-foreground truncate max-w-[240px] 2xl:max-w-[360px]" title={clientDisplayName}>{entityNameFor(clientName, engagementId, "stacked", undefined, HEADER_BAR_LINE2)}</span>
  </div>
 
  <ChevronRight className="h-3.5 w-3.5 text-sidebar-foreground/60" />

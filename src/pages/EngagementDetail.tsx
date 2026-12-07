@@ -13,7 +13,7 @@ import { LukaIcon } from "@/components/LukaIcon";
 import { DocumentView } from "@/components/DocumentView";
 import { LetterView } from "@/components/LetterView";
 import { SHOW_REGION_LABELS } from "@/lib/featureFlags";
-import { entityNameFor } from "@/lib/entityName";
+import { entityNameFor, entityLinesFor, HEADER_BAR_LINE2 } from "@/lib/entityName";
 import {
  LetterEditorPanel,
  ConfirmDialog,
@@ -1486,6 +1486,7 @@ export default function EngagementDetail() {
  const engagement = engagementId ? engagementsData[engagementId] : null;
  const displayId = engagementId || "Unknown";
  const clientName = engagement?.client || "Unknown Client";
+ // Inline only where the name sits inside a sentence (letters, report text) or a tooltip; the header bar and the FS headings stack it
  const clientDisplayName = entityNameFor(clientName, engagementId, "inline");
  const status = engagement?.status || "In Progress";
 
@@ -2502,7 +2503,7 @@ export default function EngagementDetail() {
  <div className="w-6 h-6 rounded-md bg-sidebar-foreground/12 border border-sidebar-foreground/15 flex items-center justify-center">
  <Building2 className="h-3.5 w-3.5 text-sidebar-foreground" />
  </div>
- <span className="text-sm font-medium text-sidebar-foreground truncate max-w-[240px] 2xl:max-w-[360px]" title={clientDisplayName}>{clientDisplayName}</span>
+ <span className="text-sm font-medium leading-4 text-sidebar-foreground truncate max-w-[240px] 2xl:max-w-[360px]" title={clientDisplayName}>{entityNameFor(clientName, engagementId, "stacked", undefined, HEADER_BAR_LINE2)}</span>
  </div>
 
  <ChevronRight className="h-3.5 w-3.5 text-sidebar-foreground/60" />
@@ -3193,6 +3194,7 @@ export default function EngagementDetail() {
  isCompilation={checklistKey.startsWith('fs-')}
  isEditing={isFSEditing}
  entityName={clientName !== "Unknown Client" ? clientDisplayName : undefined}
+ entityHeading={clientName !== "Unknown Client" ? entityLinesFor(clientName, engagementId) : undefined}
  />
  </FSScrollCanvas>
  <CommentsPanel />

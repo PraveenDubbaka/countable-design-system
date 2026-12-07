@@ -7,9 +7,11 @@ interface NotesPreviewProps {
  isEditMode?: boolean;
  onContentChanged?: (hasChanges: boolean) => void;
  entityName?: string;
+ /** "Operating as <Operating>", written under the entity name of the heading (entityLinesFor). */
+ entityLine2?: string;
 }
 
-const NotesPreview = ({ isEditMode = false, onContentChanged, entityName = "Northline Precision Manufacturing Inc." }: NotesPreviewProps) => {
+const NotesPreview = ({ isEditMode = false, onContentChanged, entityName = "Northline Precision Manufacturing Inc.", entityLine2 }: NotesPreviewProps) => {
  const { settings } = useLayoutSettings();
  const { pageRef, renderOverlays } = useStatementOverlays(isEditMode);
  const fontFamily = getFontFamily(settings);
@@ -57,6 +59,7 @@ const NotesPreview = ({ isEditMode = false, onContentChanged, entityName = "Nort
  isEditMode={isEditMode}
  onContentChanged={onContentChanged}
  entityName={entityName}
+ entityLine2={entityLine2}
  pageName="Notes to Financial Information"
  dateLabel="For the year ended December 31, 2025"
  />

@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { Row, Group, GROUPS } from "@/lib/tbGroups";
+import { entityNameFor } from "@/lib/entityName";
 
 export type { Row, Group };
 
@@ -133,7 +134,7 @@ export default function Workbook() {
  </div>
  <div className="flex items-center gap-2">
  <span className="opacity-80">Client Name:</span>
- <span className="font-semibold">{engagement.client}</span>
+ <span className="font-semibold leading-4">{entityNameFor(engagement.client, engagement.id, "stacked", undefined, "block text-[11px] leading-[14px] font-normal text-white/70")}</span>
  </div>
  <div className="flex items-center gap-2">
  <span className="opacity-80">Year End Date:</span>
@@ -216,7 +217,7 @@ export default function Workbook() {
  <SelectValue />
  </SelectTrigger>
  <SelectContent>
- <SelectItem value={engagement.client}>{engagement.client}</SelectItem>
+ <SelectItem value={engagement.client}>{entityNameFor(engagement.client, engagement.id, "inline")}</SelectItem>
  </SelectContent>
  </Select>
  </div>
