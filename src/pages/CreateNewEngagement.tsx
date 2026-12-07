@@ -11,7 +11,7 @@ import {
   Search, ExternalLink, X, Check, UserPlus, User, AlertTriangle, Info,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Layout } from "@/components/Layout";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -26,6 +26,7 @@ import { accountingProviders } from "@/lib/accountingProviders";
 import { savedYearSources } from "@/lib/yearSourceSave";
 import { loadClients } from "@/data/clientsData";
 import { findClientByName } from "@/lib/entityName";
+import { resolveEntityType } from "@/lib/entityTypes";
 
 // Mirror of CLIENT_DATA in CreateEngagement.tsx — keep in sync if client data changes
 const CLIENT_DATA: Record<string, {
@@ -470,6 +471,9 @@ export default function CreateNewEngagement() {
   const clientInfo = CLIENT_DATA[clientName]
     ? { ...CLIENT_DATA[clientName], naics: storedClient?.naics, industryDescription: storedClient?.industryDescription }
     : null;
+  // The client bar reads CLIENT_DATA for the clients it mirrors (it wins); any other client (DEMO-NPM, every Add Client client) is read from its stored record.
+  // Only the bar uses it: the source / accounting-standards logic keeps reading clientInfo.
+  const barClient = useMemo(() => (CLIENT_DATA[clientName] ? undefined : findClientByName(clientName, storedClients)), [clientName, storedClients]);
   // The template picker narrows its tree to this entity type: the stored client record (also for clients CLIENT_DATA does not mirror), else the mirror
   const clientEntityType = useMemo(
     () => (storedClient ?? loadClients().find(c => c.entityName === clientName || c.legalEntityName === clientName))?.entityType ?? CLIENT_DATA[clientName]?.entityType,
@@ -548,6 +552,8 @@ export default function CreateNewEngagement() {
   const [customRoles, setCustomRoles] = useState<string[]>([]);
   const [showAddRoleModal, setShowAddRoleModal] = useState(false);
   const [newRoleName, setNewRoleName] = useState("");
+  const [showRecommendedAsk, setShowRecommendedAsk] = useState(false);
+  const [recommendedCount, setRecommendedCount] = useState("");
 
   const firmRoles = useRoles();
   // Hidden roles (Settings › Roles › Hide) are not offered for new teams; engagements that already have them keep showing them.
@@ -701,8 +707,23 @@ export default function CreateNewEngagement() {
     !allocOver;
 
   // Team handlers
+  // Add Recommended asks how many people will work on the engagement (prefilled with the recommended count for the type), then adds that many of the
+  // recommended roles: the first ones in Settings › Roles order.
+  const typeLabel = engagementTypeKey(engagementType) ?? engagementType;
+  const recommendedRoles = getRecommendedRoles(firmRoles, engagementTypeKey(engagementType));
+  const recommendedN = Number(recommendedCount);
+  const recommendedCountValid = Number.isInteger(recommendedN) && recommendedN >= 1 && recommendedN <= recommendedRoles.length;
+  const askRecommendedTeam = () => {
+    if (recommendedRoles.length === 0) {
+      toast.info(`No recommended roles for ${typeLabel}. Set them in Settings › Roles.`);
+      return;
+    }
+    setRecommendedCount(String(recommendedRoles.length));
+    setShowRecommendedAsk(true);
+  };
   const addRecommendedTeam = () => {
-    const recs = getRecommendedRoles(firmRoles, engagementTypeKey(engagementType)).filter(r => !isRoleHidden(r));
+    if (!recommendedCountValid) return;
+    const recs = recommendedRoles.slice(0, recommendedN);
     // The new rows share only what is left of the 100% (every row already in the table counts, confirmed or not); with nothing left they are added at 0.
     const left = Math.max(0, Math.floor(100 - tableAlloc));
     const shares = splitAllocation(recs.length, left);
@@ -711,6 +732,7 @@ export default function CreateNewEngagement() {
       ...prev,
       ...recs.map((r, i) => ({ id: uid(), role: r.name, name: "", email: "", title: "", hourlyRate: "", timeAllocation: String(shares[i]) })),
     ]);
+    setShowRecommendedAsk(false);
   };
 
   const confirmRecommendedRow = (id: string) => {
@@ -852,8 +874,13 @@ export default function CreateNewEngagement() {
             {clientName && (() => {
               const dash = "—";
               const val = (v?: string | null) => (v && v.trim() && v.trim() !== "-" ? v : dash);
-              const countryLabel = clientInfo ? (clientInfo.clientCountry === "ca" ? "Canada" : "United States") : dash;
-              const sub = [clientInfo?.entityType, clientInfo ? countryLabel : undefined, clientInfo?.naics || clientInfo?.industryDescription || clientInfo?.industryType].filter(Boolean).join(" · ") || dash;
+              // A stored client's entity type reads like the Clients list: "Corporation · CCPC"
+              const barType = barClient ? resolveEntityType(barClient) : null;
+              const entityType = clientInfo?.entityType ?? (barType ? [barType.typeLabel, barType.subType?.acronym || barType.subType?.label].filter(Boolean).join(" · ") : undefined);
+              const country = clientInfo?.clientCountry ?? (barClient ? (barClient.clientCountry === "us" ? "us" : "ca") : undefined);
+              const countryLabel = country ? (country === "ca" ? "Canada" : "United States") : dash;
+              const sub = [entityType, country ? countryLabel : undefined, clientInfo?.naics || clientInfo?.industryDescription || clientInfo?.industryType].filter(Boolean).join(" · ") || dash;
+              const partner = clientInfo?.engagementPartner ?? barClient?.engagementPartner;
               const Item = ({ label, children }: { label: string; children: React.ReactNode }) => (
                 <div className="min-w-0">
                   <div className="text-xs text-muted-foreground">{label}</div>
@@ -867,16 +894,16 @@ export default function CreateNewEngagement() {
                     <div className="text-xs text-muted-foreground">{sub}</div>
                   </div>
                   <Item label="Fiscal year-end">{fye}</Item>
-                  <Item label="Contact person">{val(clientInfo?.contactPerson)}</Item>
+                  <Item label="Contact person">{val(clientInfo?.contactPerson ?? barClient?.contactPerson)}</Item>
                   <Item label="Engagement partner">
-                    {clientInfo?.engagementPartner ? <span className="text-link font-medium">{clientInfo.engagementPartner}</span> : dash}
+                    {partner ? <span className="text-link font-medium">{partner}</span> : dash}
                   </Item>
                   <Item label="Data">
                     {clientInfo?.integrations.includes("quickbooks")
                       ? <img src={intuitQuickbooksLogo} alt="QuickBooks" className="h-5 object-contain" />
                       : "Not connected"}
                   </Item>
-                  <Item label="Business phone">{val(clientInfo?.businessPhone)}</Item>
+                  <Item label="Business phone">{val(clientInfo?.businessPhone ?? barClient?.businessPhone)}</Item>
                   <Button
                     type="button"
                     variant="outline"
@@ -1075,7 +1102,7 @@ export default function CreateNewEngagement() {
                 badge={`${teamMembers.length + recommendedPending.length} User`}
                 headerRight={
                   <div className="flex items-center gap-2">
-                    <Button variant="outline" onClick={addRecommendedTeam} className="h-9 px-3 gap-1.5 text-sm">
+                    <Button variant="outline" onClick={askRecommendedTeam} className="h-9 px-3 gap-1.5 text-sm">
                       Add Recommended
                     </Button>
                     <div className="relative">
@@ -1234,6 +1261,31 @@ export default function CreateNewEngagement() {
             }}>
               Add role
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showRecommendedAsk} onOpenChange={setShowRecommendedAsk}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>How many people will work on this engagement?</DialogTitle></DialogHeader>
+          <div className="py-2 space-y-1.5">
+            <input
+              autoFocus
+              type="number"
+              min={1}
+              max={recommendedRoles.length}
+              step={1}
+              value={recommendedCount}
+              onChange={e => setRecommendedCount(e.target.value)}
+              onKeyDown={e => { if (e.key === "Enter" && recommendedCountValid) addRecommendedTeam(); }}
+              aria-label="Number of people"
+              className="w-full h-9 px-3 text-sm rounded-md border border-input bg-background outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+            />
+            <DialogDescription className="text-xs">Recommended for {typeLabel}: up to {recommendedRoles.length}.</DialogDescription>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setShowRecommendedAsk(false)}>Cancel</Button>
+            <Button size="sm" disabled={!recommendedCountValid} onClick={addRecommendedTeam}>Add</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

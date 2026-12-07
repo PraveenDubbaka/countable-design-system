@@ -263,8 +263,7 @@ export default function Clients() {
 
  const handleCreateEngagement = (clientId: string, e: React.MouseEvent) => {
  e.stopPropagation();
- const client = clientList.find(c => c.id === clientId);
- navigate("/engagements/create", { state: { clientName: client?.entityName } });
+ navigate("/engagements/create-new", { state: { clientId } });
  };
 
  const handleDeleteClient = (clientId: string, e: React.MouseEvent) => {

@@ -31,41 +31,51 @@ const ALL: EngagementType[] = [...ENGAGEMENT_TYPES];
 const mk = (id: string, name: string, defaultRate: number, signoffLevel: SignoffLevel, opts: { appliesTo?: EngagementType[]; recommendedFor?: EngagementType[] } = {}): Omit<Role, "order"> =>
   ({ id, name, defaultRate, signoffLevel, appliesTo: opts.appliesTo ?? [...ALL], recommendedFor: opts.recommendedFor ?? [], allowedTitles: [], active: true });
 
-// The four production roles first, then the firm titles, then the roles added later (ADDED_ROLE_IDS; each starts at its master role's rate).
-// The recommended team, for every engagement type, is the twelve roles in RECOMMENDED_ROLE_IDS.
+// The four production roles (the master roles, never recommended), then their four editable copies (same name, sign-off level and rate; they can be renamed, moved, hidden and
+// ticked per engagement type), then the firm titles, then the roles added later (ADDED_ROLE_IDS; each starts at its master role's rate).
+// recommendedFor is the recommended team per engagement type (the tick columns in Settings): Compilation 2 roles, Review 4, Audit 6, T2 2.
 const SEED: Role[] = ([
-  mk("role-preparer", "Preparer", 150, "Preparer", { recommendedFor: [...ALL] }),
-  mk("role-1st-reviewer", "1st Reviewer", 275, "1st Reviewer", { recommendedFor: [...ALL] }),
-  mk("role-2nd-reviewer", "2nd Reviewer", 400, "2nd Reviewer", { recommendedFor: [...ALL] }),
+  mk("role-preparer", "Preparer", 150, "Preparer"),
+  mk("role-1st-reviewer", "1st Reviewer", 275, "1st Reviewer"),
+  mk("role-2nd-reviewer", "2nd Reviewer", 400, "2nd Reviewer"),
   mk("role-admin", "Admin", 90, "Admin"),
+  mk("role-copy-preparer", "Preparer", 150, "Preparer", { recommendedFor: [...ALL] }),
+  mk("role-copy-1st-reviewer", "1st Reviewer", 275, "1st Reviewer", { recommendedFor: ["Audit", "Review", "Compilation"] }),
+  mk("role-copy-2nd-reviewer", "2nd Reviewer", 400, "2nd Reviewer", { recommendedFor: ["Audit", "Review"] }),
+  mk("role-copy-admin", "Admin", 90, "Admin", { recommendedFor: ["Audit", "Review"] }),
   mk("role-staff-auditor", "Staff Auditor", 150, "Preparer"),
   mk("role-senior-auditor", "Senior Auditor", 200, "Preparer"),
   mk("role-manager", "Manager", 275, "1st Reviewer"),
   mk("role-eqr", "Engagement Quality Reviewer", 350, "2nd Reviewer", { appliesTo: ["Audit"] }),
   mk("role-partner", "Partner", 400, "2nd Reviewer"),
   mk("role-admin-staff", "Admin Staff", 90, "Admin"),
-  mk("role-qc-reviewer", "Quality Control Reviewer", 350, "2nd Reviewer", { recommendedFor: [...ALL] }),
-  mk("role-junior-preparer", "Junior Preparer", 150, "Preparer", { recommendedFor: [...ALL] }),
-  mk("role-senior-preparer", "Senior Preparer", 150, "Preparer", { recommendedFor: [...ALL] }),
-  mk("role-3rd-reviewer", "3rd Reviewer", 400, "2nd Reviewer", { recommendedFor: [...ALL] }),
-  mk("role-4th-reviewer", "4th Reviewer", 400, "2nd Reviewer", { recommendedFor: [...ALL] }),
-  mk("role-tax-reviewer-1", "Tax Reviewer 1", 400, "2nd Reviewer", { recommendedFor: [...ALL] }),
-  mk("role-tax-reviewer-2", "Tax Reviewer 2", 400, "2nd Reviewer", { recommendedFor: [...ALL] }),
-  mk("role-admin-1", "Admin 1", 90, "Admin", { recommendedFor: [...ALL] }),
-  mk("role-admin-2", "Admin 2", 90, "Admin", { recommendedFor: [...ALL] }),
+  mk("role-qc-reviewer", "Quality Control Reviewer", 350, "2nd Reviewer"),
+  mk("role-junior-preparer", "Junior Preparer", 150, "Preparer", { recommendedFor: ["Audit"] }),
+  mk("role-senior-preparer", "Senior Preparer", 150, "Preparer", { recommendedFor: ["Audit"] }),
+  mk("role-3rd-reviewer", "3rd Reviewer", 400, "2nd Reviewer"),
+  mk("role-4th-reviewer", "4th Reviewer", 400, "2nd Reviewer"),
+  mk("role-tax-reviewer-1", "Tax Reviewer 1", 400, "2nd Reviewer", { recommendedFor: ["T2"] }),
+  mk("role-tax-reviewer-2", "Tax Reviewer 2", 400, "2nd Reviewer"),
+  mk("role-admin-1", "Admin 1", 90, "Admin"),
+  mk("role-admin-2", "Admin 2", 90, "Admin"),
 ] as Omit<Role, "order">[]).map((r, i) => ({ ...r, order: i + 1 }));
 
-// What the seed gained after roles were first saved. A browser with saved roles gets the missing roles appended and the recommended team
-// set again (withSeedUpdates). A saved role is matched by id or by name and is never replaced, renamed or moved.
+// What the seed gained after roles were first saved. A browser with saved roles gets the missing roles appended and, once, the four editable copies (withSeedUpdates).
+// A saved role is matched by id or by name and is never replaced, renamed or moved.
 const ADDED_ROLE_IDS = ["role-junior-preparer", "role-senior-preparer", "role-3rd-reviewer", "role-4th-reviewer", "role-tax-reviewer-1", "role-tax-reviewer-2", "role-admin-1", "role-admin-2"];
-// The recommended team in the order Add Recommended lists it (every engagement type).
+// Before the copies existed the recommended team was set again on every read: these twelve roles for every type, the four retired titles below for none.
+// A saved browser gets that one last time, when its copies are added; after that the tick columns in Settings own it.
 const RECOMMENDED_ROLE_IDS = ["role-preparer", "role-junior-preparer", "role-senior-preparer", "role-1st-reviewer", "role-2nd-reviewer", "role-3rd-reviewer", "role-4th-reviewer", "role-qc-reviewer", "role-tax-reviewer-1", "role-tax-reviewer-2", "role-admin-1", "role-admin-2"];
 // Seeded titles that used to be recommended and no longer are (they stay as roles).
 const UNRECOMMENDED_ROLE_IDS = ["role-staff-auditor", "role-senior-auditor", "role-manager", "role-partner"];
+// The editable copies of the four master roles, by the master each one copies. A copy shares its master's name, so it is matched by id only.
+const COPY_OF: Record<string, string> = { "role-copy-preparer": "role-preparer", "role-copy-1st-reviewer": "role-1st-reviewer", "role-copy-2nd-reviewer": "role-2nd-reviewer", "role-copy-admin": "role-admin" };
+const COPY_ROLE_IDS = Object.keys(COPY_OF);
+// The seed as it was before the copies: what the oldest saved format is migrated onto (withSeedUpdates then adds the copies).
+const SEED_WITHOUT_COPIES: Role[] = SEED.filter(s => !COPY_ROLE_IDS.includes(s.id)).map((r, i) => ({ ...r, order: i + 1 }));
 const SEED_NAMES: Record<string, string> = Object.fromEntries(SEED.map(s => [s.id, s.name]));
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const isSeeded = (r: Role, id: string) => r.id === id || sameName(r.name, SEED_NAMES[id]);
-const recommendedRank = (r: Role) => RECOMMENDED_ROLE_IDS.findIndex(id => isSeeded(r, id));
 
 // Sorted by order, then renumbered. The locked roles are always 1-4 in their fixed order (wherever saved data had them);
 // every other role follows in its existing relative order.
@@ -86,7 +96,7 @@ const titleList = (v: unknown): string[] =>
 // keep user-added roles (Preparer level, all types); inRecommended true becomes all four types.
 const migrate = (old: Record<string, unknown>[]): Role[] => {
   const recAll = (r: Record<string, unknown>) => (r.inRecommended ? [...ALL] : []);
-  const out: Role[] = SEED.map(seed => {
+  const out: Role[] = SEED_WITHOUT_COPIES.map(seed => {
     const prev = old.find(o => o.id === seed.id || String(o.name ?? "").trim().toLowerCase() === seed.name.toLowerCase());
     if (!prev) return seed;
     return {
@@ -130,18 +140,27 @@ const migrateEqrOrder = (list: Role[]): Role[] => {
 };
 
 // Brings saved roles up to date with the seed, on every read: the roles the seed gained are appended last (a saved role with the same id or
-// name counts as already there) and the recommended team is set (the twelve roles for every type they apply to, the four retired titles for none).
-// Nothing the firm saved is removed, renamed, hidden or moved; the result is kept with the next change.
+// name counts as already there). A list without the four editable copies is from before they existed: it gets them once, right after the master roles,
+// each with its master's rate and recommended types, and the recommended team is set the way every read used to (RECOMMENDED_ROLE_IDS). With the copies in the
+// list the ticks are the firm's own and are left alone. Nothing the firm saved is removed, renamed, hidden or moved; the result is kept with the next change.
 const withSeedUpdates = (list: Role[]): Role[] => {
-  const next = normalise(list);
+  let next = normalise(list);
   SEED.filter(s => ADDED_ROLE_IDS.includes(s.id)).forEach(seed => {
     if (!next.some(r => isSeeded(r, seed.id))) next.push({ ...seed, order: next.length + 1 });
   });
-  return normalise(next.map(r => {
-    if (RECOMMENDED_ROLE_IDS.some(id => isSeeded(r, id))) return { ...r, recommendedFor: ALL.filter(t => r.appliesTo.includes(t)) };
-    if (UNRECOMMENDED_ROLE_IDS.some(id => isSeeded(r, id))) return { ...r, recommendedFor: [] };
-    return r;
-  }));
+  if (!COPY_ROLE_IDS.some(id => next.some(r => r.id === id))) {
+    next = next.map(r => {
+      if (RECOMMENDED_ROLE_IDS.some(id => isSeeded(r, id))) return { ...r, recommendedFor: ALL.filter(t => r.appliesTo.includes(t)) };
+      if (UNRECOMMENDED_ROLE_IDS.some(id => isSeeded(r, id))) return { ...r, recommendedFor: [] };
+      return r;
+    });
+    const copies = SEED.filter(s => COPY_ROLE_IDS.includes(s.id)).map(copy => {
+      const master = next.find(r => r.id === COPY_OF[copy.id]);
+      return { ...copy, defaultRate: master?.defaultRate ?? copy.defaultRate, recommendedFor: master?.recommendedFor ?? [] };
+    });
+    next = [...next.filter(r => isLockedRole(r.id)), ...copies, ...next.filter(r => !isLockedRole(r.id))].map((r, i) => ({ ...r, order: i + 1 }));
+  }
+  return normalise(next);
 };
 
 const read = (): Role[] => {
@@ -202,25 +221,27 @@ export const engagementTypeKey = (label: string | undefined | null): EngagementT
   return null;
 };
 
-// Active roles in store order; with a type, only those that apply to it.
+// Active roles in store order; with a type, only those that apply to it. The four master roles are not offered: their editable copies carry the same names.
 export const getActiveRoles = (roleList: Role[] = roles, type?: EngagementType | null) =>
-  roleList.filter(r => r.active && (!type || r.appliesTo.includes(type)));
-// Active roles recommended for the type, in the recommended order (RECOMMENDED_ROLE_IDS, not store order: the four production roles are always
-// first in the store); any other recommended role follows in store order.
+  roleList.filter(r => r.active && !isLockedRole(r.id) && (!type || r.appliesTo.includes(type)));
+// Active, visible roles ticked for the type, in store order (the order in Settings › Roles). The four master roles are never recommended; their editable copies are.
 export const getRecommendedRoles = (roleList: Role[] = roles, type?: EngagementType | null) => {
   if (!type) return [];
-  const rank = (r: Role) => { const i = recommendedRank(r); return i < 0 ? RECOMMENDED_ROLE_IDS.length : i; };
-  return roleList.filter(r => r.active && r.appliesTo.includes(type) && r.recommendedFor.includes(type)).sort((a, b) => rank(a) - rank(b));
+  return roleList.filter(r => !isLockedRole(r.id) && !isRoleHidden(r) && r.appliesTo.includes(type) && r.recommendedFor.includes(type));
 };
 // A hidden role is not offered for new teams. A role deactivated before Hide existed (active false) counts as hidden, so it can be shown again.
 export const isRoleHidden = (r: Role) => r.hidden === true || !r.active;
-// The role a team member holds (matched on name, active or not), for sign-off levels.
-export const findRoleByName = (name: string, roleList: Role[] = roles) =>
-  roleList.find(r => r.name.trim().toLowerCase() === name.trim().toLowerCase());
+// The role a team member holds (matched on name, active or not), for sign-off levels. A master role and its editable copy share a name: the master wins, so sign-off
+// behaviour is the same as before the copies existed.
+export const findRoleByName = (name: string, roleList: Role[] = roles) => {
+  const matches = roleList.filter(r => sameName(r.name, name));
+  return matches.find(r => isLockedRole(r.id)) ?? matches[0];
+};
 export const formatRate = (rate: number) => rate.toFixed(2);
 
+// Names are unique among the custom roles; a custom role may share a master role's name (the editable copies do).
 export const isRoleNameTaken = (name: string, exceptId?: string) =>
-  roles.some(r => r.id !== exceptId && r.name.trim().toLowerCase() === name.trim().toLowerCase());
+  roles.some(r => !isLockedRole(r.id) && r.id !== exceptId && sameName(r.name, name));
 
 const insertAt = (list: Role[], role: Role, position: number) => {
   const next = list.filter(r => r.id !== role.id);
