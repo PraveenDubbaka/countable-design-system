@@ -16,13 +16,13 @@ const DEFAULT_WARNINGS = [
 
 // Every item goes to a person, so there is no "Unassign" choice. A member's role shows beside the name in muted text.
 const ReassignSelect = ({
-  value, onChange, options, label, className = "w-44 shrink-0", error, disabled,
+  value, onChange, options, label, placeholder, className = "w-44 shrink-0", error, disabled,
 }: {
-  value: string; onChange: (value: string) => void; options: ReassignOption[]; label: string; className?: string; error?: boolean; disabled?: boolean;
+  value: string; onChange: (value: string) => void; options: ReassignOption[]; label: string; placeholder: string; className?: string; error?: boolean; disabled?: boolean;
 }) => (
   <Select value={value} onValueChange={onChange} disabled={disabled}>
     <SelectTrigger className={className} aria-label={label} error={error}>
-      <SelectValue placeholder="Select member" />
+      <SelectValue placeholder={placeholder} />
     </SelectTrigger>
     <SelectContent>
       {options.map(o => (
@@ -35,12 +35,15 @@ const ReassignSelect = ({
   </Select>
 );
 
-// The reassign step always lists these three tabs, in this order, even when the member has nothing in one of them.
-const TABS = [
+// The reassign step lists these three tabs, in this order, even when the member has nothing in one of them (unless the caller passes its own `tabs`).
+const DEFAULT_TABS = [
   { id: "clients", title: "Clients" },
   { id: "team", title: "Team members" },
   { id: "engagements", title: "Engagements" },
 ];
+
+// The bulk bar's error names what the selects ask for: "Select member" -> "Select a member first".
+const pickNoun = (placeholder: string) => placeholder.replace(/^select\s+/i, "");
 
 const keyOf = (groupId: string, itemId: string) => `${groupId}:${itemId}`;
 const matches = (label: string, query: string) => label.toLowerCase().includes(query);
@@ -64,6 +67,13 @@ interface DeleteTeamMemberDialogProps {
   /** Title of the reassign step, shown when there is work to hand over. */
   reassignTitle?: string;
   icon?: LucideIcon;
+  /** The tabs of the reassign step, in order; a group is matched to its tab by id. Defaults to Clients / Team members / Engagements. */
+  tabs?: { id: string; title: string }[];
+  /** Placeholder of every select ("Select member"). The bulk bar's error is built from it: "Select a member first". */
+  selectPlaceholder?: string;
+  /** The Delete User lines in the confirm step: "This action cannot be undone" above the warnings and "Are you sure you want to
+   *  delete this user?" below them. Turn off for an action that is not a deletion. Only matters when `warnings` is not empty. */
+  deleteNotes?: boolean;
 }
 
 export function DeleteTeamMemberDialog({
@@ -74,6 +84,9 @@ export function DeleteTeamMemberDialog({
   confirmLabel = "Delete",
   reassignTitle = "Reassign work before deleting",
   icon: Icon = Trash2,
+  tabs = DEFAULT_TABS,
+  selectPlaceholder = "Select member",
+  deleteNotes = true,
 }: DeleteTeamMemberDialogProps) {
   // With work to hand over the dialog has two steps (reassign, then confirm); without any it is just the confirm step.
   const [step, setStep] = useState<"reassign" | "confirm">("reassign");
@@ -96,8 +109,8 @@ export function DeleteTeamMemberDialog({
   const allAssigned = assigned === total;
   const reassigning = hasWork && step === "reassign";
 
-  // A tab for each of the three groups: the one passed in, or an empty one. It opens on the first tab that has items.
-  const tabGroups: ReassignGroup[] = TABS.map(t => groups.find(g => g.id === t.id) ?? { ...t, items: [] });
+  // A tab for each of the tabs (three by default): the group passed in, or an empty one. It opens on the first tab that has items.
+  const tabGroups: ReassignGroup[] = tabs.map(t => groups.find(g => g.id === t.id) ?? { ...t, items: [] });
   const group = tabGroups.find(g => g.id === tab) ?? tabGroups.find(g => g.items.length > 0) ?? tabGroups[0];
   const currentTab = group.id;
   const query = search.trim().toLowerCase();
@@ -188,12 +201,13 @@ export function DeleteTeamMemberDialog({
                     onChange={value => { setBulkMember(value); setBulkError(false); }}
                     options={options}
                     label="Assign selected to"
+                    placeholder={selectPlaceholder}
                     className="w-64 shrink-0"
                     error={bulkError}
                     disabled={!hasSelection}
                   />
                   <Button onClick={applyBulk} disabled={!hasSelection} className="h-9">Apply</Button>
-                  {bulkError && <span role="alert" className="text-xs text-destructive">Select a member first</span>}
+                  {bulkError && <span role="alert" className="text-xs text-destructive">Select a {pickNoun(selectPlaceholder)} first</span>}
                 </div>
 
                 <div className="flex-1 min-h-0 overflow-auto rounded-xl border border-border">
@@ -241,6 +255,7 @@ export function DeleteTeamMemberDialog({
                                 onChange={value => setChoices(prev => ({ ...prev, [key]: value }))}
                                 options={options}
                                 label={`Reassign ${item.label}`}
+                                placeholder={selectPlaceholder}
                                 className="w-72 shrink-0"
                               />
                             </td>
@@ -287,7 +302,7 @@ export function DeleteTeamMemberDialog({
                 </DialogDescription>
               </DialogHeader>
 
-              {warnings.length > 0 && <p className="text-sm text-foreground">This action cannot be undone</p>}
+              {warnings.length > 0 && deleteNotes && <p className="text-sm text-foreground">This action cannot be undone</p>}
             </div>
 
             {/* Body: the only part that scrolls, when the dialog is taller than the window */}
@@ -303,7 +318,7 @@ export function DeleteTeamMemberDialog({
                     ))}
                   </div>
 
-                  <p className="text-sm text-muted-foreground">Are you sure you want to delete this user?</p>
+                  {deleteNotes && <p className="text-sm text-muted-foreground">Are you sure you want to delete this user?</p>}
                 </>
               )}
             </div>

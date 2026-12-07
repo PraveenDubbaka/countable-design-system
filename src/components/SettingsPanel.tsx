@@ -21,7 +21,6 @@ import { applyReassignments, findAssignedWork, type ReassignGroup } from "@/lib/
 import { useEngagements } from "@/store/EngagementsContext";
 import { getEngagementMeta, setEngagementMeta } from "@/store/engagementsStore";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useRoles, addRole, updateRole, moveRole, isRoleNameTaken, isRoleHidden, isLockedRole, getRecommendedRoles, ENGAGEMENT_TYPES, SIGNOFF_LEVELS, type EngagementType, type Role, type SignoffLevel } from "@/lib/rolesStore";
@@ -1881,8 +1880,9 @@ function RolesContent() {
  const { engagements } = useEngagements();
  const canEdit = canManageFirmSettings();
  const [form, setForm] = useState<RoleForm | null>(null);
- // Hiding a role that engagements were created with asks where it goes first: the role, those engagements, and the role they move to.
- const [reassign, setReassign] = useState<{ role: Role; engagementIds: string[]; to: string } | null>(null);
+ // Hide asks in the same dialog as deleting a team member: the role, and the engagements created with it that must move to another role first.
+ const [hideTarget, setHideTarget] = useState<{ role: Role; groups: ReassignGroup[] } | null>(null);
+ const [hideOpen, setHideOpen] = useState(false);
  const [showErrors, setShowErrors] = useState(false);
  const [dragId, setDragId] = useState<string | null>(null);
  const [dropAt, setDropAt] = useState<{ id: string; side: "above" | "below" } | null>(null);
@@ -1903,24 +1903,28 @@ function RolesContent() {
  };
 
  // Hide only stops new teams from offering the role (existing engagements keep it); Show undoes it. A role deactivated before Hide existed is listed as hidden too, and Show re-enables it.
- // A role that engagements were created with (their saved teamRoles) is reassigned first: the dialog moves those engagements to another role, then the role is hidden.
+ // Hide asks first, in the dialog that deletes a team member: each engagement created with the role (its saved teamRoles) moves to the role picked for it, then the role is hidden.
+ // A role no engagement uses goes straight to the confirm step.
  const hideRole = (r: Role) => {
   const used = engagements.filter(e => getEngagementMeta(e.id).teamRoles?.some(n => sameRoleName(n, r.name)));
-  if (used.length > 0) { setReassign({ role: r, engagementIds: used.map(e => e.id), to: "" }); return; }
-  updateRole(r.id, { hidden: true }); toast.success("Role hidden"); if (form?.id === r.id) setForm(null);
+  const groups: ReassignGroup[] = used.length > 0 ? [{ id: "engagements", title: "Engagements", items: used.map(e => ({ id: e.id, label: e.id, detail: e.client })) }] : [];
+  setHideTarget({ role: r, groups });
+  setHideOpen(true);
  };
- const confirmReassign = () => {
-  const target = reassign && roles.find(r => r.id === reassign.to);
-  if (!reassign || !target) return;
-  reassign.engagementIds.forEach(id => {
-   const meta = getEngagementMeta(id);
-   setEngagementMeta(id, { ...meta, teamRoles: Array.from(new Set((meta.teamRoles ?? []).map(n => (sameRoleName(n, reassign.role.name) ? target.name : n)))) });
-  });
-  updateRole(reassign.role.id, { hidden: true });
-  const n = reassign.engagementIds.length;
-  toast.success(`Reassigned ${n} ${n === 1 ? "engagement" : "engagements"} to ${target.name} and hid ${reassign.role.name}`);
-  if (form?.id === reassign.role.id) setForm(null);
-  setReassign(null);
+ // `choices` is keyed `engagements:<engagement id>` with the id of the role picked for it.
+ const confirmHide = (choices: Record<string, string>) => {
+  if (!hideTarget) return;
+  const { role, groups } = hideTarget;
+  groups.forEach(group => group.items.forEach(item => {
+   const target = roles.find(x => x.id === choices[`${group.id}:${item.id}`]);
+   if (!target) return;
+   const meta = getEngagementMeta(item.id);
+   setEngagementMeta(item.id, { ...meta, teamRoles: Array.from(new Set((meta.teamRoles ?? []).map(n => (sameRoleName(n, role.name) ? target.name : n)))) });
+  }));
+  updateRole(role.id, { hidden: true });
+  if (form?.id === role.id) setForm(null);
+  setHideOpen(false);
+  toast.success("Role hidden");
  };
  const showRole = (r: Role) => { updateRole(r.id, { hidden: false, active: true }); toast.success("Role shown"); };
 
@@ -1988,100 +1992,84 @@ function RolesContent() {
     </div>
    )}
 
-   {/* Master roles: the four production roles in a box of their own, greyed out. Nothing can be done here. */}
-   <div className="rounded-lg border border-border bg-muted/40 overflow-auto">
-    <p className="px-2.5 py-2.5 text-sm font-medium text-muted-foreground">Master roles · not editable</p>
+   <div className="rounded-lg border border-border overflow-auto">
     <table className="w-full text-sm">
+     <thead>
+      <tr className="bg-muted">
+       <th className={cn(thCls, "w-20")}>Order</th>
+       <th className={cn(thCls, "w-32")}>Master role</th>
+       <th className={thCls}>Custom name</th>
+       {/* The number is the recommended team size for the type: the roles Add Recommended offers */}
+       {RECOMMEND_COLUMNS.map(t => <th key={t} className={cn(thCls, "text-center whitespace-normal")}>{t} ({getRecommendedRoles(roles, t).length})</th>)}
+       {canEdit && <th className={cn(thCls, "text-center w-24")}>Actions</th>}
+      </tr>
+     </thead>
      <tbody>
-      {roles.filter(r => isLockedRole(r.id)).map(r => (
-       <tr key={r.id} className="border-t border-border text-muted-foreground">
-        <td className="px-2.5 py-2.5 w-20 whitespace-nowrap">
-         <div className="flex items-center gap-1.5">
-          {canEdit ? <Lock className="h-4 w-4" aria-label="Locked" /> : <span className="w-4" />}
-          <span>{r.order}</span>
-         </div>
-        </td>
-        <td className="px-2.5 py-2.5 w-32 whitespace-nowrap">{r.signoffLevel}</td>
-        <td className="px-2.5 py-2.5 whitespace-nowrap">{r.name}</td>
-       </tr>
-      ))}
-     </tbody>
-    </table>
-   </div>
-
-   <div className="space-y-2">
-    <p className="text-sm font-medium text-foreground">Custom roles</p>
-    <div className="rounded-lg border border-border overflow-auto">
-     <table className="w-full text-sm">
-      <thead>
-       <tr className="bg-muted">
-        <th className={cn(thCls, "w-20")}>Order</th>
-        <th className={cn(thCls, "w-32")}>Master role</th>
-        <th className={thCls}>Custom name</th>
-        {/* The number is the recommended team size for the type: the roles Add Recommended offers */}
-        {RECOMMEND_COLUMNS.map(t => <th key={t} className={cn(thCls, "text-center whitespace-normal")}>{t} ({getRecommendedRoles(roles, t).length})</th>)}
-        {canEdit && <th className={cn(thCls, "text-center w-24")}>Actions</th>}
-       </tr>
-      </thead>
-      <tbody>
-       {roles.filter(r => !isLockedRole(r.id)).map(r => {
-        const off = isRoleHidden(r);
-        const above = dropAt?.id === r.id && dropAt.side === "above" && dragId !== r.id;
-        const below = dropAt?.id === r.id && dropAt.side === "below" && dragId !== r.id;
-        return (
-         <tr
-          key={r.id}
-          onDragOver={e => {
-           if (!dragId) return;
-           e.preventDefault();
-           const rect = e.currentTarget.getBoundingClientRect();
-           const side = e.clientY < rect.top + rect.height / 2 ? "above" : "below";
-           if (dropAt?.id !== r.id || dropAt.side !== side) setDropAt({ id: r.id, side });
-          }}
-          onDrop={e => { e.preventDefault(); onDropRow(); }}
-          className={cn("border-t border-border hover:bg-muted/10 transition-colors", dragId === r.id && "opacity-50")}
-          style={above ? { boxShadow: "inset 0 2px 0 hsl(var(--primary))" } : below ? { boxShadow: "inset 0 -2px 0 hsl(var(--primary))" } : undefined}
-         >
-          <td className="px-2.5 py-2.5 whitespace-nowrap">
-           <div className="flex items-center gap-1.5 text-muted-foreground">
-            {canEdit && off ? (
-             <Lock className="h-4 w-4" aria-label="Locked" />
-            ) : canEdit ? (
-             <span
-              draggable
-              onDragStart={e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", r.id); setDragId(r.id); }}
-              onDragEnd={() => { setDragId(null); setDropAt(null); }}
-              className="cursor-grab active:cursor-grabbing"
-              aria-label={`Drag to reorder ${r.name}`}
-             >
-              <GripVertical className="h-4 w-4" />
-             </span>
-            ) : <span className="w-4" />}
-            <span className="text-foreground">{r.order}</span>
+      {roles.map(r => {
+       const off = isRoleHidden(r);
+       const locked = isLockedRole(r.id);
+       // The master roles are the first rows, greyed out: nothing can be done on them, and they are never recommended.
+       const tone = locked ? "text-muted-foreground" : "text-foreground";
+       const above = dropAt?.id === r.id && dropAt.side === "above" && dragId !== r.id;
+       const below = dropAt?.id === r.id && dropAt.side === "below" && dragId !== r.id;
+       return (
+        <tr
+         key={r.id}
+         onDragOver={e => {
+          if (!dragId) return;
+          // Locked rows are not drop targets (nothing can go above or between them): no drop line, and the drop is refused.
+          if (locked) { if (dropAt) setDropAt(null); return; }
+          e.preventDefault();
+          const rect = e.currentTarget.getBoundingClientRect();
+          const side = e.clientY < rect.top + rect.height / 2 ? "above" : "below";
+          if (dropAt?.id !== r.id || dropAt.side !== side) setDropAt({ id: r.id, side });
+         }}
+         onDrop={e => { if (locked) return; e.preventDefault(); onDropRow(); }}
+         className={cn("border-t border-border", locked ? "bg-muted/40 text-muted-foreground" : "hover:bg-muted/10 transition-colors", dragId === r.id && "opacity-50")}
+         style={above ? { boxShadow: "inset 0 2px 0 hsl(var(--primary))" } : below ? { boxShadow: "inset 0 -2px 0 hsl(var(--primary))" } : undefined}
+        >
+         <td className="px-2.5 py-2.5 whitespace-nowrap">
+          <div className="flex items-center gap-1.5 text-muted-foreground">
+           {canEdit && (locked || off) ? (
+            <Lock className="h-4 w-4" aria-label="Locked" />
+           ) : canEdit ? (
+            <span
+             draggable
+             onDragStart={e => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", r.id); setDragId(r.id); }}
+             onDragEnd={() => { setDragId(null); setDropAt(null); }}
+             className="cursor-grab active:cursor-grabbing"
+             aria-label={`Drag to reorder ${r.name}`}
+            >
+             <GripVertical className="h-4 w-4" />
+            </span>
+           ) : <span className="w-4" />}
+           <span className={tone}>{r.order}</span>
+          </div>
+         </td>
+         <td className={cn("px-2.5 py-2.5 whitespace-nowrap", tone, off && "opacity-50")}>{r.signoffLevel}</td>
+         {/* The name may wrap, so the four tick columns and Actions still fit the dialog at 1280px wide */}
+         <td className="px-2.5 py-2.5">
+          <div className="flex items-center gap-2 min-h-5">
+           <span className={cn(tone, off && "opacity-50")}>{r.name}</span>
+           {locked && <Badge variant="secondary">Master</Badge>}
+           {off && <Badge variant="secondary">Hidden</Badge>}
+          </div>
+         </td>
+         {RECOMMEND_COLUMNS.map(t => (
+          <td key={t} className="px-2.5 py-2.5">
+           <div className={cn("flex justify-center", off && "opacity-50")}>
+            <Checkbox
+             checked={!locked && r.recommendedFor.includes(t)}
+             disabled={locked || !canEdit || off || !r.appliesTo.includes(t)}
+             onCheckedChange={checked => updateRole(r.id, { recommendedFor: ENGAGEMENT_TYPES.filter(x => (x === t ? checked === true : r.recommendedFor.includes(x))) })}
+             aria-label={`${r.name} recommended for ${t}`}
+            />
            </div>
           </td>
-          <td className={cn("px-2.5 py-2.5 whitespace-nowrap text-foreground", off && "opacity-50")}>{r.signoffLevel}</td>
-          {/* The name may wrap, so the four tick columns and Actions still fit the dialog at 1280px wide */}
-          <td className="px-2.5 py-2.5">
-           <div className="flex items-center gap-2 min-h-5">
-            <span className={cn("text-foreground", off && "opacity-50")}>{r.name}</span>
-            {off && <Badge variant="secondary">Hidden</Badge>}
-           </div>
-          </td>
-          {RECOMMEND_COLUMNS.map(t => (
-           <td key={t} className="px-2.5 py-2.5">
-            <div className={cn("flex justify-center", off && "opacity-50")}>
-             <Checkbox
-              checked={r.recommendedFor.includes(t)}
-              disabled={!canEdit || off || !r.appliesTo.includes(t)}
-              onCheckedChange={checked => updateRole(r.id, { recommendedFor: ENGAGEMENT_TYPES.filter(x => (x === t ? checked === true : r.recommendedFor.includes(x))) })}
-              aria-label={`${r.name} recommended for ${t}`}
-             />
-            </div>
-           </td>
-          ))}
-          {canEdit && (
-           <td className="px-2.5 py-2.5 text-center">
+         ))}
+         {canEdit && (
+          <td className="px-2.5 py-2.5 text-center">
+           {!locked ? (
             <div className="flex items-center justify-center gap-1">
              {off ? <span className="w-6" /> : (
               <button type="button" className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors" aria-label={`Edit ${r.name}`} onClick={() => openEdit(r)}>
@@ -2092,41 +2080,34 @@ function RolesContent() {
               {off ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
              </button>
             </div>
-           </td>
-          )}
-         </tr>
-        );
-       })}
-      </tbody>
-     </table>
-    </div>
+           ) : <div className="h-6" />}
+          </td>
+         )}
+        </tr>
+       );
+      })}
+     </tbody>
+    </table>
    </div>
 
-   <Dialog open={!!reassign} onOpenChange={open => { if (!open) setReassign(null); }}>
-    <DialogContent className="max-w-md">
-     <DialogHeader><DialogTitle>Reassign before hiding</DialogTitle></DialogHeader>
-     {reassign && (
-      <div className="space-y-4 py-2">
-       <DialogDescription>
-        {reassign.role.name} is used in {reassign.engagementIds.length} {reassign.engagementIds.length === 1 ? "engagement" : "engagements"}: {reassign.engagementIds.slice(0, 5).join(", ")}{reassign.engagementIds.length > 5 ? ` + ${reassign.engagementIds.length - 5} more` : ""}
-       </DialogDescription>
-       <div className="space-y-1.5">
-        <Label className="text-xs">Move to role</Label>
-        <Select value={reassign.to} onValueChange={v => setReassign({ ...reassign, to: v })}>
-         <SelectTrigger><SelectValue placeholder="Select role" /></SelectTrigger>
-         <SelectContent>
-          {roles.filter(r => !isLockedRole(r.id) && !isRoleHidden(r) && r.id !== reassign.role.id).map(r => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
-         </SelectContent>
-        </Select>
-       </div>
-      </div>
-     )}
-     <DialogFooter>
-      <Button variant="outline" onClick={() => setReassign(null)}>Cancel</Button>
-      <Button disabled={!reassign?.to} onClick={confirmReassign}>Reassign and hide</Button>
-     </DialogFooter>
-    </DialogContent>
-   </Dialog>
+   {hideTarget && (
+    <DeleteTeamMemberDialog
+     open={hideOpen}
+     onOpenChange={setHideOpen}
+     groups={hideTarget.groups}
+     options={roles.filter(r => !isLockedRole(r.id) && !isRoleHidden(r) && r.id !== hideTarget.role.id).map(r => ({ value: r.id, label: r.name, role: r.signoffLevel }))}
+     onConfirm={confirmHide}
+     title="Hide Role"
+     question={`Are you sure you want to hide "${hideTarget.role.name}"?`}
+     warnings={["New teams won't be offered this role.", "Engagements reassigned above will use the role you picked."]}
+     confirmLabel="Hide"
+     reassignTitle={`Reassign ${hideTarget.role.name} before hiding`}
+     icon={EyeOff}
+     tabs={[{ id: "engagements", title: "Engagements" }]}
+     selectPlaceholder="Select role"
+     deleteNotes={false}
+    />
+   )}
   </div>
  );
 }
