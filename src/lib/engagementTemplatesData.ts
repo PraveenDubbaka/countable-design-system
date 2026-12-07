@@ -1,5 +1,6 @@
 import { SHOW_NFP_PCAOB_TEMPLATES } from "@/lib/featureFlags";
 import { getEntityLabels, type EntityKind } from "@/lib/entityLabels";
+import { showsCountry, type TemplateCountries } from "@/lib/templateCountries";
 // ── Engagement Templates Data ──
 // All template views for the Engagement Templates page
 
@@ -174,9 +175,10 @@ export const templateTree: TreeItem[] = [
 ];
 
 // ── Template metadata (drives the Global Templates "Filters" view) ──
-// One entry per file id in templateTree, including the flag-gated audit5101 / audit6200. `framework`
-// follows the country folder (ASPE / US GAAP); the NFP and PCAOB audits name their own. Add an entry
-// here whenever a file is added to templateTree.
+// One entry per file id in templateTree, including the flag-gated audit5101 / audit6200, plus the four
+// Partnership / Trust audits that only the Global Templates nav has. `framework` follows the country folder
+// (ASPE / US GAAP); the NFP and PCAOB audits name their own. Add an entry here whenever a file is added to
+// templateTree or to globalTemplateNavTree.
 export interface TemplateMeta {
  entity: "Corporation" | "Partnership" | "Trust";
  country: "Canada" | "United States";
@@ -214,19 +216,29 @@ export const TEMPLATE_META: Record<string, TemplateMeta> = {
  "trust-us-comp": { entity: "Trust", ...UNITED_STATES, engagementType: "Compilation" },
  "trust-us-review": { entity: "Trust", ...UNITED_STATES, engagementType: "Review" },
  "trust-us-tax": { entity: "Trust", ...UNITED_STATES, engagementType: "Tax" },
+ // Audit · Partnership / Trust (Global Templates nav only, not in templateTree)
+ "audit-ca-partnership": { entity: "Partnership", ...CANADA, engagementType: "Audit" },
+ "audit-ca-trust": { entity: "Trust", ...CANADA, engagementType: "Audit" },
+ "audit-us-partnership": { entity: "Partnership", ...UNITED_STATES, engagementType: "Audit" },
+ "audit-us-trust": { entity: "Trust", ...UNITED_STATES, engagementType: "Audit" },
 };
 
-// File nodes currently in templateTree, in tree order. Reads the live tree, so audit5101 / audit6200
-// appear only while SHOW_NFP_PCAOB_TEMPLATES is on.
+// File nodes of a tree (templateTree unless another is passed), in tree order. Reads the live tree, so
+// audit5101 / audit6200 appear only while SHOW_NFP_PCAOB_TEMPLATES is on.
 export function getTemplateFileNodes(items: TreeItem[] = templateTree): TreeItem[] {
  return items.flatMap(item => (item.type === "file" ? [item] : getTemplateFileNodes(item.children ?? [])));
 }
 
 // ── Global Templates navigation tree ──
-// The Sidebar's Global Templates tab groups by engagement type first (Audit / Compilation / Review / Tax),
-// then country, then entity. It is built from the SAME file nodes as templateTree (same ids, so selection,
-// TEMPLATE_META and the filters keep working) and only gives each leaf the label that reads under those
-// folders. templateTree itself is unchanged: TemplatePickerPanel reads it. Folder ids are prefixed "nav-".
+// The Sidebar's Global Templates tab has one folder per engagement type (Compilation / Review / Audit / Tax, in that
+// order) with the templates directly inside it: Canada first, then the United States, each in Corporation /
+// Partnership / Trust order, labelled "<Type> <Standard> (<Entity>)". There are no country folders: the firm's
+// Template countries setting (Settings › Firm Info) decides which countries' templates show, see
+// filterNavTreeByCountries. It is built from the SAME file nodes as templateTree (same ids, so selection,
+// TEMPLATE_META and the filters keep working) and only gives each leaf the label that reads in these folders.
+// templateTree itself is unchanged: TemplatePickerPanel reads it. Folder ids are prefixed "nav-".
+// The Partnership / Trust audits exist only here, not in templateTree: allTemplateViews and TEMPLATE_CONFIG open
+// them as the Corporation audit of their country, and TEMPLATE_META gives each its own entity.
 const navFile = (id: string, label: string): TreeItem => {
  const node = getTemplateFileNodes().find(n => n.id === id);
  if (!node) throw new Error(`globalTemplateNavTree: no file node "${id}" in templateTree`);
@@ -234,53 +246,54 @@ const navFile = (id: string, label: string): TreeItem => {
 };
 
 export const globalTemplateNavTree: TreeItem[] = [
- { id: "nav-audit", label: "Audit", type: "folder", children: [
- { id: "nav-audit-ca", label: "Canada", type: "folder", children: [
- navFile("audit5100", "Corporation · ASPE"),
- ...(SHOW_NFP_PCAOB_TEMPLATES ? [navFile("audit5101", "Corporation · ASNPO")] : []),
- ]},
- { id: "nav-audit-us", label: "United States", type: "folder", children: [
- navFile("audit6100", "Corporation · US GAAP"),
- ...(SHOW_NFP_PCAOB_TEMPLATES ? [navFile("audit6200", "Corporation · PCAOB")] : []),
- ]},
- ]},
  { id: "nav-compilation", label: "Compilation", type: "folder", children: [
- { id: "nav-compilation-ca", label: "Canada", type: "folder", children: [
- navFile("comp4200", "Corporation"),
- navFile("partnership-ca-comp", "Partnership"),
- navFile("trust-ca-comp", "Trust"),
- ]},
- { id: "nav-compilation-us", label: "United States", type: "folder", children: [
- navFile("corp-us-comp", "Corporation"),
- navFile("partnership-us-comp", "Partnership"),
- navFile("trust-us-comp", "Trust"),
- ]},
+ navFile("comp4200", "Compilation CSRS 4200 (Corporation)"),
+ navFile("partnership-ca-comp", "Compilation CSRS 4200 (Partnership)"),
+ navFile("trust-ca-comp", "Compilation CSRS 4200 (Trust)"),
+ navFile("corp-us-comp", "Compilation AR-C 80 (Corporation)"),
+ navFile("partnership-us-comp", "Compilation AR-C 80 (Partnership)"),
+ navFile("trust-us-comp", "Compilation AR-C 80 (Trust)"),
  ]},
  { id: "nav-review", label: "Review", type: "folder", children: [
- { id: "nav-review-ca", label: "Canada", type: "folder", children: [
- navFile("rev2400", "Corporation"),
- navFile("partnership-ca-review", "Partnership"),
- navFile("trust-ca-review", "Trust"),
+ navFile("rev2400", "Review Section 2400 (Corporation)"),
+ navFile("partnership-ca-review", "Review Section 2400 (Partnership)"),
+ navFile("trust-ca-review", "Review Section 2400 (Trust)"),
+ navFile("corp-us-review", "Review AR-C 90 (Corporation)"),
+ navFile("partnership-us-review", "Review AR-C 90 (Partnership)"),
+ navFile("trust-us-review", "Review AR-C 90 (Trust)"),
  ]},
- { id: "nav-review-us", label: "United States", type: "folder", children: [
- navFile("corp-us-review", "Corporation"),
- navFile("partnership-us-review", "Partnership"),
- navFile("trust-us-review", "Trust"),
- ]},
+ { id: "nav-audit", label: "Audit", type: "folder", children: [
+ navFile("audit5100", "Audit ASPE (Corporation)"),
+ ...(SHOW_NFP_PCAOB_TEMPLATES ? [navFile("audit5101", "Audit ASNPO (Corporation)")] : []),
+ { id: "audit-ca-partnership", label: "Audit ASPE (Partnership)", type: "file" },
+ { id: "audit-ca-trust", label: "Audit ASPE (Trust)", type: "file" },
+ navFile("audit6100", "Audit US GAAP (Corporation)"),
+ ...(SHOW_NFP_PCAOB_TEMPLATES ? [navFile("audit6200", "Audit PCAOB (Corporation)")] : []),
+ { id: "audit-us-partnership", label: "Audit US GAAP (Partnership)", type: "file" },
+ { id: "audit-us-trust", label: "Audit US GAAP (Trust)", type: "file" },
  ]},
  { id: "nav-tax", label: "Tax", type: "folder", children: [
- { id: "nav-tax-ca", label: "Canada", type: "folder", children: [
- navFile("tax-t2", "T2 · Corporation"),
- navFile("partnership-ca-tax", "T5013 · Partnership"),
- navFile("trust-ca-tax", "T3 · Trust"),
- ]},
- { id: "nav-tax-us", label: "United States", type: "folder", children: [
- navFile("corp-us-tax", "1120 · Corporation"),
- navFile("partnership-us-tax", "1065 · Partnership"),
- navFile("trust-us-tax", "1041 · Trust"),
- ]},
+ navFile("tax-t2", "T2 (Corporation)"),
+ navFile("partnership-ca-tax", "T5013 (Partnership)"),
+ navFile("trust-ca-tax", "T3 (Trust)"),
+ navFile("corp-us-tax", "1120 / 1120-S (Corporation)"),
+ navFile("partnership-us-tax", "1065 (Partnership)"),
+ navFile("trust-us-tax", "1041 (Trust)"),
  ]},
 ];
+
+// The nav tree as one firm sees it: only the leaves whose country (TEMPLATE_META) its Template countries setting includes,
+// and no folder left without leaves.
+export function filterNavTreeByCountries(items: TreeItem[], countries: TemplateCountries): TreeItem[] {
+ return items.flatMap((item): TreeItem[] => {
+ if (item.type === "file") {
+ const country = TEMPLATE_META[item.id]?.country;
+ return country && showsCountry(countries, country) ? [item] : [];
+ }
+ const children = filterNavTreeByCountries(item.children ?? [], countries);
+ return children.length > 0 ? [{ ...item, children }] : [];
+ });
+}
 
 // ── Compilation Section 4200 ──
 const comp4200: TemplateView = {
@@ -2419,6 +2432,11 @@ export const allTemplateViews: Record<string, TemplateView> = {
  audit5101,
  audit6100,
  audit6200,
+ // Audit · Partnership / Trust (Global Templates nav only): the Corporation audit of the same country
+ "audit-ca-partnership": audit5100,
+ "audit-ca-trust": audit5100,
+ "audit-us-partnership": audit6100,
+ "audit-us-trust": audit6100,
  // Canada Completion (300–399)
  "ca-305": ca305,
  "ca-306": ca306,
@@ -2548,6 +2566,11 @@ export const TEMPLATE_CONFIG: Record<string, {
  'audit5101': { sidebarType: 'audit-ca', defaultFramework: 'ASNPO — Canadian Accounting Standards for Not-for-Profit Organizations', engagementTypeLabel: 'Audit (AUD)' },
  'audit6100': { sidebarType: 'audit-us', defaultFramework: 'US GAAP — Generally Accepted Accounting Principles (United States)', engagementTypeLabel: 'Audit (AUD)' },
  'audit6200': { sidebarType: 'audit-us', defaultFramework: 'US GAAP — Generally Accepted Accounting Principles (United States)', engagementTypeLabel: 'Audit (AUD)' },
+ // Audit · Partnership / Trust (Global Templates nav only): configured like the Corporation audit of the same country
+ 'audit-ca-partnership': { sidebarType: 'audit-ca', defaultFramework: 'ASPE — Canadian Accounting Standards for Private Enterprises', engagementTypeLabel: 'Audit (AUD)' },
+ 'audit-ca-trust': { sidebarType: 'audit-ca', defaultFramework: 'ASPE — Canadian Accounting Standards for Private Enterprises', engagementTypeLabel: 'Audit (AUD)' },
+ 'audit-us-partnership': { sidebarType: 'audit-us', defaultFramework: 'US GAAP — Generally Accepted Accounting Principles (United States)', engagementTypeLabel: 'Audit (AUD)' },
+ 'audit-us-trust': { sidebarType: 'audit-us', defaultFramework: 'US GAAP — Generally Accepted Accounting Principles (United States)', engagementTypeLabel: 'Audit (AUD)' },
  'rev2400': { sidebarType: 'review-comp', defaultFramework: 'Section 2400 Review standards', engagementTypeLabel: 'Review (REV)' },
  'comp4200': { sidebarType: 'review-comp', defaultFramework: 'CSRS 4200 - Current Compilation standards', engagementTypeLabel: 'Compilation (COM)' },
  'corp-us-comp': { sidebarType: 'review-comp', defaultFramework: 'AR-C 80 - Compilation standards', engagementTypeLabel: 'Compilation (COM)' },

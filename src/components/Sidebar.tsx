@@ -25,7 +25,8 @@ const DEFAULT_CA_SO_HIDDEN: Record<string, string[]> = {
 import { createPortal } from "react-dom";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { ChevronDown, ChevronRight, ChevronLeft, Search, Plus, Expand, Trash2, Folder, Check, FileText, FileBarChart, NotebookPen, Table, Copy, Pencil, FolderInput, MoreVertical, GripVertical, X, Save, Files, Send, AlertCircle, MessageSquare, FilePlus2, FolderPlus, ArrowUpDown, Upload, Image, Download, Move, Eye, ListFilter } from "lucide-react";
-import { globalTemplateNavTree, allTemplateViews, type TreeItem, TEMPLATE_CONFIG, TEMPLATE_META, getTemplateFileNodes } from "@/lib/engagementTemplatesData";
+import { globalTemplateNavTree, filterNavTreeByCountries, allTemplateViews, type TreeItem, TEMPLATE_CONFIG, TEMPLATE_META, getTemplateFileNodes } from "@/lib/engagementTemplatesData";
+import { readTemplateCountries, type TemplateCountries } from "@/lib/templateCountries";
 import { FolderSolidIcon, FolderPlusIcon, FolderMinusIcon } from "@/components/icons/FolderIcons";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -741,7 +742,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
 
  // Engagement Templates tree state
  const [engTemplateExpandedFolders, setEngTemplateExpandedFolders] = useState<Set<string>>(
- () => new Set(["nav-compilation", "nav-compilation-ca"])
+ () => new Set(["nav-compilation"])
  );
  const engTemplateSelectedId = searchParams.get("template") || "comp4200";
  const [engTemplateSearchQuery, setEngTemplateSearchQuery] = useState("");
@@ -773,6 +774,19 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  const [engFilters, setEngFilters] = useState<EngFilters>(ENG_FILTERS_CLEARED);
  const [engFilterDraft, setEngFilterDraft] = useState<EngFilters>(ENG_FILTERS_CLEARED);
  const [engFilterOpen, setEngFilterOpen] = useState(false);
+ // Which countries' global templates the active firm sees (Settings > Firm Info > Template countries). Re-read when Settings saves
+ // ("firm-profiles-updated") and when the firm switcher changes the active firm ("firmSwitched"), so each firm shows its own.
+ const [engTemplateCountries, setEngTemplateCountries] = useState<TemplateCountries>(readTemplateCountries);
+ useEffect(() => {
+ const handler = () => setEngTemplateCountries(readTemplateCountries());
+ window.addEventListener("firm-profiles-updated", handler);
+ window.addEventListener("firmSwitched", handler);
+ return () => {
+ window.removeEventListener("firm-profiles-updated", handler);
+ window.removeEventListener("firmSwitched", handler);
+ };
+ }, []);
+ const visibleEngTree = filterNavTreeByCountries(globalTemplateNavTree, engTemplateCountries);
  const [myEngagementTemplates, setMyEngagementTemplates] = useState<import("@/lib/engagementTemplatesData").MyEngagementTemplate[]>(() =>
  readJsonFromLocalStorage("myEngagementTemplates", [])
  );
@@ -824,8 +838,15 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  // eslint-disable-next-line react-hooks/exhaustive-deps
  }, [engTemplateSelectedId]);
 
- const allEngFolderIds = getAllEngFolderIds(globalTemplateNavTree);
+ const allEngFolderIds = getAllEngFolderIds(visibleEngTree);
  const allEngExpanded = allEngFolderIds.every(id => engTemplateExpandedFolders.has(id));
+
+ // A template ticked for "Add to My Templates" that the firm no longer sees (Template countries changed) is unticked
+ useEffect(() => {
+ const visibleIds = new Set(getAllEngFileIds(visibleEngTree));
+ setSelectedEngTemplates(prev => (Array.from(prev).every(id => visibleIds.has(id)) ? prev : new Set(Array.from(prev).filter(id => visibleIds.has(id)))));
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ }, [engTemplateCountries]);
 
  const handleEngExpandCollapseAll = () => {
  if (allEngExpanded) {
@@ -845,13 +866,13 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  const engFilterCount = ENG_FILTER_SECTIONS.reduce((total, { key }) => total + engFilters[key].length, 0);
  const engFiltersActive = engFilterCount > 0;
 
- // A section's values in tree order (every value, because the popover disables the ones with no matches)
+ // A section's values in nav-tree order (every value of the whole tree, because the popover disables the ones with no matches)
  const engFilterValues = (key: EngFilterKey): string[] =>
- Array.from(new Set(getTemplateFileNodes().map(node => TEMPLATE_META[node.id]?.[key]).filter((v): v is string => !!v)));
+ Array.from(new Set(getTemplateFileNodes(globalTemplateNavTree).map(node => TEMPLATE_META[node.id]?.[key]).filter((v): v is string => !!v)));
 
  // Files the draft leaves when `skip` is ignored: an option's count is taken with its own section skipped,
- // the Show results button with nothing skipped
- const engDraftMatches = (skip?: EngFilterKey) => getTemplateFileNodes().filter(node => matchesEngFilters(node, engFilterDraft, skip));
+ // the Show results button with nothing skipped. Only the templates the firm sees (Template countries) count.
+ const engDraftMatches = (skip?: EngFilterKey) => getTemplateFileNodes(visibleEngTree).filter(node => matchesEngFilters(node, engFilterDraft, skip));
 
  // The popover always starts from the applied filters; closing it any other way discards the draft
  const handleEngFilterOpenChange = (open: boolean) => {
@@ -3700,7 +3721,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  {(() => {
  const etq = engTemplateSearchQuery.trim().toLowerCase();
  // With filters applied the tree gives way to a flat list of the matching files
- const engNodes = engFiltersActive ? getTemplateFileNodes().filter((node) => matchesEngFilters(node, engFilters)) : globalTemplateNavTree;
+ const engNodes = engFiltersActive ? getTemplateFileNodes(visibleEngTree).filter((node) => matchesEngFilters(node, engFilters)) : visibleEngTree;
  const engTreeHasMatch = engNodes.length > 0 && (!etq || engNodes.some(function check(it): boolean {
  return it.label.toLowerCase().includes(etq) || (it.children?.some(check) ?? false);
  }));

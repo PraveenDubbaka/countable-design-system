@@ -26,6 +26,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useRoles, addRole, updateRole, moveRole, isRoleNameTaken, isRoleHidden, isLockedRole, getRecommendedRoles, ENGAGEMENT_TYPES, SIGNOFF_LEVELS, type EngagementType, type Role, type SignoffLevel } from "@/lib/rolesStore";
 import { canManageFirmSettings, USER_PERMS_KEY } from "@/lib/permissions";
 import { SHOW_MULTI_OFFICE, activeFirmIdOrMain } from "@/lib/featureFlags";
+import { TEMPLATE_COUNTRIES_OPTIONS, defaultTemplateCountries, type TemplateCountries } from "@/lib/templateCountries";
 
 // ── Firm types & constants (shared with Sidebar via localStorage) ─────────────
 
@@ -52,6 +53,7 @@ interface FirmDetails {
  pegPact: string;
  invoiceNo: string;
  expiryDate: string;
+ templateCountries?: TemplateCountries; // unset until someone picks one: follows `country`
 }
 
 const DEFAULT_FIRMS: FirmProfile[] = [
@@ -1229,6 +1231,8 @@ function FirmInfoContent({ initialShowAddOffice }: { initialShowAddOffice?: bool
  };
 
  const isCA = formData.country === "Canada";
+ const templateCountries = formData.templateCountries ?? defaultTemplateCountries(formData.country);
+ const canEditTemplateCountries = canManageFirmSettings();
 
  const selectClass = "w-full h-9 px-3 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 
@@ -1410,6 +1414,28 @@ function FirmInfoContent({ initialShowAddOffice }: { initialShowAddOffice?: bool
        <Label>{isCA ? "Postal Code" : "ZIP Code"} <span className="text-destructive">*</span></Label>
        <Input value={formData.postalCode} onChange={e => setFormData(p => ({ ...p, postalCode: e.target.value }))} placeholder={isCA ? "M5V 3R7" : "10001"} />
       </div>
+     </div>
+
+     <div className="space-y-1.5">
+      <div className="flex items-center gap-2">
+       <Label>Template countries</Label>
+       <Badge variant="secondary">Super admin only</Badge>
+      </div>
+      <div role="group" aria-label="Template countries" className="rounded-[8px] border border-border overflow-hidden text-xs font-medium select-none inline-flex w-fit">
+       {TEMPLATE_COUNTRIES_OPTIONS.map((option, i) => (
+        <button
+         key={option}
+         type="button"
+         aria-pressed={templateCountries === option}
+         disabled={!canEditTemplateCountries}
+         onClick={() => setFormData(p => ({ ...p, templateCountries: option }))}
+         className={`px-3.5 py-2 transition-colors disabled:pointer-events-none disabled:opacity-50 ${i > 0 ? "border-l border-border" : ""} ${templateCountries === option ? "bg-[#1C63A6] text-white" : "text-muted-foreground hover:bg-muted"}`}
+        >
+         {option}
+        </button>
+       ))}
+      </div>
+      <p className="text-xs text-muted-foreground">Which countries&apos; global templates your firm sees.</p>
      </div>
 
      <div className="grid grid-cols-2 gap-4">
