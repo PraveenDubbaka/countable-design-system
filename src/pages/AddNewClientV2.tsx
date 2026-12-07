@@ -144,17 +144,10 @@ type CountryTaxConfig = {
   businessNumberLabel: string;
   businessNumberHint: string;
   businessNumberPlaceholder: string;
-  corporateTaxLabel: string;
-  corporateTaxPlaceholder: string;
-  payrollLabel: string;
-  payrollPlaceholder: string;
   taxIdLabel: string;
   taxIdPlaceholder: string;
   taxIdSoleProprietorLabel: string;
   taxIdSoleProprietorPlaceholder: string;
-  salesTaxLabel: string;
-  salesTaxNumberLabel: string;
-  salesTaxNumberPlaceholder: string;
   regionLabel: string;
   postalLabel: string;
   postalPlaceholder: string;
@@ -165,17 +158,10 @@ const COUNTRY_TAX_CONFIG: Record<string, CountryTaxConfig> = {
     businessNumberLabel: "Business Number (BN)",
     businessNumberHint: "CRA-issued 9-digit Business Number.",
     businessNumberPlaceholder: "e.g., 123456789",
-    corporateTaxLabel: "Corporate Tax Account",
-    corporateTaxPlaceholder: "e.g., 123456789 T0001",
-    payrollLabel: "Payroll Account (RP)",
-    payrollPlaceholder: "e.g., 123456789 RP0001",
     taxIdLabel: "Tax ID",
     taxIdPlaceholder: "Tax ID",
     taxIdSoleProprietorLabel: "SIN",
     taxIdSoleProprietorPlaceholder: "Social Insurance Number",
-    salesTaxLabel: "GST / HST Registered",
-    salesTaxNumberLabel: "GST / HST Number",
-    salesTaxNumberPlaceholder: "e.g., 123456789 RT0001",
     regionLabel: "Province",
     postalLabel: "Postal Code",
     postalPlaceholder: "e.g., M5V 3A8",
@@ -184,17 +170,10 @@ const COUNTRY_TAX_CONFIG: Record<string, CountryTaxConfig> = {
     businessNumberLabel: "EIN",
     businessNumberHint: "Employer Identification Number (format XX-XXXXXXX).",
     businessNumberPlaceholder: "e.g., 12-3456789",
-    corporateTaxLabel: "State Tax ID",
-    corporateTaxPlaceholder: "State Tax ID",
-    payrollLabel: "FEIN / Payroll Reference",
-    payrollPlaceholder: "e.g., 12-3456789",
     taxIdLabel: "Tax ID",
     taxIdPlaceholder: "Tax ID",
     taxIdSoleProprietorLabel: "SSN / ITIN",
     taxIdSoleProprietorPlaceholder: "e.g., XXX-XX-XXXX",
-    salesTaxLabel: "Sales Tax Registered",
-    salesTaxNumberLabel: "Sales Tax Registration No.",
-    salesTaxNumberPlaceholder: "State Sales Tax Number",
     regionLabel: "State",
     postalLabel: "ZIP Code",
     postalPlaceholder: "e.g., 10001",
@@ -607,6 +586,18 @@ const splitName = (name: string) => {
 // CRA program accounts a Canadian client can have, in the order they are saved
 const CRA_PROGRAMS = ["RC", "RT", "RP"];
 
+// State tax accounts a US client can have, in the order they are saved. The EIN (Business & Tax Details) is the federal number, for income tax and federal payroll;
+// these are separate state registrations, each with its own number.
+type StateTaxAccount = NonNullable<Client["stateTaxAccounts"]>[number];
+type StateTaxType = StateTaxAccount["type"];
+const STATE_TAX_ACCOUNTS: { type: StateTaxType; label: string }[] = [
+  { type: "income", label: "State income / franchise tax" },
+  { type: "payroll", label: "State payroll withholding" },
+  { type: "sales", label: "Sales tax permit" },
+];
+// Income / franchise tax only for an entity type that pays corporate tax (the rule the CRA "RC" box follows); payroll withholding and the sales tax permit are offered to every entity type
+const stateTaxOffered = (entityType: string, type: StateTaxType) => type !== "income" || !!ENTITY_CONFIG[entityType]?.hasCorporateTax;
+
 // People offered as Engagement Partner and Engagement Manager: the name is what gets saved, the title is only shown in the list
 const ENGAGEMENT_PEOPLE: { name: string; title?: string }[] = [
   { name: "Cpt Group", title: "Audit Partner" },
@@ -675,7 +666,6 @@ export default function AddNewClientV2() {
   const [website, setWebsite] = useState("");
 
   // ── Business & Tax ──────────────────────────────────────────────────────────
-  const [gstRegistered, setGstRegistered] = useState<string>("");
   const [naics, setNaics] = useState("");
   const [naicsNotListed, setNaicsNotListed] = useState(false);
   const [industryDescription, setIndustryDescription] = useState("");
@@ -684,6 +674,7 @@ export default function AddNewClientV2() {
   const [incorporationDate, setIncorporationDate] = useState<string>("");
   const [businessNumber, setBusinessNumber] = useState("");
   const [craPrograms, setCraPrograms] = useState<string[]>([]); // "RC" | "RT" | "RP", Canada only
+  const [stateTaxAccounts, setStateTaxAccounts] = useState<StateTaxAccount[]>([]); // United States only: a ticked account is in the list, with its number (empty until typed)
   const [groupName, setGroupName] = useState<string>("");
   const [clientGroups, setClientGroups] = useState<string[]>(() => loadClientGroups());
   const [newGroupInput, setNewGroupInput] = useState<string>("");
@@ -707,6 +698,16 @@ export default function AddNewClientV2() {
   const toggleCraProgram = (code: string, on: boolean) =>
     setCraPrograms(prev => CRA_PROGRAMS.filter(c => (c === code ? on : prev.includes(c))));
 
+  // Same for a state tax account (income, payroll, sales order); ticking starts with an empty number, unticking drops the number
+  const toggleStateTax = (type: StateTaxType, on: boolean) =>
+    setStateTaxAccounts(prev => STATE_TAX_ACCOUNTS.flatMap(({ type: t }) => {
+      const current = prev.find(a => a.type === t);
+      if (t !== type) return current ? [current] : [];
+      return on ? [current ?? { type: t, number: "" }] : [];
+    }));
+  const setStateTaxNumber = (type: StateTaxType, number: string) =>
+    setStateTaxAccounts(prev => prev.map(a => (a.type === type ? { ...a, number } : a)));
+
   // ── Source prefill simulation ────────────────────────────────────────────────
   const applySourcePrefill = () => {
     const sourceName = SOURCE_CARDS.find(s => s.value === selectedSource)?.label ?? selectedSource;
@@ -724,7 +725,6 @@ export default function AddNewClientV2() {
     setWebsite("https://northlineprecision.ca");
     setFiscalYearEnd("Dec 31");
     setBusinessNumber("123456789");
-    setGstRegistered("yes");
     setShowPrefillBanner(true);
     toast.success(`Client information imported from ${sourceName}`);
   };
@@ -747,7 +747,7 @@ export default function AddNewClientV2() {
     !!(clientId || legalEntityName || entityType || subCorpType || showDba || dbaName || jurisdiction || groupName || engagementPartner || engagementManager ||
       people.length || businessPhone || cellPhone || addressLine1 || addressLine2 || city || province || postalCode ||
       !mailingSame || mailLine1 || mailLine2 || mailCity || mailProvince || mailPostal || website ||
-      gstRegistered || naics || naicsNotListed || industryDescription || naicsCode || fiscalYearEnd || incorporationDate || businessNumber || craPrograms.length ||
+      naics || naicsNotListed || industryDescription || naicsCode || fiscalYearEnd || incorporationDate || businessNumber || craPrograms.length || stateTaxAccounts.length ||
       showPrefillBanner || selectedSource) || country !== "ca";
 
   const resetForm = () => {
@@ -756,8 +756,8 @@ export default function AddNewClientV2() {
     setBusinessPhone(""); setCellPhone(""); setAddressLine1(""); setAddressLine2(""); setCity(""); setProvince(""); setPostalCode(""); setWebsite("");
     setPeople([]); setAttemptedAdd(false);
     setMailingSame(true); setMailLine1(""); setMailLine2(""); setMailCity(""); setMailProvince(""); setMailPostal("");
-    setGstRegistered(""); setNaics(""); setNaicsNotListed(false); setIndustryDescription(""); setNaicsCode("");
-    setFiscalYearEnd(""); setIncorporationDate(""); setBusinessNumber(""); setCraPrograms([]); setGroupName(""); setNewGroupInput("");
+    setNaics(""); setNaicsNotListed(false); setIndustryDescription(""); setNaicsCode("");
+    setFiscalYearEnd(""); setIncorporationDate(""); setBusinessNumber(""); setCraPrograms([]); setStateTaxAccounts([]); setGroupName(""); setNewGroupInput("");
     setShowPrefillBanner(false); setSelectedSource(""); setFetching(false);
     setEntryOption("manual");
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
@@ -804,7 +804,6 @@ export default function AddNewClientV2() {
     setMailProvince(c.mailingAddress?.region ?? "");
     setMailPostal(c.mailingAddress?.postal ?? "");
     setWebsite(c.website ?? "");
-    setGstRegistered(c.gstRegistered ?? "");
     setNaics(c.naics ?? "");
     setNaicsNotListed(!!c.industryDescription);
     setIndustryDescription(c.industryDescription ?? "");
@@ -813,6 +812,8 @@ export default function AddNewClientV2() {
     setIncorporationDate(c.incorporationDate ?? "");
     setBusinessNumber(c.businessNumber ?? "");
     setCraPrograms(CRA_PROGRAMS.filter(code => c.craAccounts?.some(a => a.label === code)));
+    // United States only. A client saved before State tax accounts existed carries the old Sales Tax Registered flag: "yes" shows the Sales tax permit ticked, with no number
+    setStateTaxAccounts(c.clientCountry !== "us" ? [] : c.stateTaxAccounts?.length ? c.stateTaxAccounts : c.gstRegistered === "yes" ? [{ type: "sales", number: "" }] : []);
     setGroupName(c.groupName ?? "");
     const group = c.groupName;
     if (group) setClientGroups(prev => (prev.includes(group) ? prev : [...prev, group]));
@@ -853,6 +854,13 @@ export default function AddNewClientV2() {
     }
     const newId = `CLI-${Date.now()}`;
     const contactName = primaryContact?.name ?? "";
+    // United States only: the ticked state tax accounts that the entity type offers, in income, payroll, sales order; a ticked account with no number yet is kept
+    const stateAccounts: StateTaxAccount[] = country === "us"
+      ? STATE_TAX_ACCOUNTS.flatMap(({ type }) => {
+          const a = stateTaxAccounts.find(x => x.type === type);
+          return a && stateTaxOffered(entityType, type) ? [{ type, number: a.number.trim() }] : [];
+        })
+      : [];
     const newClient = {
       id: newId,
       clientCode: clientId.trim(),
@@ -881,7 +889,6 @@ export default function AddNewClientV2() {
       clientCountry: country as 'ca' | 'us',
       jurisdiction: jurisdiction || undefined,
       subCorpType: subCorpType || undefined,
-      gstRegistered: gstRegistered || undefined,
       naics: naicsNotListed ? undefined : (naics || undefined),
       industryDescription: naicsNotListed ? industryDescription.trim() : undefined,
       naicsCode: naicsNotListed && naicsCode.trim() ? naicsCode.trim() : undefined,
@@ -890,6 +897,7 @@ export default function AddNewClientV2() {
       craAccounts: country === "ca" && craPrograms.length
         ? craPrograms.map(code => ({ number: businessNumber.trim() ? `${businessNumber.trim()} ${code}0001` : "", label: code }))
         : undefined,
+      stateTaxAccounts: stateAccounts.length ? stateAccounts : undefined,
       groupName: resolvedGroup || undefined,
       incorporationDate: cfg?.hasIncorporation && incorporationDate ? incorporationDate : undefined,
       engagements: [],
@@ -906,6 +914,8 @@ export default function AddNewClientV2() {
         ...stored,
         ...newClient,
         id: stored.id, status: stored.status, integration: stored.integration, repository: stored.repository, assignedTeam: stored.assignedTeam, engagements: stored.engagements,
+        // The old Sales Tax Registered flag is replaced by the Sales tax permit above: a US client no longer keeps it, or an unticked permit would come back ticked the next time the form opens
+        ...(country === "us" ? { gstRegistered: undefined } : {}),
         // Client ID, short name, type and assigned partner are rewritten only when what they come from was changed, so a built-in client keeps its own spelling ("Corporation (CCPC)") and its blank Client ID
         clientCode: clientId.trim() === (stored.clientCode ?? "") ? stored.clientCode : newClient.clientCode,
         entityName: legalEntityName === stored.legalEntityName ? stored.entityName : newClient.entityName,
@@ -1061,7 +1071,7 @@ export default function AddNewClientV2() {
                   <Input value={clientId} onChange={e => setClientId(e.target.value)} />
                 </InlineField>
                 <InlineField label="Legal Entity Country" tooltip="Where is the legal entity located?">
-                  <Select value={country} onValueChange={v => { setCountry(v); setGstRegistered(""); setSubCorpType(prev => (isValidSubType(v, entityType, prev) ? prev : "")); setJurisdiction(""); setCraPrograms([]); setProvince(""); setMailProvince(""); }}>
+                  <Select value={country} onValueChange={v => { setCountry(v); setSubCorpType(prev => (isValidSubType(v, entityType, prev) ? prev : "")); setJurisdiction(""); setCraPrograms([]); setStateTaxAccounts([]); setProvince(""); setMailProvince(""); }}>
                     <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ca">Canada</SelectItem>
@@ -1169,9 +1179,9 @@ export default function AddNewClientV2() {
                       setShowDba(false);
                       setDbaName("");
                       setDbaDisplay("legal-only");
-                      setGstRegistered("");
                       setSubCorpType(prev => (isValidSubType(country, v, prev) ? prev : ""));
                       setCraPrograms([]);
+                      setStateTaxAccounts(prev => prev.filter(a => stateTaxOffered(v, a.type)));
                     }}
                   >
                     <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue placeholder="Select entity type" /></SelectTrigger>
@@ -1407,33 +1417,25 @@ export default function AddNewClientV2() {
                         </div>
                       </InlineField>
                     )}
-                    {country !== "ca" && (
-                      <>
-                        {cfg?.hasCorporateTax && (
-                          <InlineField label={taxCfg.corporateTaxLabel}>
-                            <Input placeholder={taxCfg.corporateTaxPlaceholder} />
-                          </InlineField>
-                        )}
-                        {cfg?.hasPayroll && (
-                          <InlineField label={taxCfg.payrollLabel}>
-                            <Input placeholder={taxCfg.payrollPlaceholder} />
-                          </InlineField>
-                        )}
-                        <InlineField label={taxCfg.salesTaxLabel}>
-                          <Select value={gstRegistered} onValueChange={setGstRegistered}>
-                            <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue placeholder="Select" /></SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="yes">Yes</SelectItem>
-                              <SelectItem value="no">No</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </InlineField>
-                        {gstRegistered === "yes" && (
-                          <InlineField label={taxCfg.salesTaxNumberLabel}>
-                            <Input placeholder={taxCfg.salesTaxNumberPlaceholder} />
-                          </InlineField>
-                        )}
-                      </>
+                    {country === "us" && (
+                      <InlineField label="State tax accounts">
+                        <div className="space-y-2 pt-2">
+                          {STATE_TAX_ACCOUNTS.filter(a => stateTaxOffered(entityType, a.type)).map(({ type, label }) => {
+                            const account = stateTaxAccounts.find(a => a.type === type);
+                            return (
+                              <div key={type} className="space-y-2">
+                                <label className="flex items-center gap-2 cursor-pointer text-sm text-foreground">
+                                  <Checkbox checked={!!account} onCheckedChange={v => toggleStateTax(type, v === true)} />
+                                  {label}
+                                </label>
+                                {account && (
+                                  <Input placeholder="State account number" aria-label={`${label} account number`} value={account.number} onChange={e => setStateTaxNumber(type, e.target.value)} />
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </InlineField>
                     )}
                   </div>
                 </SectionCard>

@@ -44,8 +44,9 @@ export interface Client {
  reportingFramework?: string;
  accountingSoftware?: string;
  businessNumber?: string;
- gstRegistered?: string;
+ gstRegistered?: string; // old US "Sales Tax Registered" flag: no longer written (the sales tax permit in stateTaxAccounts replaces it), still read for old data
  craAccounts?: { number: string; label: string }[];
+ stateTaxAccounts?: { type: "income" | "payroll" | "sales"; number: string }[]; // US only, saved by AddNewClientV2 in this order; the EIN is businessNumber
  address?: { line1: string; line2: string; city: string; region: string; postal: string };
  mailingSame?: boolean;
  mailingAddress?: { line1: string; line2: string; city: string; region: string; postal: string };
