@@ -7,6 +7,8 @@ import { AddToMyTemplatesDialog } from "@/components/AddToMyTemplatesDialog";
 import signatureImg from "@/assets/letter-signature.png";
 import receivedStamp from "@/assets/letter-received-stamp.png";
 import { LETTER_MARGIN_PX, type LetterMargin } from "@/lib/letterMargins";
+import { entityLinesFor, formatEntityName, resolveEntityName } from "@/lib/entityName";
+import { relabelLegacyNameChips, resolveLetterNameElements, type LetterNames } from "@/lib/letterNameElements";
 
 interface LetterViewProps {
  checklist: Checklist;
@@ -23,6 +25,9 @@ interface LetterViewProps {
  saveRef?: React.MutableRefObject<(() => void) | null>;
  /** When provided, replaces the default template client name with this value in the rendered letter */
  clientName?: string;
+ /** The client's legal name (the engagement's client). With it, a viewed letter shows the real name for its Client Name / Client + Operating Name /
+ * Operating Name elements; while the letter is edited they stay chips. Without it every element stays a chip. */
+ legalName?: string;
  /** Left/right page margin, applied while editing: default (1in), narrow (0.5in) or wide (1.5in). View mode keeps its own padding. */
  margin?: LetterMargin;
 }
@@ -35,7 +40,7 @@ interface LetterViewProps {
  * (existing schema, no migration needed). Edit mode toggles a
  * contentEditable surface; Save persists the new HTML back to the checklist.
  */
-export function LetterView({ checklist, onUpdate, variant = "letter", isEditing: isEditingProp, onEditStart, onSaveEdits, onCancelEdits, saveRef, clientName, margin }: LetterViewProps) {
+export function LetterView({ checklist, onUpdate, variant = "letter", isEditing: isEditingProp, onEditStart, onSaveEdits, onCancelEdits, saveRef, clientName, legalName, margin }: LetterViewProps) {
  const isReport = variant === "report";
  const [showAddDialog, setShowAddDialog] = useState(false);
  const [isEditingLocal, setIsEditingLocal] = useState(false);
@@ -45,16 +50,22 @@ export function LetterView({ checklist, onUpdate, variant = "letter", isEditing:
 
  const rawLetterHtml = checklist.sections?.[0]?.questions?.[0]?.text ?? "";
  // (?!, operating as ) leaves a name that is already written "<Legal>, operating as <Operating>" (a saved letter) alone, so it is not expanded twice
- const letterHtml = clientName
+ const namedHtml = clientName
    ? rawLetterHtml.replaceAll(/Shipping Line Inc\.(?!, operating as )/g, clientName)
    : rawLetterHtml;
+ // The name elements are resolved AFTER the plain-text name above, so the name they write is never expanded a second time. They follow the element
+ // the user picked, not the engagement's "Name on deliverables" choice (that choice still decides the plain-text name above).
+ const names = legalName ? letterNamesFor(legalName) : undefined;
+ const letterHtml = names ? resolveLetterNameElements(namedHtml, names) : namedHtml;
+ // Edit mode keeps the elements as chips so they can be moved or deleted; an old "Entity Name" chip becomes the Client Name element.
+ const editorHtml = names ? relabelLegacyNameChips(namedHtml) : namedHtml;
 
  // When entering edit mode, seed the editor with the current HTML.
  useEffect(() => {
  if (isEditing && editorRef.current) {
- editorRef.current.innerHTML = letterHtml;
+ editorRef.current.innerHTML = editorHtml;
  }
- }, [isEditing, letterHtml]);
+ }, [isEditing, editorHtml]);
 
  const handleSave = () => {
  if (!editorRef.current) return;
@@ -146,7 +157,7 @@ export function LetterView({ checklist, onUpdate, variant = "letter", isEditing:
 
  <p className="mt-6 text-sm text-foreground uppercase tracking-wide">
  Acknowledged and agreed on behalf of the management of{" "}
- <FieldChip>Entity Name</FieldChip>
+ {names ? names.client : <FieldChip>Client Name</FieldChip>}
  </p>
 
  <div className="mt-3 flex flex-col gap-2">
@@ -195,6 +206,19 @@ export function LetterView({ checklist, onUpdate, variant = "letter", isEditing:
 }
 
 /* ---------- helpers ---------- */
+
+// What the three name elements show for a client. Each element fixes its own form (legal / operating / both), so the choice is passed in, not read.
+function letterNamesFor(legalName: string): LetterNames {
+ const { legal, operating } = resolveEntityName(legalName);
+ const { line1, line2 } = entityLinesFor(legalName, undefined, "both");
+ return {
+ client: formatEntityName(legal, operating, "legal", "inline"),
+ operating: formatEntityName(legal, operating, "operating", "inline"),
+ inline: formatEntityName(legal, operating, "both", "inline"),
+ line1,
+ line2,
+ };
+}
 
 function FieldChip({
  children,

@@ -84,9 +84,10 @@ export function entityNameFor(clientName: string, engagementId: string | null | 
 /**
  * The stacked name of an engagement page as two plain strings, for a heading that holds its first line in an editable field (the live cover and
  * statement headers): `line1` is the name, `line2` is "Operating as <Operating>" and only exists when both names are shown.
+ * `choice` replaces the engagement's / client's own choice, for an element that fixes the form itself (the letter's "Client + Operating Name").
  */
-export function entityLinesFor(clientName: string, engagementId: string | null | undefined): { line1: string; line2?: string } {
-  const { legal, operating, choice } = resolveEntityName(clientName, engagementId);
-  const { main, second } = nameLines(legal, operating, choice);
+export function entityLinesFor(clientName: string, engagementId: string | null | undefined, choice?: NameChoice): { line1: string; line2?: string } {
+  const resolved = resolveEntityName(clientName, engagementId);
+  const { main, second } = nameLines(resolved.legal, resolved.operating, choice ?? resolved.choice);
   return second ? { line1: main, line2: `${OPERATING_AS} ${second}` } : { line1: main };
 }

@@ -1,5 +1,6 @@
 import { Checklist, Section, Question } from '@/types/checklist';
 import { getEntityLabels } from '@/lib/entityLabels';
+import { letterFieldChipHtml } from '@/lib/letterNameElements';
 
 // Client Acceptance and Continuance template data
 export const generateClientAcceptanceContinuanceChecklist = (entityType: string = "Corporation"): Checklist => {
@@ -6414,7 +6415,7 @@ export const generateAuditEngagementLetterChecklist = (): Checklist =>
  makeLetterChecklist('global-template-audit-engagement-letter', 'Engagement Letter', 'Audit engagement letter — CAS 210 (Agreeing the Terms of Audit Engagements).', `
  <div class="letter-portal-banner" style="border-radius:6px;padding:8px 12px;margin-bottom:16px;font-size:11px;display:flex;align-items:center;gap:8px;"> <span style="font-weight:700;">✓ Sent to client portal</span> · April 5, 2024 · Acknowledged by Robert Morrison (CEO) · April 5, 2024 </div>
  <p class="text-sm text-foreground">April 5, 2024</p>
- <p class="mt-6 text-sm text-foreground">Mr. Robert Morrison<br/>Chief Executive Officer<br/>Shipping Line Inc.<br/>123 Harbour Drive, Halifax, Nova Scotia, B3J 1A1</p>
+ <p class="mt-6 text-sm text-foreground">Mr. Robert Morrison<br/>Chief Executive Officer<br/>${letterFieldChipHtml('Client + Operating Name')}<br/>123 Harbour Drive, Halifax, Nova Scotia, B3J 1A1</p>
  <p class="mt-6 text-sm text-foreground">Dear Mr. Morrison,</p>
  <p class="mt-4 text-sm text-foreground">
  We are pleased to confirm our acceptance of the engagement to audit the financial statements of
@@ -6422,7 +6423,7 @@ export const generateAuditEngagementLetterChecklist = (): Checklist =>
  </p>
  <p class="mt-4 text-sm text-foreground font-semibold">Objective and Scope of the Audit</p>
  <p class="mt-2 text-sm text-foreground">
- We will audit the financial statements of Shipping Line Inc. which comprise the statement of financial position
+ We will audit the financial statements of Shipping Line Inc., which comprise the statement of financial position
  as at March 31, 2024, and the statements of income, retained earnings, and cash flows for the year then ended,
  and notes to the financial statements. Our audit will be conducted in accordance with
  <strong>Canadian Auditing Standards (CAS)</strong>.
@@ -6470,7 +6471,7 @@ export const generateAuditEngagementLetterChecklist = (): Checklist =>
  <p class="mt-1 text-sm text-foreground">J. Williams, CPA, CA — Engagement Partner</p>
  <p class="mt-8 text-sm text-foreground font-semibold">Acknowledged and agreed on behalf of Shipping Line Inc.:</p>
  <p class="mt-4 text-sm text-foreground">_______________________________&nbsp;&nbsp;&nbsp;&nbsp;Date: April 5, 2024</p>
- <p class="mt-1 text-sm text-foreground">Robert Morrison — Chief Executive Officer — Shipping Line Inc.</p>
+ <p class="mt-1 text-sm text-foreground">Robert Morrison — Chief Executive Officer — ${letterFieldChipHtml('Client Name')}</p>
  `);
 
 // Letter to a Predecessor Accounting Firm — AL1.4 (First-Year Audit) — rendered by LetterView
@@ -6507,7 +6508,7 @@ export const generateTCWGPlanningCommunicationChecklist = (): Checklist =>
  makeLetterChecklist('global-template-audit-tcwg-planning', 'TCWG Communication — Planning', 'Pre-audit communication with those charged with governance.', `
  <p class="text-sm text-foreground font-semibold text-center mt-2">COMMUNICATION WITH THOSE CHARGED WITH GOVERNANCE — PLANNING</p>
  <p class="mt-4 text-sm text-foreground">February 28, 2024</p>
- <p class="mt-4 text-sm text-foreground">Board of Directors<br/>Shipping Line Inc.<br/>123 Harbour Drive, Halifax, Nova Scotia, B3J 1A1</p>
+ <p class="mt-4 text-sm text-foreground">Board of Directors<br/>${letterFieldChipHtml('Client + Operating Name')}<br/>123 Harbour Drive, Halifax, Nova Scotia, B3J 1A1</p>
  <p class="mt-4 text-sm text-foreground">Dear Members of the Board,</p>
  <p class="mt-4 text-sm text-foreground">
  In accordance with <strong>Canadian Auditing Standard (CAS) 260</strong>, we are providing you with an
@@ -6577,7 +6578,7 @@ export const generateTCWGFinalCommunicationChecklist = (): Checklist =>
  makeLetterChecklist('global-template-audit-tcwg-final', 'TCWG Communication — Completion', 'Post-audit communication with those charged with governance.', `
  <p class="text-sm text-foreground font-semibold text-center mt-2">COMMUNICATION WITH THOSE CHARGED WITH GOVERNANCE — COMPLETION</p>
  <p class="mt-4 text-sm text-foreground">May 2, 2024</p>
- <p class="mt-4 text-sm text-foreground">Board of Directors<br/>Shipping Line Inc.<br/>123 Harbour Drive, Halifax, Nova Scotia, B3J 1A1</p>
+ <p class="mt-4 text-sm text-foreground">Board of Directors<br/>${letterFieldChipHtml('Client + Operating Name')}<br/>123 Harbour Drive, Halifax, Nova Scotia, B3J 1A1</p>
  <p class="mt-4 text-sm text-foreground">Dear Members of the Board,</p>
  <p class="mt-4 text-sm text-foreground">
  In accordance with <strong>Canadian Auditing Standard (CAS) 260</strong>, we are providing you with the

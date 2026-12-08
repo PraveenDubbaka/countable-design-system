@@ -23,6 +23,7 @@ import {
 } from "@/components/letter/LetterEditorPanel";
 import { normalizeLetterMargin, type LetterMargin } from "@/lib/letterMargins";
 import { createLetterTemplate, type LetterTemplateSection } from "@/lib/letterTemplate";
+import { letterFieldChipHtml } from "@/lib/letterNameElements";
 import { AuditMaterialityWorksheet } from "@/components/AuditMaterialityWorksheet";
 import { AuditMaterialityWorksheetV2 } from "@/components/AuditMaterialityWorksheetV2";
 import { AuditMaterialityWorksheetV3 } from "@/components/AuditMaterialityWorksheetV3";
@@ -3439,6 +3440,7 @@ export default function EngagementDetail() {
  onCancelEdits={requestCancelLetterEditing}
  saveRef={letterSaveRef}
  clientName={clientName !== "Unknown Client" ? clientDisplayName : undefined}
+ legalName={clientName !== "Unknown Client" ? clientName : undefined}
  margin={letterMarginPreview}
  />
  ) : (
@@ -3490,11 +3492,7 @@ export default function EngagementDetail() {
  margin={letterMarginPreview}
  onMarginChange={setLetterMarginPreview}
  elementsHint="Click an element to add it where your cursor is in the letter."
- onInsertField={(field) =>
- insertLetterHtml(
- `<span contenteditable="false" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-md border text-xs font-medium w-fit border-primary/40 text-primary bg-primary/5">${field}</span>&nbsp;`,
- )
- }
+ onInsertField={(field) => insertLetterHtml(`${letterFieldChipHtml(field)}&nbsp;`)}
  onAddSection={(name) => {
  const id = `letter-section-${Date.now()}`;
  const safeName = name.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
