@@ -609,15 +609,17 @@ export default function TrialBalance() {
 
  <div className="flex items-center gap-2">
  {/* Actions dropdown - Add / Merge / Delete / Unmap / Auto Map */}
+ {duplicatesPending && (
+ <span className="text-sm font-semibold text-destructive whitespace-nowrap">Actions required</span>
+ )}
  <Tooltip>
  <DropdownMenu>
  <TooltipTrigger asChild>
  <DropdownMenuTrigger asChild>
  <ExpandableIconButton
- variant={duplicatesPending ? undefined : "secondary"}
- icon={duplicatesPending ? <AlertTriangle className="h-4 w-4" /> : <Wrench className="h-4 w-4" />}
+ variant="secondary"
+ icon={duplicatesPending ? <AlertTriangle className="h-4 w-4 text-destructive" /> : <Wrench className="h-4 w-4" />}
  label={<span className="inline-flex items-center gap-1">Actions<ChevronDown className="h-3 w-3" /></span>}
- className={duplicatesPending ? "bg-amber-50 border-2 border-amber-500 text-amber-700 hover:bg-amber-100" : undefined}
  />
  </DropdownMenuTrigger>
  </TooltipTrigger>
@@ -632,7 +634,7 @@ export default function TrialBalance() {
  >
  <GitMerge className="h-4 w-4 text-muted-foreground" />
  <span className="flex-1">Merge</span>
- {duplicatesPending && <AlertTriangle className="h-4 w-4 text-amber-600" />}
+ {duplicatesPending && <AlertTriangle className="h-4 w-4 !text-destructive" />}
  </DropdownMenuItem>
  <DropdownMenuItem className="flex items-center gap-2 cursor-pointer text-destructive focus:text-destructive">
  <Trash2 className="h-4 w-4 text-destructive" />
