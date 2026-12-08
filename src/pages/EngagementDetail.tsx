@@ -23,7 +23,7 @@ import {
 } from "@/components/letter/LetterEditorPanel";
 import { normalizeLetterMargin, type LetterMargin } from "@/lib/letterMargins";
 import { createLetterTemplate, type LetterTemplateSection } from "@/lib/letterTemplate";
-import { letterFieldChipHtml } from "@/lib/letterNameElements";
+import { letterFieldChipHtml, needsSpaceBefore } from "@/lib/letterNameElements";
 import { AuditMaterialityWorksheet } from "@/components/AuditMaterialityWorksheet";
 import { AuditMaterialityWorksheetV2 } from "@/components/AuditMaterialityWorksheetV2";
 import { AuditMaterialityWorksheetV3 } from "@/components/AuditMaterialityWorksheetV3";
@@ -1122,7 +1122,9 @@ export default function EngagementDetail() {
  document.addEventListener("selectionchange", onSelectionChange);
  return () => document.removeEventListener("selectionchange", onSelectionChange);
  }, [isLetterEditing]);
- const insertLetterHtml = useCallback((html: string, atEnd = false) => {
+ // Puts HTML at the caret (at the end of the letter when there is none). `inline` = a chip that sits inside a sentence: it gets a space before it when the
+ // caret follows a letter, a digit or punctuation ("acceptance" + Operating Name -> "acceptance Shipping Line"); the space after it is part of the html.
+ const insertLetterHtml = useCallback((html: string, atEnd = false, inline = false) => {
  const editor = letterEditorWrapRef.current?.querySelector<HTMLElement>('[contenteditable="true"]');
  if (!editor) return;
  const template = document.createElement("template");
@@ -1135,6 +1137,7 @@ export default function EngagementDetail() {
  : null;
  if (range) {
  range.deleteContents();
+ if (inline && needsSpaceBefore(range)) fragment.prepend(" ");
  range.insertNode(fragment);
  if (lastNode) {
  range.setStartAfter(lastNode);
@@ -1142,6 +1145,12 @@ export default function EngagementDetail() {
  letterCaretRef.current = range.cloneRange();
  }
  } else {
+ if (inline) {
+ const end = document.createRange();
+ end.selectNodeContents(editor);
+ end.collapse(false);
+ if (needsSpaceBefore(end)) fragment.prepend(" ");
+ }
  editor.appendChild(fragment);
  }
  }, []);
@@ -1668,13 +1677,14 @@ export default function EngagementDetail() {
  const existingIds = new Set(savedChecklists.map((c: any) => c?.id));
  const missing = defaults.filter(d => !existingIds.has(d.id));
  // A stored copy counts as user-edited (and is kept) when it has an answered row, a row added in the engagement, a section
- // added in the engagement, or a per-section Hide numbering / Hide titles flag. Rows are checked at every depth, so an answer
- // in a sub-row and a sub-item added in the engagement both count. A missing or malformed copy has none of these.
+ // added in the engagement, a per-section Hide numbering / Hide titles flag, or (a letter) its edited text was saved: letterEdited,
+ // set by the letter's Save when the text changed. Rows are checked at every depth, so an answer in a sub-row and a sub-item
+ // added in the engagement both count. A missing or malformed copy has none of these.
  const rowIsEdited = (q: any): boolean =>
  !!q?.isUserAdded || !!(q?.answer && q.answer !== '') || (Array.isArray(q?.subQuestions) && q.subQuestions.some(rowIsEdited));
- const hasUserEdits = (c: any): boolean => Array.isArray(c?.data?.sections) && c.data.sections.some((s: any) =>
+ const hasUserEdits = (c: any): boolean => Array.isArray(c?.data?.sections) && (!!c.data.letterEdited || c.data.sections.some((s: any) =>
  !!s?.isUserAdded || !!s?.hideNumbering || !!s?.hideTitle || (Array.isArray(s?.questions) && s.questions.some(rowIsEdited))
- );
+ ));
  const refreshed = savedChecklists
 .filter((c: any) => !LEGACY_COMPILATION_CHECKLIST_IDS.has(c?.id))
 .map((c: any) => {
@@ -3441,6 +3451,7 @@ export default function EngagementDetail() {
  saveRef={letterSaveRef}
  clientName={clientName !== "Unknown Client" ? clientDisplayName : undefined}
  legalName={clientName !== "Unknown Client" ? clientName : undefined}
+ entityLines={clientName !== "Unknown Client" ? entityLinesFor(clientName, engagementId) : undefined}
  margin={letterMarginPreview}
  />
  ) : (
@@ -3492,7 +3503,7 @@ export default function EngagementDetail() {
  margin={letterMarginPreview}
  onMarginChange={setLetterMarginPreview}
  elementsHint="Click an element to add it where your cursor is in the letter."
- onInsertField={(field) => insertLetterHtml(`${letterFieldChipHtml(field)}&nbsp;`)}
+ onInsertField={(field) => insertLetterHtml(`${letterFieldChipHtml(field)}&nbsp;`, false, true)}
  onAddSection={(name) => {
  const id = `letter-section-${Date.now()}`;
  const safeName = name.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

@@ -8,7 +8,7 @@ import signatureImg from "@/assets/letter-signature.png";
 import receivedStamp from "@/assets/letter-received-stamp.png";
 import { LETTER_MARGIN_PX, type LetterMargin } from "@/lib/letterMargins";
 import { entityLinesFor, formatEntityName, resolveEntityName } from "@/lib/entityName";
-import { relabelLegacyNameChips, resolveLetterNameElements, type LetterNames } from "@/lib/letterNameElements";
+import { resolveLetterNameElements, type LetterNames } from "@/lib/letterNameElements";
 
 interface LetterViewProps {
  checklist: Checklist;
@@ -28,6 +28,9 @@ interface LetterViewProps {
  /** The client's legal name (the engagement's client). With it, a viewed letter shows the real name for its Client Name / Client + Operating Name /
  * Operating Name elements; while the letter is edited they stay chips. Without it every element stays a chip. */
  legalName?: string;
+ /** The engagement's "Name on deliverables" choice as lines, for an old "Entity Name" chip alone on its line: the legal name, then "Operating as <Operating>" when
+ * the choice is Both (Legal or Operating: one line). Inside a sentence such a chip shows `clientName`. Without it the chip alone on its line shows `clientName`. */
+ entityLines?: { line1: string; line2?: string };
  /** Left/right page margin, applied while editing: default (1in), narrow (0.5in) or wide (1.5in). View mode keeps its own padding. */
  margin?: LetterMargin;
 }
@@ -40,7 +43,7 @@ interface LetterViewProps {
  * (existing schema, no migration needed). Edit mode toggles a
  * contentEditable surface; Save persists the new HTML back to the checklist.
  */
-export function LetterView({ checklist, onUpdate, variant = "letter", isEditing: isEditingProp, onEditStart, onSaveEdits, onCancelEdits, saveRef, clientName, legalName, margin }: LetterViewProps) {
+export function LetterView({ checklist, onUpdate, variant = "letter", isEditing: isEditingProp, onEditStart, onSaveEdits, onCancelEdits, saveRef, clientName, legalName, entityLines, margin }: LetterViewProps) {
  const isReport = variant === "report";
  const [showAddDialog, setShowAddDialog] = useState(false);
  const [isEditingLocal, setIsEditingLocal] = useState(false);
@@ -53,23 +56,29 @@ export function LetterView({ checklist, onUpdate, variant = "letter", isEditing:
  const namedHtml = clientName
    ? rawLetterHtml.replaceAll(/Shipping Line Inc\.(?!, operating as )/g, clientName)
    : rawLetterHtml;
- // The name elements are resolved AFTER the plain-text name above, so the name they write is never expanded a second time. They follow the element
- // the user picked, not the engagement's "Name on deliverables" choice (that choice still decides the plain-text name above).
- const names = legalName ? letterNamesFor(legalName) : undefined;
+ // The name chips are resolved AFTER the plain-text name above, so the name they write is never expanded a second time. The three elements follow the one
+ // the user picked, not the engagement's "Name on deliverables" choice (that choice still decides the plain-text name above); an old "Entity Name" chip follows it.
+ const names = legalName ? letterNamesFor(legalName, clientName, entityLines) : undefined;
  const letterHtml = names ? resolveLetterNameElements(namedHtml, names) : namedHtml;
- // Edit mode keeps the elements as chips so they can be moved or deleted; an old "Entity Name" chip becomes the Client Name element.
- const editorHtml = names ? relabelLegacyNameChips(namedHtml) : namedHtml;
 
- // When entering edit mode, seed the editor with the current HTML.
+ // The editor's HTML as it was seeded, read back from the DOM (the browser normalises it), so Save can tell whether anything was changed.
+ const seededHtmlRef = useRef<string | null>(null);
+
+ // When entering edit mode, seed the editor with the current HTML. Every chip stays a chip so it can be moved or deleted; an old "Entity Name" chip keeps
+ // its label, so it can be told apart from the three elements.
  useEffect(() => {
  if (isEditing && editorRef.current) {
- editorRef.current.innerHTML = editorHtml;
+ editorRef.current.innerHTML = namedHtml;
+ seededHtmlRef.current = editorRef.current.innerHTML;
  }
- }, [isEditing, editorHtml]);
+ }, [isEditing, namedHtml]);
 
  const handleSave = () => {
  if (!editorRef.current) return;
  const newHtml = editorRef.current.innerHTML;
+ // A letter whose text was changed is flagged so the stored copy is kept on the next load instead of being replaced by the seeded letter; a Save with no
+ // change is not flagged, so an untouched letter keeps following the template. An unknown seed counts as changed: keeping a copy loses nothing.
+ const edited = seededHtmlRef.current === null || newHtml !== seededHtmlRef.current;
  const sections = checklist.sections.map((s, sIdx) =>
  sIdx === 0
  ? {
@@ -80,7 +89,7 @@ export function LetterView({ checklist, onUpdate, variant = "letter", isEditing:
  }
  : s
  );
- onUpdate({...checklist, sections, updatedAt: new Date() });
+ onUpdate({...checklist, sections, ...(edited ? { letterEdited: true } : {}), updatedAt: new Date() });
  if (onSaveEdits) onSaveEdits(); else setIsEditingLocal(false);
  };
 
@@ -207,16 +216,20 @@ export function LetterView({ checklist, onUpdate, variant = "letter", isEditing:
 
 /* ---------- helpers ---------- */
 
-// What the three name elements show for a client. Each element fixes its own form (legal / operating / both), so the choice is passed in, not read.
-function letterNamesFor(legalName: string): LetterNames {
+// What the name elements show for a client. Each of the three fixes its own form (legal / operating / both), so the engagement's choice is not read for them.
+// `chosen` is that choice, for an old "Entity Name" chip: clientName is it inside a sentence (the engagement's name, as the page works it out), entityLines is it
+// on a line of its own. Neither passed: the legal name.
+function letterNamesFor(legalName: string, clientName: string | undefined, entityLines: { line1: string; line2?: string } | undefined): LetterNames {
  const { legal, operating } = resolveEntityName(legalName);
  const { line1, line2 } = entityLinesFor(legalName, undefined, "both");
+ const inline = clientName || legalName;
  return {
  client: formatEntityName(legal, operating, "legal", "inline"),
  operating: formatEntityName(legal, operating, "operating", "inline"),
  inline: formatEntityName(legal, operating, "both", "inline"),
  line1,
  line2,
+ chosen: { inline, ...(entityLines ?? { line1: inline }) },
  };
 }
 

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { LETTER_FIELDS } from "@/lib/letterTemplate";
-import { LETTER_NAME_ELEMENTS, letterFieldChipHtml, relabelLegacyNameChips, resolveLetterNameElements, type LetterNames } from "@/lib/letterNameElements";
+import { LETTER_NAME_ELEMENTS, letterFieldChipHtml, needsSpaceBefore, resolveLetterNameElements, type LetterNames } from "@/lib/letterNameElements";
+
+// What an old "Entity Name" chip shows is the engagement's "Name on deliverables" choice: Both, Legal or Operating.
+const CHOICE_BOTH = { inline: "Shipping Line Inc., operating as Shipping Line", line1: "Shipping Line Inc.", line2: "Operating as Shipping Line" };
+const CHOICE_LEGAL = { inline: "Shipping Line Inc.", line1: "Shipping Line Inc." };
+const CHOICE_OPERATING = { inline: "Shipping Line", line1: "Shipping Line" };
 
 const WITH_OPERATING: LetterNames = {
   client: "Shipping Line Inc.",
@@ -8,17 +13,25 @@ const WITH_OPERATING: LetterNames = {
   inline: "Shipping Line Inc., operating as Shipping Line",
   line1: "Shipping Line Inc.",
   line2: "Operating as Shipping Line",
+  chosen: CHOICE_BOTH,
 };
-const LEGAL_ONLY: LetterNames = { client: "Acme Ltd.", operating: "Acme Ltd.", inline: "Acme Ltd.", line1: "Acme Ltd." };
+const LEGAL_ONLY: LetterNames = {
+  client: "Acme Ltd.", operating: "Acme Ltd.", inline: "Acme Ltd.", line1: "Acme Ltd.", chosen: { inline: "Acme Ltd.", line1: "Acme Ltd." },
+};
 
 const CLIENT = letterFieldChipHtml("Client Name");
 const BOTH = letterFieldChipHtml("Client + Operating Name");
 const OPERATING = letterFieldChipHtml("Operating Name");
 
-// The two chips an old letter can hold for the single "Entity Name" element: the Elements panel's inline-styled chip and the template chip.
+// The three kinds of chip an old letter or report can hold for the single "Entity Name" element: the Elements panel's inline-styled chip, the letter
+// template's chip, and the report templates' chip() placeholder (about 90 of them), which is a plain span: no contenteditable, no data-field.
 const OLD_PANEL_CHIP =
   '<span contenteditable="false" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-md border text-xs font-medium w-fit border-primary/40 text-primary bg-primary/5">Entity Name</span>';
 const OLD_TEMPLATE_CHIP = '<span class="template-field" contenteditable="false">Entity Name</span>';
+const chipPlaceholder = (label: string) =>
+  `<span class="inline-flex items-center px-2.5 py-0.5 rounded-md border border-primary/40 text-primary bg-primary/5 text-xs font-medium mx-0.5">${label}</span>`;
+const OLD_REPORT_CHIP = chipPlaceholder("Entity Name");
+const OLD_CHIPS = [OLD_PANEL_CHIP, OLD_TEMPLATE_CHIP, OLD_REPORT_CHIP];
 
 describe("the Elements list", () => {
   it("offers Client Name, Client + Operating Name and Operating Name where Entity Name was, and no Entity Name", () => {
@@ -94,10 +107,55 @@ describe("resolveLetterNameElements", () => {
     expect(resolveLetterNameElements(`<p>${CLIENT} / ${OPERATING}</p>`, LEGAL_ONLY)).toBe("<p>Acme Ltd. / Acme Ltd.</p>");
   });
 
-  it("treats an old Entity Name chip as the Client Name element", () => {
-    expect(resolveLetterNameElements(`<p>of ${OLD_PANEL_CHIP}&nbsp;and ${OLD_TEMPLATE_CHIP}</p>`, WITH_OPERATING)).toBe(
-      "<p>of Shipping Line Inc.&nbsp;and Shipping Line Inc.</p>",
+  it("an old Entity Name chip follows the engagement's choice, whichever of the three old markups it is", () => {
+    for (const chip of OLD_CHIPS) {
+      const html = `<p>On behalf of ${chip}&nbsp;today.</p>`;
+      expect(resolveLetterNameElements(html, WITH_OPERATING)).toBe("<p>On behalf of Shipping Line Inc., operating as Shipping Line&nbsp;today.</p>");
+      expect(resolveLetterNameElements(html, { ...WITH_OPERATING, chosen: CHOICE_LEGAL })).toBe("<p>On behalf of Shipping Line Inc.&nbsp;today.</p>");
+      expect(resolveLetterNameElements(html, { ...WITH_OPERATING, chosen: CHOICE_OPERATING })).toBe("<p>On behalf of Shipping Line&nbsp;today.</p>");
+    }
+  });
+
+  it("an old Entity Name chip alone on its line is stacked when the choice is Both, and one line for Legal or Operating", () => {
+    for (const chip of OLD_CHIPS) {
+      const block = `<p>${chipPlaceholder("Contact Name")}<br/>${chip}<br/>${chipPlaceholder("Address")}</p>`;
+      expect(resolveLetterNameElements(block, WITH_OPERATING)).toBe(
+        `<p>${chipPlaceholder("Contact Name")}<br>Shipping Line Inc.<br>Operating as Shipping Line<br>${chipPlaceholder("Address")}</p>`,
+      );
+      expect(resolveLetterNameElements(block, { ...WITH_OPERATING, chosen: CHOICE_LEGAL })).toContain("<br>Shipping Line Inc.<br>");
+      expect(resolveLetterNameElements(block, { ...WITH_OPERATING, chosen: CHOICE_OPERATING })).toContain("<br>Shipping Line<br>");
+      expect(resolveLetterNameElements(block, { ...WITH_OPERATING, chosen: CHOICE_OPERATING })).not.toContain("perating as");
+    }
+  });
+
+  it("an old chip is inline when it shares its line, also inside a bold run, and decides line by line like the new element", () => {
+    expect(resolveLetterNameElements(`<p>To the Board of <strong>${OLD_REPORT_CHIP}</strong>:</p>`, WITH_OPERATING)).toBe(
+      "<p>To the Board of <strong>Shipping Line Inc., operating as Shipping Line</strong>:</p>",
     );
+    expect(resolveLetterNameElements(`<p>Dear ${OLD_REPORT_CHIP}<br/>${OLD_REPORT_CHIP}</p>`, WITH_OPERATING)).toBe(
+      "<p>Dear Shipping Line Inc., operating as Shipping Line<br>Shipping Line Inc.<br>Operating as Shipping Line</p>",
+    );
+  });
+
+  it("the three new elements keep their fixed meaning whatever the choice is, beside an old chip that follows it", () => {
+    const html = `<p>${CLIENT} | ${OPERATING} | ${OLD_REPORT_CHIP}</p><p>${BOTH}</p>`;
+    expect(resolveLetterNameElements(html, { ...WITH_OPERATING, chosen: CHOICE_LEGAL })).toBe(
+      "<p>Shipping Line Inc. | Shipping Line | Shipping Line Inc.</p><p>Shipping Line Inc.<br>Operating as Shipping Line</p>",
+    );
+    expect(resolveLetterNameElements(html, { ...WITH_OPERATING, chosen: CHOICE_OPERATING })).toBe(
+      "<p>Shipping Line Inc. | Shipping Line | Shipping Line</p><p>Shipping Line Inc.<br>Operating as Shipping Line</p>",
+    );
+  });
+
+  it("only a chip labelled exactly Entity Name with no data-field counts: other placeholders, other labels and other data-fields stay as they are", () => {
+    const others =
+      `<p>${chipPlaceholder("Contact Name")} ${chipPlaceholder("Address")} <span>Entity Name:</span> <span class="x">Entity Name Holdings</span> ` +
+      '<span data-field="entity-name">Entity Name</span> <strong>Entity Name</strong></p>';
+    expect(resolveLetterNameElements(others, WITH_OPERATING)).toBe(others);
+  });
+
+  it("without an operating name an old chip is the legal name on one line, as every choice is", () => {
+    expect(resolveLetterNameElements(`<p>Acme<br/>${OLD_REPORT_CHIP}<br/>Halifax</p>`, LEGAL_ONLY)).toBe("<p>Acme<br>Acme Ltd.<br>Halifax</p>");
   });
 
   it("writes the names as text, never as markup", () => {
@@ -128,19 +186,86 @@ describe("resolveLetterNameElements", () => {
   });
 });
 
-describe("relabelLegacyNameChips", () => {
-  it("makes an old Entity Name chip the Client Name element (label and data-field) while the letter is edited", () => {
-    const out = relabelLegacyNameChips(`<p>of ${OLD_PANEL_CHIP}&nbsp;and ${OLD_TEMPLATE_CHIP}</p>`);
-    expect(out).not.toContain("Entity Name");
-    expect(out.match(/data-field="client-name"/g)).toHaveLength(2);
-    expect(out.match(/>Client Name<\/span>/g)).toHaveLength(2);
-    expect(out).toContain("&nbsp;and ");
+// The caret of the letter editor: "|" in the HTML marks it inside a text node (the marker is removed); caretAt puts it between two children.
+function caretIn(html: string): Range {
+  const editor = document.createElement("div");
+  editor.innerHTML = html;
+  const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+    const at = node.data.indexOf("|");
+    if (at < 0) continue;
+    node.data = node.data.slice(0, at) + node.data.slice(at + 1);
+    const range = document.createRange();
+    range.setStart(node, at);
+    range.collapse(true);
+    return range;
+  }
+  throw new Error("no caret marker in " + html);
+}
+function caretAt(parent: Node, index: number): Range {
+  const range = document.createRange();
+  range.setStart(parent, index);
+  range.collapse(true);
+  return range;
+}
+const element = (html: string) => {
+  const host = document.createElement("div");
+  host.innerHTML = html;
+  return host;
+};
+const CHIP = '<span contenteditable="false" class="inline-flex">Client Name</span>';
+
+describe("needsSpaceBefore", () => {
+  it("is true right after a letter, a digit or punctuation, even in the middle of a word", () => {
+    expect(needsSpaceBefore(caretIn("<p>We confirm our acceptance|</p>"))).toBe(true);
+    expect(needsSpaceBefore(caretIn("<p>We confirm our acceptance| of the engagement</p>"))).toBe(true);
+    expect(needsSpaceBefore(caretIn("<p>our acc|eptance</p>"))).toBe(true);
+    expect(needsSpaceBefore(caretIn("<p>March 31, 2024|</p>"))).toBe(true);
+    expect(needsSpaceBefore(caretIn("<p>Dear Sirs,|</p>"))).toBe(true);
+    expect(needsSpaceBefore(caretIn("<p>We audit.|</p>"))).toBe(true);
   });
 
-  it("returns the same string when there is nothing to relabel, and keeps the new chips as chips", () => {
-    const html = `<p>of ${BOTH} and ${CLIENT}</p>`;
-    expect(relabelLegacyNameChips(html)).toBe(html);
-    const plain = "<p>Prepared for the Entity Name team</p>";
-    expect(relabelLegacyNameChips(plain)).toBe(plain);
+  it("is false after a space or a non-breaking space, so the existing spacing is kept", () => {
+    expect(needsSpaceBefore(caretIn("<p>We confirm our |acceptance</p>"))).toBe(false);
+    expect(needsSpaceBefore(caretIn("<p>We confirm our&nbsp;|acceptance</p>"))).toBe(false);
+    expect(needsSpaceBefore(caretIn("<p>Dear\n  |Sirs</p>"))).toBe(false);
+  });
+
+  it("is false at the start of a block and at the start of a line after a <br>", () => {
+    expect(needsSpaceBefore(caretIn("<p>|We confirm our acceptance</p>"))).toBe(false);
+    expect(needsSpaceBefore(caretIn("<p>\n  |We confirm</p>"))).toBe(false);
+    expect(needsSpaceBefore(caretIn("<p>Mr. Morrison<br>|Chief Executive Officer</p>"))).toBe(false);
+    expect(needsSpaceBefore(caretIn("<div><p>One</p>|Two</div>"))).toBe(false);
+    expect(needsSpaceBefore(caretIn("<p>Mr. Morrison<br><strong>|Chief</strong></p>"))).toBe(false);
+  });
+
+  it("looks through an inline wrapper to the text before it", () => {
+    expect(needsSpaceBefore(caretIn("<p><strong>Dear</strong>|text</p>"))).toBe(true);
+    expect(needsSpaceBefore(caretIn("<p><strong>Dear </strong>|text</p>"))).toBe(false);
+    const p = element("<p>for <strong>bold</strong></p>").firstElementChild!;
+    expect(needsSpaceBefore(caretAt(p, 2))).toBe(true);
+    const q = element("<p>for <strong>bold </strong></p>").firstElementChild!;
+    expect(needsSpaceBefore(caretAt(q, 2))).toBe(false);
+    expect(needsSpaceBefore(caretIn("<p>for <strong>|bold</strong></p>"))).toBe(false);
+  });
+
+  it("counts an element right before the caret as text, and the space the Elements panel adds after one as a space", () => {
+    const afterChip = element(`<p>Dear ${CHIP}</p>`).firstElementChild!;
+    expect(needsSpaceBefore(caretAt(afterChip, 2))).toBe(true);
+    expect(needsSpaceBefore(caretIn(`<p>Dear ${CHIP}&nbsp;|</p>`))).toBe(false);
+  });
+
+  it("is false in an empty editor, and at the end of the editor after a whole block", () => {
+    expect(needsSpaceBefore(caretAt(element(""), 0))).toBe(false);
+    const editor = element("<p>Last paragraph.</p>");
+    expect(needsSpaceBefore(caretAt(editor, 1))).toBe(false);
+    expect(needsSpaceBefore(caretAt(editor, 0))).toBe(false);
+  });
+
+  it("is true after an element that was inserted straight after a sentence at the end of the editor", () => {
+    const editor = element(`<p>Done.</p>${CHIP}`);
+    expect(needsSpaceBefore(caretAt(editor, 2))).toBe(true);
+    const withSpace = element(`<p>Done.</p>${CHIP}&nbsp;`);
+    expect(needsSpaceBefore(caretAt(withSpace, 3))).toBe(false);
   });
 });
