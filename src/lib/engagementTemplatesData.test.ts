@@ -20,16 +20,19 @@ const labelsOf = (items: TreeItem[]) => leaves(items).map(n => n.label);
 const idsOf = (items: TreeItem[]) => leaves(items).map(n => n.id);
 const folderIdsOf = (items: TreeItem[]): string[] =>
   items.flatMap(item => (item.type === "folder" ? [item.id, ...folderIdsOf(item.children ?? [])] : []));
-// The four types that have a Canada and a United States set of six; Bookkeeping comes after them and is Canada only
+// The four types that have a Canada and a United States set of six. Consulting follows them with one Canada leaf and one
+// United States leaf, and Bookkeeping comes last and is Canada only.
 const TYPE_FOLDER_IDS = ["nav-compilation", "nav-review", "nav-audit", "nav-tax"];
-const ALL_FOLDER_IDS = [...TYPE_FOLDER_IDS, "nav-bookkeeping"];
+const US_FOLDER_IDS = [...TYPE_FOLDER_IDS, "nav-consulting"];
+const ALL_FOLDER_IDS = [...US_FOLDER_IDS, "nav-bookkeeping"];
 const pairedFolders = (tree: TreeItem[]) => tree.filter(f => TYPE_FOLDER_IDS.includes(f.id));
+const CONSULTING_IDS = ["consulting-ca", "consulting-us"];
 const BOOKKEEPING_IDS = ["bk-monthly", "bk-quarterly"];
 
 describe("Global Templates nav tree", () => {
-  it("has one folder per engagement type in Compilation, Review, Audit, Tax, Bookkeeping order, with the leaves directly inside", () => {
+  it("has one folder per engagement type in Compilation, Review, Audit, Tax, Consulting, Bookkeeping order, with the leaves directly inside", () => {
     expect(globalTemplateNavTree.map(f => f.id)).toEqual(ALL_FOLDER_IDS);
-    expect(globalTemplateNavTree.map(f => f.label)).toEqual(["Compilation", "Review", "Audit", "Tax", "Bookkeeping"]);
+    expect(globalTemplateNavTree.map(f => f.label)).toEqual(["Compilation", "Review", "Audit", "Tax", "Consulting", "Bookkeeping"]);
     globalTemplateNavTree.forEach(f => {
       expect(f.type).toBe("folder");
       expect((f.children ?? []).every(child => child.type === "file")).toBe(true);
@@ -116,8 +119,8 @@ describe("Global Templates nav tree", () => {
 });
 
 describe("Bookkeeping folder (Siddharth's Monthly and Quarterly templates)", () => {
-  it("is the last type folder, after Tax, with Monthly Bookkeeping then Quarterly Bookkeeping directly inside", () => {
-    expect(globalTemplateNavTree.map(f => f.id).indexOf("nav-bookkeeping")).toBe(globalTemplateNavTree.map(f => f.id).indexOf("nav-tax") + 1);
+  it("is the last type folder, after Consulting, with Monthly Bookkeeping then Quarterly Bookkeeping directly inside", () => {
+    expect(globalTemplateNavTree.map(f => f.id).indexOf("nav-bookkeeping")).toBe(globalTemplateNavTree.map(f => f.id).indexOf("nav-consulting") + 1);
     const bookkeeping = globalTemplateNavTree[globalTemplateNavTree.length - 1];
     expect(bookkeeping.id).toBe("nav-bookkeeping");
     expect(bookkeeping.label).toBe("Bookkeeping");
@@ -156,17 +159,66 @@ describe("Bookkeeping folder (Siddharth's Monthly and Quarterly templates)", () 
     expect(templateTree.map(f => f.id)).toEqual(["corporation", "partnership", "trust"]);
   });
 
-  it("adds a note to no other template's rows", () => {
+  it("adds a note to no other template's rows than Bookkeeping's and Consulting's", () => {
     Object.entries(allTemplateViews)
-      .filter(([id]) => !BOOKKEEPING_IDS.includes(id))
+      .filter(([id]) => !BOOKKEEPING_IDS.includes(id) && !CONSULTING_IDS.includes(id))
       .forEach(([, view]) => view.sections.forEach(s => s.rows.forEach(r => expect(r.note).toBeUndefined())));
+  });
+});
+
+describe("Consulting folder (Siddharth's Consulting template)", () => {
+  it("sits between Tax and Bookkeeping, with Consulting (Canada) then Consulting (United States) directly inside", () => {
+    const ids = globalTemplateNavTree.map(f => f.id);
+    expect(ids.indexOf("nav-consulting")).toBe(ids.indexOf("nav-tax") + 1);
+    expect(ids.indexOf("nav-bookkeeping")).toBe(ids.indexOf("nav-consulting") + 1);
+    expect(folder("Consulting")).toEqual({
+      id: "nav-consulting",
+      label: "Consulting",
+      type: "folder",
+      children: [
+        { id: "consulting-ca", label: "Consulting", type: "file" },
+        { id: "consulting-us", label: "Consulting", type: "file" },
+      ],
+    });
+  });
+
+  it("carries a country each, Canada then United States, and no entity, framework or engagement type", () => {
+    expect(TEMPLATE_META["consulting-ca"]).toEqual({ country: "Canada" });
+    expect(TEMPLATE_META["consulting-us"]).toEqual({ country: "United States" });
+  });
+
+  it("opens both leaves as the one Consulting view (id consulting), titled Consulting, with no standards banner", () => {
+    expect(allTemplateViews["consulting-ca"]).toBeDefined();
+    expect(allTemplateViews["consulting-us"]).toBe(allTemplateViews["consulting-ca"]);
+    const view = allTemplateViews["consulting-ca"];
+    expect(view.id).toBe("consulting");
+    expect(view.title).toBe("Consulting");
+    expect(view.standardsBanner).toBeUndefined();
+  });
+
+  it("names both leaves for the content header, whatever the firm's country setting hides", () => {
+    CONSULTING_IDS.forEach(id => expect(getNavLeafLabel(id)).toBe("Consulting"));
+    expect(getNavLeafLabel("nav-consulting")).toBeUndefined();
+  });
+
+  it("is registered like the other nav-only leaves, as neither an audit nor a tax engagement, and stays out of the Create Engagement picker", () => {
+    CONSULTING_IDS.forEach(id => {
+      expect(TEMPLATE_CONFIG[id]).toBeDefined();
+      expect(["audit-ca", "audit-us"]).not.toContain(TEMPLATE_CONFIG[id].sidebarType);
+      expect(TAX_ENGAGEMENT_TYPE_LABELS.has(TEMPLATE_CONFIG[id].engagementTypeLabel)).toBe(false);
+    });
+    // one view behind both leaves, so one configuration
+    expect(TEMPLATE_CONFIG["consulting-us"]).toEqual(TEMPLATE_CONFIG["consulting-ca"]);
+    const pickerIds = getTemplateFileNodes(templateTree).map(n => n.id);
+    CONSULTING_IDS.forEach(id => expect(pickerIds).not.toContain(id));
+    expect(templateTree.map(f => f.id)).toEqual(["corporation", "partnership", "trust"]);
   });
 });
 
 // Category: C = checklist, L = letter, F = folder, M = module. A folder or module row has no template to pick, so its mapped
 // template reads "No Selection required". A note, when there is one, shows after the section name.
 const NONE = "No Selection required";
-const C = (section: string, mappedTemplate: string) => ({ section, category: "checklist", mappedTemplate });
+const C = (section: string, mappedTemplate: string, note?: string) => ({ section, category: "checklist", mappedTemplate, ...(note ? { note } : {}) });
 const L = (section: string, mappedTemplate: string) => ({ section, category: "letter", mappedTemplate });
 const F = (section: string, note?: string) => ({ section, category: "folder", mappedTemplate: NONE, ...(note ? { note } : {}) });
 const M = (section: string) => ({ section, category: "module", mappedTemplate: NONE });
@@ -298,41 +350,105 @@ describe("Bookkeeping template views: Monthly and Quarterly", () => {
   });
 });
 
+// Siddharth's Consulting screen: the same Client Onboarding / Information Gathering / Review + Final Deliverables /
+// Completion & Signoffs frame as Bookkeeping, with Consulting's own sections in between.
+const CONSULTING_SECTIONS = [
+  { name: "Client Onboarding", rows: [
+    C("Client acceptance and continuance", "Client Acceptance & Continuance Consulting"),
+    L("Engagement Letter", "Engagement Letter Consulting"),
+  ] },
+  { name: "Information Gathering & Requests", rows: [
+    F("Intake Questionnaire"), F("Consulting Documents Request List"), F("Consulting Documents Received"), F("Client Correspondence"),
+  ] },
+  { name: "Discovery & Objectives", rows: [F("Business Background"), F("Stakeholder Interviews"), F("Objectives & Success Measures")] },
+  { name: "Information & Research", rows: [F("Client Data"), F("Financial & Operational Information"), F("External Research & Benchmarks")] },
+  { name: "Analytics & Models", rows: [F("Current-State Assessment"), F("Financial Models"), F("Options & Scenarios"), F("Risks & Assumptions")] },
+  { name: "Recommendations", rows: [F("Findings"), F("Options Evaluation"), F("Recommended Actions")] },
+  { name: "Implementation", rows: [F("Action Plan"), F("Responsibilities & Milestones"), F("Progress & Outcomes")] },
+  { name: "Reports & Presentations", rows: [F("Draft Report", "Findings and Recommendations"), F("Presentation"), F("Client Feedback & Revisions")] },
+  { name: "Review + Final Deliverables", rows: [
+    C("Completion Checklist", "Engagement Completion Checklist", "Engagement Completion"),
+    F("Review Notes, Responses & Outstanding Matters"), F("Client Final Package for Delivery"), F("Filing Confirmations"),
+  ] },
+  COMPLETION_AND_SIGNOFFS,
+];
+
+describe("Consulting template view", () => {
+  it("has exactly the sections and rows of Siddharth's screen", () => {
+    expect(allTemplateViews["consulting-ca"]).toBeDefined();
+    expect(allTemplateViews["consulting-ca"].sections).toEqual(CONSULTING_SECTIONS);
+  });
+
+  it("has these 10 sections, with these row counts", () => {
+    expect(allTemplateViews["consulting-ca"]).toBeDefined();
+    expect(allTemplateViews["consulting-ca"].sections.map(s => [s.name, s.rows.length])).toEqual([
+      ["Client Onboarding", 2], ["Information Gathering & Requests", 4], ["Discovery & Objectives", 3], ["Information & Research", 3],
+      ["Analytics & Models", 4], ["Recommendations", 3], ["Implementation", 3], ["Reports & Presentations", 3],
+      ["Review + Final Deliverables", 4], ["Completion & Signoffs", 2],
+    ]);
+  });
+
+  it("has 31 rows, counting Completion & Signoffs", () => {
+    expect(allTemplateViews["consulting-ca"]).toBeDefined();
+    expect(allTemplateViews["consulting-ca"].sections).toHaveLength(10);
+    expect(allTemplateViews["consulting-ca"].sections.reduce((sum, s) => sum + s.rows.length, 0)).toBe(31);
+  });
+
+  it("notes only two rows: Draft Report (Findings and Recommendations) and Completion Checklist (Engagement Completion)", () => {
+    const noted = (allTemplateViews["consulting-ca"]?.sections ?? []).flatMap(s => s.rows.filter(r => r.note !== undefined).map(r => [r.section, r.note]));
+    expect(noted).toEqual([["Draft Report", "Findings and Recommendations"], ["Completion Checklist", "Engagement Completion"]]);
+  });
+
+  it("maps a checklist, a letter, a folder or a module per row the way the screen's category column reads", () => {
+    const rows = (allTemplateViews["consulting-ca"]?.sections ?? []).flatMap(s => s.rows);
+    const countOf = (category: string) => rows.filter(r => r.category === category).length;
+    expect([countOf("checklist"), countOf("letter"), countOf("folder"), countOf("module")]).toEqual([2, 1, 26, 2]);
+    // only a checklist or a letter has a template to pick; a folder or a module reads "No Selection required"
+    rows.filter(r => r.category === "folder" || r.category === "module").forEach(r => expect(r.mappedTemplate).toBe(NONE));
+    rows.filter(r => r.category === "checklist" || r.category === "letter").forEach(r => expect(r.mappedTemplate).not.toBe(NONE));
+  });
+});
+
 describe("filterNavTreeByCountries", () => {
-  it("Canada keeps only the Canada leaves, directly inside each type folder (no country folder), and shows Bookkeeping", () => {
+  it("Canada keeps only the Canada leaves, directly inside each type folder (no country folder), and shows Consulting and Bookkeeping", () => {
     const tree = filterNavTreeByCountries(globalTemplateNavTree, "Canada");
     expect(tree.map(f => f.id)).toEqual(ALL_FOLDER_IDS);
-    expect(tree.map(f => f.label)).toEqual(["Compilation", "Review", "Audit", "Tax", "Bookkeeping"]);
+    expect(tree.map(f => f.label)).toEqual(["Compilation", "Review", "Audit", "Tax", "Consulting", "Bookkeeping"]);
     tree.forEach(f => expect((f.children ?? []).every(child => child.type === "file")).toBe(true));
     expect(labelsOf(tree)).toEqual([
       "Compilation (Corporation)", "Compilation (Partnership)", "Compilation (Trust)",
       "Review · ASPE (Corporation)", "Review · ASPE (Partnership)", "Review · ASPE (Trust)",
       "Audit · ASPE (Corporation)", "Audit · ASPE (Partnership)", "Audit · ASPE (Trust)",
       "T2 (Corporation)", "T5013 (Partnership)", "T3 (Trust)",
+      "Consulting",
       "Monthly Bookkeeping", "Quarterly Bookkeeping",
     ]);
     expect(idsOf(tree).every(id => TEMPLATE_META[id].country === "Canada")).toBe(true);
+    expect(idsOf(tree.filter(f => f.id === "nav-consulting"))).toEqual(["consulting-ca"]);
   });
 
-  it("United States keeps only the US leaves, directly inside each type folder (no country folder), and hides Bookkeeping", () => {
+  it("United States keeps only the US leaves, directly inside each type folder (no country folder), shows Consulting and hides Bookkeeping", () => {
     const tree = filterNavTreeByCountries(globalTemplateNavTree, "United States");
-    expect(tree.map(f => f.id)).toEqual(TYPE_FOLDER_IDS);
-    expect(tree.map(f => f.label)).toEqual(["Compilation", "Review", "Audit", "Tax"]);
+    expect(tree.map(f => f.id)).toEqual(US_FOLDER_IDS);
+    expect(tree.map(f => f.label)).toEqual(["Compilation", "Review", "Audit", "Tax", "Consulting"]);
     tree.forEach(f => expect((f.children ?? []).every(child => child.type === "file")).toBe(true));
     expect(labelsOf(tree)).toEqual([
       "Compilation (Corporation)", "Compilation (Partnership)", "Compilation (Trust)",
       "Review · US GAAP (Corporation)", "Review · US GAAP (Partnership)", "Review · US GAAP (Trust)",
       "Audit · US GAAP (Corporation)", "Audit · US GAAP (Partnership)", "Audit · US GAAP (Trust)",
       "1120 (Corporation)", "1065 (Partnership)", "1041 (Trust)",
+      "Consulting",
     ]);
     expect(idsOf(tree).every(id => TEMPLATE_META[id].country === "United States")).toBe(true);
+    expect(idsOf(tree.filter(f => f.id === "nav-consulting"))).toEqual(["consulting-us"]);
+    expect(tree.map(f => f.id)).not.toContain("nav-bookkeeping");
     expect(idsOf(tree)).not.toContain("bk-monthly");
     expect(idsOf(tree)).not.toContain("bk-quarterly");
   });
 
   it("no setting adds a folder: a tree's folder ids are always some of the source tree's", () => {
     expect(folderIdsOf(filterNavTreeByCountries(globalTemplateNavTree, "Canada"))).toEqual(ALL_FOLDER_IDS);
-    expect(folderIdsOf(filterNavTreeByCountries(globalTemplateNavTree, "United States"))).toEqual(TYPE_FOLDER_IDS);
+    expect(folderIdsOf(filterNavTreeByCountries(globalTemplateNavTree, "United States"))).toEqual(US_FOLDER_IDS);
     expect(folderIdsOf(filterNavTreeByCountries(globalTemplateNavTree, "Both"))).toEqual(ALL_FOLDER_IDS);
   });
 
@@ -362,10 +478,10 @@ describe("filterNavTreeByCountries", () => {
 describe("filterNavTreeByCountries when Template countries is Both", () => {
   const both = () => filterNavTreeByCountries(globalTemplateNavTree, "Both");
 
-  it("keeps the five type folders in order, each holding its leaves directly and nothing else (no country sub-folders)", () => {
+  it("keeps the six type folders in order, each holding its leaves directly and nothing else (no country sub-folders)", () => {
     const tree = both();
     expect(tree.map(f => f.id)).toEqual(ALL_FOLDER_IDS);
-    expect(tree.map(f => f.label)).toEqual(["Compilation", "Review", "Audit", "Tax", "Bookkeeping"]);
+    expect(tree.map(f => f.label)).toEqual(["Compilation", "Review", "Audit", "Tax", "Consulting", "Bookkeeping"]);
     tree.forEach(f => expect((f.children ?? []).every(child => child.type === "file")).toBe(true));
     expect(folderIdsOf(tree)).toEqual(ALL_FOLDER_IDS);
   });
@@ -379,6 +495,14 @@ describe("filterNavTreeByCountries when Template countries is Both", () => {
       expect(meta.map(m => m.country)).toEqual(["Canada", "Canada", "Canada", "United States", "United States", "United States"]);
       expect(meta.map(m => m.entity)).toEqual(["Corporation", "Partnership", "Trust", "Corporation", "Partnership", "Trust"]);
     });
+  });
+
+  it("lists Consulting's Canada leaf first, then its United States leaf, both named Consulting", () => {
+    const consulting = both().find(f => f.id === "nav-consulting")!;
+    expect(consulting).toBeDefined();
+    expect(consulting.children!.map(n => n.id)).toEqual(CONSULTING_IDS);
+    expect(consulting.children!.map(n => TEMPLATE_META[n.id].country)).toEqual(["Canada", "United States"]);
+    expect(consulting.children!.map(n => n.label)).toEqual(["Consulting", "Consulting"]);
   });
 
   it("keeps the leaf labels, 'Type · Framework (Entity)', in each folder", () => {
@@ -399,6 +523,7 @@ describe("filterNavTreeByCountries when Template countries is Both", () => {
       "T2 (Corporation)", "T5013 (Partnership)", "T3 (Trust)",
       "1120 (Corporation)", "1065 (Partnership)", "1041 (Trust)",
     ]);
+    expect(children("Consulting")).toEqual(["Consulting", "Consulting"]);
     expect(children("Bookkeeping")).toEqual(["Monthly Bookkeeping", "Quarterly Bookkeeping"]);
   });
 
@@ -484,6 +609,12 @@ describe("getNavLeafLabel (the name the content header shows for the selected te
     expect(getNavLeafLabel("bk-quarterly")).toBe("Quarterly Bookkeeping");
   });
 
+  it("names both Consulting leaves 'Consulting', which is also the title of the one view they share", () => {
+    expect(getNavLeafLabel("consulting-ca")).toBe("Consulting");
+    expect(getNavLeafLabel("consulting-us")).toBe("Consulting");
+    expect(allTemplateViews["consulting-us"]?.title).toBe("Consulting");
+  });
+
   it("agrees with every leaf of the nav tree, whatever the firm's Template countries setting shows", () => {
     const all = leaves(globalTemplateNavTree);
     expect(all.length).toBeGreaterThan(0);
@@ -493,6 +624,7 @@ describe("getNavLeafLabel (the name the content header shows for the selected te
   it("has no label for a folder, an unknown id or an empty id, so the caller falls back to the view's title", () => {
     expect(getNavLeafLabel("nav-compilation")).toBeUndefined();
     expect(getNavLeafLabel("nav-bookkeeping")).toBeUndefined();
+    expect(getNavLeafLabel("nav-consulting")).toBeUndefined();
     expect(getNavLeafLabel("no-such-template")).toBeUndefined();
     expect(getNavLeafLabel("")).toBeUndefined();
   });

@@ -10,7 +10,7 @@ export interface TemplateRow {
  section: string;
  category: CategoryType;
  mappedTemplate: string;
- // Shows after the section name, in italics ("Trial Balance (Exported)"). Only the Bookkeeping views use it.
+ // Shows after the section name, in italics ("Trial Balance (Exported)"). Only the Bookkeeping and Consulting views use it.
  note?: string;
 }
 
@@ -180,8 +180,8 @@ export const templateTree: TreeItem[] = [
 // One entry per file id in templateTree, including the flag-gated audit5101 / audit6200, plus the four
 // Partnership / Trust audits that only the Global Templates nav has. `framework` follows the country folder
 // (ASPE / US GAAP); the NFP and PCAOB audits name their own. Add an entry here whenever a file is added to
-// templateTree or to globalTemplateNavTree. Only `country` is required: the Bookkeeping templates have no entity,
-// framework or engagement type, so they never match a filter on those three.
+// templateTree or to globalTemplateNavTree. Only `country` is required: the Consulting and Bookkeeping templates have no
+// entity, framework or engagement type, so they never match a filter on those three.
 export interface TemplateMeta {
  entity?: "Corporation" | "Partnership" | "Trust";
  country: "Canada" | "United States";
@@ -224,6 +224,9 @@ export const TEMPLATE_META: Record<string, TemplateMeta> = {
  "audit-ca-trust": { entity: "Trust", ...CANADA, engagementType: "Audit" },
  "audit-us-partnership": { entity: "Partnership", ...UNITED_STATES, engagementType: "Audit" },
  "audit-us-trust": { entity: "Trust", ...UNITED_STATES, engagementType: "Audit" },
+ // Consulting (Global Templates nav only, not in templateTree): one template with a Canada leaf and a United States leaf, nothing else
+ "consulting-ca": { country: "Canada" },
+ "consulting-us": { country: "United States" },
  // Bookkeeping (Global Templates nav only, not in templateTree): Canada (the content names GST/HST/PST/QST), nothing else
  "bk-monthly": { country: "Canada" },
  "bk-quarterly": { country: "Canada" },
@@ -240,9 +243,9 @@ export function getTemplateFileNodes(items: TreeItem[] = templateTree): TreeItem
 }
 
 // ── Global Templates navigation tree ──
-// The Sidebar's Global Templates tab has one folder per engagement type (Compilation / Review / Audit / Tax / Bookkeeping,
-// in that order) with the templates inside it: Canada first, then the United States, each in Corporation / Partnership /
-// Trust order. A leaf is named "Type · Framework (Entity)" with no standard, section or form-number code in the name
+// The Sidebar's Global Templates tab has one folder per engagement type (Compilation / Review / Audit / Tax / Consulting /
+// Bookkeeping, in that order) with the templates inside it: Canada first, then the United States, each in Corporation /
+// Partnership / Trust order. A leaf is named "Type · Framework (Entity)" with no standard, section or form-number code in the name
 // (Atin, Nov 24 / Dec 4): "Compilation (Corporation)", "Review · ASPE (Trust)", "Audit · US GAAP (Partnership)"; Tax is
 // named by its return, "T2 (Corporation)", "1065 (Partnership)". The standard (CSRS 4200, AR-C 90 ...) stays on the
 // template's own view, not in the name. This flat tree is the source: the firm's Template countries setting
@@ -251,8 +254,10 @@ export function getTemplateFileNodes(items: TreeItem[] = templateTree): TreeItem
 // It is built from the SAME file nodes as templateTree (same ids, so selection, TEMPLATE_META and the filters keep
 // working) and only gives each leaf the label that reads in these folders.
 // templateTree itself is unchanged: TemplatePickerPanel reads it. Folder ids are prefixed "nav-".
-// The Partnership / Trust audits and the two Bookkeeping templates exist only here, not in templateTree: allTemplateViews
-// and TEMPLATE_CONFIG open the audits as the Corporation audit of their country, and TEMPLATE_META gives each its own entity.
+// The Partnership / Trust audits, the two Consulting leaves and the two Bookkeeping templates exist only here, not in
+// templateTree: allTemplateViews and TEMPLATE_CONFIG open the audits as the Corporation audit of their country (and both
+// Consulting leaves as the one Consulting view), and TEMPLATE_META gives each its own entity or, for Consulting and
+// Bookkeeping, its country alone.
 const navFile = (id: string, label: string): TreeItem => {
  const node = getTemplateFileNodes().find(n => n.id === id);
  if (!node) throw new Error(`globalTemplateNavTree: no file node "${id}" in templateTree`);
@@ -293,6 +298,12 @@ export const globalTemplateNavTree: TreeItem[] = [
  navFile("corp-us-tax", "1120 (Corporation)"),
  navFile("partnership-us-tax", "1065 (Partnership)"),
  navFile("trust-us-tax", "1041 (Trust)"),
+ ]},
+ // Siddharth's Consulting template: one view behind a Canada leaf and a United States leaf, so every Template countries
+ // setting shows the folder, with the leaf of its country (both named "Consulting"; the CA / US badge tells them apart)
+ { id: "nav-consulting", label: "Consulting", type: "folder", children: [
+ { id: "consulting-ca", label: "Consulting", type: "file" },
+ { id: "consulting-us", label: "Consulting", type: "file" },
  ]},
  // Siddharth's two Bookkeeping templates: Canada only, so a US-only firm does not see the folder
  { id: "nav-bookkeeping", label: "Bookkeeping", type: "folder", children: [
@@ -2585,6 +2596,68 @@ const bkQuarterly: TemplateView = {
  ],
 };
 
+// ── Consulting (Siddharth's template screen) ──
+// Content only; no standards banner. One view for both countries: the Canada and the United States leaf of the Global
+// Templates nav open this same object (see allTemplateViews). Same conventions as the Bookkeeping views above: a folder or
+// module row has no template to pick ("No Selection required"), and a `note` shows after the section name.
+const consulting: TemplateView = {
+ id: "consulting",
+ title: "Consulting",
+ sections: [
+ { name: "Client Onboarding", rows: [
+ { section: "Client acceptance and continuance", category: "checklist", mappedTemplate: "Client Acceptance & Continuance Consulting" },
+ { section: "Engagement Letter", category: "letter", mappedTemplate: "Engagement Letter Consulting" },
+ ]},
+ { name: "Information Gathering & Requests", rows: [
+ { section: "Intake Questionnaire", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Consulting Documents Request List", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Consulting Documents Received", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Client Correspondence", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Discovery & Objectives", rows: [
+ { section: "Business Background", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Stakeholder Interviews", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Objectives & Success Measures", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Information & Research", rows: [
+ { section: "Client Data", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Financial & Operational Information", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "External Research & Benchmarks", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Analytics & Models", rows: [
+ { section: "Current-State Assessment", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Financial Models", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Options & Scenarios", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Risks & Assumptions", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Recommendations", rows: [
+ { section: "Findings", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Options Evaluation", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Recommended Actions", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Implementation", rows: [
+ { section: "Action Plan", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Responsibilities & Milestones", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Progress & Outcomes", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Reports & Presentations", rows: [
+ { section: "Draft Report", category: "folder", mappedTemplate: "No Selection required", note: "Findings and Recommendations" },
+ { section: "Presentation", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Client Feedback & Revisions", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Review + Final Deliverables", rows: [
+ { section: "Completion Checklist", category: "checklist", mappedTemplate: "Engagement Completion Checklist", note: "Engagement Completion" },
+ { section: "Review Notes, Responses & Outstanding Matters", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Client Final Package for Delivery", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Filing Confirmations", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Completion & Signoffs", rows: [
+ { section: "Signoffs", category: "module", mappedTemplate: "No Selection required" },
+ { section: "Final Review", category: "module", mappedTemplate: "No Selection required" },
+ ]},
+ ],
+};
+
 export const allTemplateViews: Record<string, TemplateView> = {
  comp4200,
  rev2400: review2400,
@@ -2612,6 +2685,9 @@ export const allTemplateViews: Record<string, TemplateView> = {
  "audit-ca-trust": audit5100,
  "audit-us-partnership": audit6100,
  "audit-us-trust": audit6100,
+ // Consulting (Global Templates nav only): the Canada and the United States leaf open the one Consulting view
+ "consulting-ca": consulting,
+ "consulting-us": consulting,
  // Bookkeeping (Global Templates nav only)
  "bk-monthly": bkMonthly,
  "bk-quarterly": bkQuarterly,
@@ -2749,6 +2825,11 @@ export const TEMPLATE_CONFIG: Record<string, {
  'audit-ca-trust': { sidebarType: 'audit-ca', defaultFramework: 'ASPE — Canadian Accounting Standards for Private Enterprises', engagementTypeLabel: 'Audit (AUD)' },
  'audit-us-partnership': { sidebarType: 'audit-us', defaultFramework: 'US GAAP — Generally Accepted Accounting Principles (United States)', engagementTypeLabel: 'Audit (AUD)' },
  'audit-us-trust': { sidebarType: 'audit-us', defaultFramework: 'US GAAP — Generally Accepted Accounting Principles (United States)', engagementTypeLabel: 'Audit (AUD)' },
+ // Consulting (Global Templates nav only): one template behind both leaves, so one configuration. No accounting framework,
+ // and neither an audit nor a tax engagement; Create Engagement never offers these two (not in templateTree), so nothing
+ // reads these entries today.
+ 'consulting-ca': { sidebarType: 'review-comp', defaultFramework: '', engagementTypeLabel: 'Consulting' },
+ 'consulting-us': { sidebarType: 'review-comp', defaultFramework: '', engagementTypeLabel: 'Consulting' },
  // Bookkeeping (Global Templates nav only): no accounting framework, and neither an audit nor a tax engagement. Create
  // Engagement never offers these two (they are not in templateTree), so nothing reads these entries today.
  'bk-monthly': { sidebarType: 'review-comp', defaultFramework: '', engagementTypeLabel: 'Bookkeeping' },
