@@ -25,7 +25,7 @@ const DEFAULT_CA_SO_HIDDEN: Record<string, string[]> = {
 import { createPortal } from "react-dom";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { ChevronDown, ChevronRight, ChevronLeft, Search, Plus, Expand, Trash2, Folder, Check, FileText, FileBarChart, NotebookPen, Table, Copy, Pencil, FolderInput, MoreVertical, GripVertical, X, Save, Files, Send, AlertCircle, MessageSquare, FilePlus2, FolderPlus, ArrowUpDown, Upload, Image, Download, Move, Eye, ListFilter } from "lucide-react";
-import { globalTemplateNavTree, filterNavTreeByCountries, defaultNavExpandedFolderIds, allTemplateViews, type TreeItem, TEMPLATE_CONFIG, TEMPLATE_COUNTRY_BADGE, TEMPLATE_META, getTemplateFileNodes } from "@/lib/engagementTemplatesData";
+import { globalTemplateNavTree, filterNavTreeByCountries, defaultNavExpandedFolderIds, allTemplateViews, type TreeItem, TEMPLATE_CONFIG, TEMPLATE_COUNTRY_BADGE, TEMPLATE_META, getTemplateFileNodes, getNavLeafLabel } from "@/lib/engagementTemplatesData";
 import { readTemplateCountries, type TemplateCountries } from "@/lib/templateCountries";
 import { FolderSolidIcon, FolderPlusIcon, FolderMinusIcon } from "@/components/icons/FolderIcons";
 import { Input } from "@/components/ui/input";
@@ -4231,17 +4231,23 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  getChecklistData={(templateId) => getGlobalTemplateChecklist(templateId)}
  />
 
+ {/* Each copy is named like its leaf in this tree ("Compilation (Corporation)", "Consulting"), the same name the content header and the
+ single "+ My Templates" add use. The dialog names a copy after the view it is given and checks duplicates against that same name,
+ so each view goes in titled with its leaf's name (allTemplateViews is untouched). */}
  <BulkAddToMyTemplatesDialog
  open={engBulkAddDialogOpen}
  onOpenChange={setEngBulkAddDialogOpen}
  selectedTemplates={Array.from(selectedEngTemplates).map(id => ({
  id,
- name: allTemplateViews[id]?.title || id,
+ name: getNavLeafLabel(id) ?? allTemplateViews[id]?.title ?? id,
  }))}
  onSuccess={() => setSelectedEngTemplates(new Set())}
  getChecklistData={(templateId) => getGlobalTemplateChecklist(templateId)}
  variant="engagement"
- getTemplateViewData={(templateId) => allTemplateViews[templateId] || null}
+ getTemplateViewData={(templateId) => {
+ const view = allTemplateViews[templateId];
+ return view ? { ...view, title: getNavLeafLabel(templateId) ?? view.title } : null;
+ }}
  />
 
  {/* Signoffs Overlay */}
