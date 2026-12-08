@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { ChevronDown, Plus, LayoutGrid, FileText, ClipboardList, Trash2, GripVertical, X, Copy, AlertTriangle } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -8,6 +9,9 @@ import { Layout } from "@/components/Layout";
 import {
  allTemplateViews,
  categoryConfig,
+ getNavLeafLabel,
+ TEMPLATE_COUNTRY_BADGE,
+ TEMPLATE_META,
  type TemplateSection,
  type CategoryType,
  type MyEngagementTemplate,
@@ -631,6 +635,10 @@ export default function EngagementTemplates() {
  const myTemplateId = searchParams.get("myTemplate");
 
  const activeView = allTemplateViews[selectedId];
+ // The header names the template as the Global Templates tree does ("Compilation (Corporation)") and carries the same country
+ // badge. Several leaves share one view, so the view's own title cannot be that name: it is only the fallback.
+ const headerTitle = activeView ? (getNavLeafLabel(selectedId) ?? activeView.title) : "";
+ const country = TEMPLATE_META[selectedId]?.country;
 
  // Load my template from localStorage
  const [myTemplate, setMyTemplate] = useState<MyEngagementTemplate | null>(null);
@@ -676,21 +684,25 @@ export default function EngagementTemplates() {
  <>
  {/* Header */}
  <div className="flex items-center justify-between px-7 pt-4 pb-3.5 border-b border-border flex-shrink-0">
- <div>
- <h1 className="text-xl font-bold text-foreground">{activeView.title}</h1>
+ <div className="flex items-center gap-2 min-w-0">
+ <h1 className="text-xl font-bold text-foreground">{headerTitle}</h1>
+ {country && (
+ <Badge variant="secondary" role="img" aria-label={country} className="h-4 flex-shrink-0 px-1.5 py-0 text-[10px] leading-none">{TEMPLATE_COUNTRY_BADGE[country]}</Badge>
+ )}
  </div>
  <Button size="sm" onClick={() => setAddToMyOpen(true)} className="bg-[#1C63A6] hover:bg-[#1a5a9e] text-primary-foreground text-[13px] font-semibold">
  <Plus className="h-4 w-4 mr-1" /> My Templates
  </Button>
  </div>
- {/* Copy this global template to My Templates: same dialog and save logic as the sidebar's bulk add */}
+ {/* Copy this global template to My Templates: same dialog and save logic as the sidebar's bulk add. The dialog names the copy
+ after the view it is given, so this template's view goes in titled as the header shows it (allTemplateViews is untouched). */}
  <BulkAddToMyTemplatesDialog
  open={addToMyOpen}
  onOpenChange={setAddToMyOpen}
- selectedTemplates={[{ id: selectedId, name: activeView.title }]}
+ selectedTemplates={[{ id: selectedId, name: headerTitle }]}
  getChecklistData={(templateId) => getGlobalTemplateChecklist(templateId)}
  variant="engagement"
- getTemplateViewData={(id) => allTemplateViews[id] || null}
+ getTemplateViewData={(id) => (id === selectedId ? { ...activeView, title: headerTitle } : allTemplateViews[id] || null)}
  />
 
 

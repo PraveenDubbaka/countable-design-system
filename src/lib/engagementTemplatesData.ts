@@ -229,6 +229,10 @@ export const TEMPLATE_META: Record<string, TemplateMeta> = {
  "bk-quarterly": { country: "Canada" },
 };
 
+// A template's country (TEMPLATE_META) in short form: the small "CA" / "US" badge after its name in the Global Templates tree
+// and in the content header. The badge's accessible name is the full country.
+export const TEMPLATE_COUNTRY_BADGE: Record<TemplateMeta["country"], string> = { Canada: "CA", "United States": "US" };
+
 // File nodes of a tree (templateTree unless another is passed), in tree order. Reads the live tree, so
 // audit5101 / audit6200 appear only while SHOW_NFP_PCAOB_TEMPLATES is on.
 export function getTemplateFileNodes(items: TreeItem[] = templateTree): TreeItem[] {
@@ -313,6 +317,14 @@ export function filterNavTreeByCountries(items: TreeItem[], countries: TemplateC
 // The folder the Global Templates tree opens on: Compilation, which holds comp4200, the template selected on arrival.
 export function defaultNavExpandedFolderIds(): string[] {
  return ["nav-compilation"];
+}
+
+// The name a template has in the Global Templates tree ("Compilation (Corporation)", "Audit · US GAAP (Trust)"), looked up in the
+// whole tree, so it is found even when the firm's Template countries setting hides the leaf. The content header shows this name:
+// several leaves open one shared view (the Partnership / Trust audits), so the view's title cannot be the leaf's name. A folder,
+// an unknown id and a flag-gated leaf whose flag is off have none, and the caller falls back to the view's title.
+export function getNavLeafLabel(id: string): string | undefined {
+ return getTemplateFileNodes(globalTemplateNavTree).find(node => node.id === id)?.label;
 }
 
 // ── Compilation Section 4200 ──

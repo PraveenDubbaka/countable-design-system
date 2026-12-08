@@ -25,7 +25,7 @@ const DEFAULT_CA_SO_HIDDEN: Record<string, string[]> = {
 import { createPortal } from "react-dom";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { ChevronDown, ChevronRight, ChevronLeft, Search, Plus, Expand, Trash2, Folder, Check, FileText, FileBarChart, NotebookPen, Table, Copy, Pencil, FolderInput, MoreVertical, GripVertical, X, Save, Files, Send, AlertCircle, MessageSquare, FilePlus2, FolderPlus, ArrowUpDown, Upload, Image, Download, Move, Eye, ListFilter } from "lucide-react";
-import { globalTemplateNavTree, filterNavTreeByCountries, defaultNavExpandedFolderIds, allTemplateViews, type TreeItem, TEMPLATE_CONFIG, TEMPLATE_META, getTemplateFileNodes } from "@/lib/engagementTemplatesData";
+import { globalTemplateNavTree, filterNavTreeByCountries, defaultNavExpandedFolderIds, allTemplateViews, type TreeItem, TEMPLATE_CONFIG, TEMPLATE_COUNTRY_BADGE, TEMPLATE_META, getTemplateFileNodes } from "@/lib/engagementTemplatesData";
 import { readTemplateCountries, type TemplateCountries } from "@/lib/templateCountries";
 import { FolderSolidIcon, FolderPlusIcon, FolderMinusIcon } from "@/components/icons/FolderIcons";
 import { Input } from "@/components/ui/input";
@@ -132,8 +132,6 @@ const ENG_FILTER_SECTIONS: { key: EngFilterKey; label: string }[] = [
  { key: "framework", label: "Framework" },
 ];
 const ENG_FILTERS_CLEARED: EngFilters = { entity: [], country: [], engagementType: [], framework: [] };
-// Every Global Templates leaf shows its country (TEMPLATE_META) as a small badge after its title; the full name is its label
-const ENG_COUNTRY_BADGE: Record<string, string> = { Canada: "CA", "United States": "US" };
 
 interface Template {
  id: string;
@@ -1485,8 +1483,8 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  <div className="flex-1 min-w-0 text-left">
  <div className="flex items-center gap-1.5 min-w-0">
  <span className="truncate"><SidebarHighlight text={item.label} query={engTemplateSearchQuery} /></span>
- {country && ENG_COUNTRY_BADGE[country] && (
- <Badge variant="secondary" role="img" aria-label={country} className="h-4 flex-shrink-0 px-1.5 py-0 text-[10px] leading-none">{ENG_COUNTRY_BADGE[country]}</Badge>
+ {country && (
+ <Badge variant="secondary" role="img" aria-label={country} className="h-4 flex-shrink-0 px-1.5 py-0 text-[10px] leading-none">{TEMPLATE_COUNTRY_BADGE[country]}</Badge>
  )}
  </div>
  {subtitle && (

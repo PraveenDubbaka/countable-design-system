@@ -3,8 +3,10 @@ import {
   globalTemplateNavTree,
   filterNavTreeByCountries,
   defaultNavExpandedFolderIds,
+  getNavLeafLabel,
   getTemplateFileNodes,
   templateTree,
+  TEMPLATE_COUNTRY_BADGE,
   TEMPLATE_META,
   TEMPLATE_CONFIG,
   TAX_ENGAGEMENT_TYPE_LABELS,
@@ -462,6 +464,53 @@ describe("defaultNavExpandedFolderIds", () => {
   });
 });
 
+describe("getNavLeafLabel (the name the content header shows for the selected template)", () => {
+  it("returns a Compilation leaf's own label, not the view's bare 'Compilation' title", () => {
+    expect(getNavLeafLabel("comp4200")).toBe("Compilation (Corporation)");
+    expect(getNavLeafLabel("corp-us-comp")).toBe("Compilation (Corporation)");
+    expect(allTemplateViews.comp4200.title).toBe("Compilation");
+  });
+
+  it("names an Audit Partnership or Trust leaf by its own label, although it shares the Corporation audit's view", () => {
+    expect(getNavLeafLabel("audit-ca-partnership")).toBe("Audit · ASPE (Partnership)");
+    expect(getNavLeafLabel("audit-us-trust")).toBe("Audit · US GAAP (Trust)");
+    // one view serves all three entities of a country, so its title cannot be the leaf's name
+    expect(allTemplateViews["audit-us-trust"]).toBe(allTemplateViews.audit6100);
+    expect(allTemplateViews["audit-us-trust"].title).not.toBe(getNavLeafLabel("audit-us-trust"));
+  });
+
+  it("names a Bookkeeping leaf", () => {
+    expect(getNavLeafLabel("bk-monthly")).toBe("Monthly Bookkeeping");
+    expect(getNavLeafLabel("bk-quarterly")).toBe("Quarterly Bookkeeping");
+  });
+
+  it("agrees with every leaf of the nav tree, whatever the firm's Template countries setting shows", () => {
+    const all = leaves(globalTemplateNavTree);
+    expect(all.length).toBeGreaterThan(0);
+    all.forEach(n => expect(getNavLeafLabel(n.id)).toBe(n.label));
+  });
+
+  it("has no label for a folder, an unknown id or an empty id, so the caller falls back to the view's title", () => {
+    expect(getNavLeafLabel("nav-compilation")).toBeUndefined();
+    expect(getNavLeafLabel("nav-bookkeeping")).toBeUndefined();
+    expect(getNavLeafLabel("no-such-template")).toBeUndefined();
+    expect(getNavLeafLabel("")).toBeUndefined();
+  });
+});
+
+describe("TEMPLATE_COUNTRY_BADGE", () => {
+  it("abbreviates the two countries as the nav and the content header show them", () => {
+    expect(TEMPLATE_COUNTRY_BADGE).toEqual({ Canada: "CA", "United States": "US" });
+  });
+
+  it("has a badge for the country of every template that has a meta entry", () => {
+    expect(TEMPLATE_COUNTRY_BADGE).toBeDefined();
+    Object.entries(TEMPLATE_META).forEach(([id, meta]) => {
+      expect(TEMPLATE_COUNTRY_BADGE[meta.country], id).toBeTruthy();
+    });
+  });
+});
+
 describe("ASNPO and PCAOB audits (SHOW_NFP_PCAOB_TEMPLATES)", () => {
   afterEach(() => {
     vi.doUnmock("@/lib/featureFlags");
@@ -471,6 +520,22 @@ describe("ASNPO and PCAOB audits (SHOW_NFP_PCAOB_TEMPLATES)", () => {
   it("are not in the tree while the flag is off", () => {
     expect(idsOf(globalTemplateNavTree)).not.toContain("audit5101");
     expect(idsOf(globalTemplateNavTree)).not.toContain("audit6200");
+  });
+
+  it("have no nav label while the flag is off, so their page keeps the view's title", () => {
+    expect(getNavLeafLabel("audit5101")).toBeUndefined();
+    expect(getNavLeafLabel("audit6200")).toBeUndefined();
+  });
+
+  it("are named by getNavLeafLabel when the flag is on", async () => {
+    vi.resetModules();
+    vi.doMock("@/lib/featureFlags", async () => ({
+      ...(await vi.importActual<typeof import("@/lib/featureFlags")>("@/lib/featureFlags")),
+      SHOW_NFP_PCAOB_TEMPLATES: true,
+    }));
+    const data = await import("./engagementTemplatesData");
+    expect(data.getNavLeafLabel("audit5101")).toBe("Audit · ASNPO (Corporation)");
+    expect(data.getNavLeafLabel("audit6200")).toBe("Audit · PCAOB (Corporation)");
   });
 
   it("follow the matching Corporation leaf when the flag is on, and obey the country setting", async () => {
