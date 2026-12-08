@@ -23,7 +23,7 @@ import {
 } from "@/components/letter/LetterEditorPanel";
 import { normalizeLetterMargin, type LetterMargin } from "@/lib/letterMargins";
 import { createLetterTemplate, type LetterTemplateSection } from "@/lib/letterTemplate";
-import { letterFieldChipHtml, needsSpaceBefore } from "@/lib/letterNameElements";
+import { addSpacesAround, letterFieldChipHtml } from "@/lib/letterNameElements";
 import { AuditMaterialityWorksheet } from "@/components/AuditMaterialityWorksheet";
 import { AuditMaterialityWorksheetV2 } from "@/components/AuditMaterialityWorksheetV2";
 import { AuditMaterialityWorksheetV3 } from "@/components/AuditMaterialityWorksheetV3";
@@ -1122,22 +1122,22 @@ export default function EngagementDetail() {
  document.addEventListener("selectionchange", onSelectionChange);
  return () => document.removeEventListener("selectionchange", onSelectionChange);
  }, [isLetterEditing]);
- // Puts HTML at the caret (at the end of the letter when there is none). `inline` = a chip that sits inside a sentence: it gets a space before it when the
- // caret follows a letter, a digit or punctuation ("acceptance" + Operating Name -> "acceptance Shipping Line"); the space after it is part of the html.
+ // Puts HTML at the caret (at the end of the letter when there is none). `inline` = a chip that sits inside a sentence: `addSpacesAround` gives it the spaces it needs
+ // ("acceptance" + Operating Name + " of" -> "acceptance Shipping Line of"; "(" + Operating Name + ")" -> "(Shipping Line)"), so the html is the chip alone.
  const insertLetterHtml = useCallback((html: string, atEnd = false, inline = false) => {
  const editor = letterEditorWrapRef.current?.querySelector<HTMLElement>('[contenteditable="true"]');
  if (!editor) return;
  const template = document.createElement("template");
  template.innerHTML = html;
  const fragment = template.content;
- const lastNode = fragment.lastChild;
  const range =
  !atEnd && letterCaretRef.current && editor.contains(letterCaretRef.current.startContainer)
  ? letterCaretRef.current
  : null;
  if (range) {
  range.deleteContents();
- if (inline && needsSpaceBefore(range)) fragment.prepend(" ");
+ if (inline) addSpacesAround(fragment, range);
+ const lastNode = fragment.lastChild;
  range.insertNode(fragment);
  if (lastNode) {
  range.setStartAfter(lastNode);
@@ -1149,7 +1149,7 @@ export default function EngagementDetail() {
  const end = document.createRange();
  end.selectNodeContents(editor);
  end.collapse(false);
- if (needsSpaceBefore(end)) fragment.prepend(" ");
+ addSpacesAround(fragment, end);
  }
  editor.appendChild(fragment);
  }
@@ -3503,7 +3503,7 @@ export default function EngagementDetail() {
  margin={letterMarginPreview}
  onMarginChange={setLetterMarginPreview}
  elementsHint="Click an element to add it where your cursor is in the letter."
- onInsertField={(field) => insertLetterHtml(`${letterFieldChipHtml(field)}&nbsp;`, false, true)}
+ onInsertField={(field) => insertLetterHtml(letterFieldChipHtml(field), false, true)}
  onAddSection={(name) => {
  const id = `letter-section-${Date.now()}`;
  const safeName = name.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

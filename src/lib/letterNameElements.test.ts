@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { LETTER_FIELDS } from "@/lib/letterTemplate";
-import { LETTER_NAME_ELEMENTS, letterFieldChipHtml, needsSpaceBefore, resolveLetterNameElements, type LetterNames } from "@/lib/letterNameElements";
+import {
+  LETTER_NAME_ELEMENTS, addSpacesAround, letterFieldChipHtml, needsSpaceAfter, needsSpaceBefore, resolveLetterNameElements, type LetterNames,
+} from "@/lib/letterNameElements";
 
 // What an old "Entity Name" chip shows is the engagement's "Name on deliverables" choice: Both, Legal or Operating.
 const CHOICE_BOTH = { inline: "Shipping Line Inc., operating as Shipping Line", line1: "Shipping Line Inc.", line2: "Operating as Shipping Line" };
@@ -267,5 +269,123 @@ describe("needsSpaceBefore", () => {
     expect(needsSpaceBefore(caretAt(editor, 2))).toBe(true);
     const withSpace = element(`<p>Done.</p>${CHIP}&nbsp;`);
     expect(needsSpaceBefore(caretAt(withSpace, 3))).toBe(false);
+  });
+
+  // An opening bracket or quote has nothing to be separated from, so "(" + element reads "(Shipping Line".
+  it("is false right after an opening bracket or quote, so the element sits tight against it", () => {
+    expect(needsSpaceBefore(caretIn("<p>Our client (|</p>"))).toBe(false);
+    expect(needsSpaceBefore(caretIn("<p>Our client [|</p>"))).toBe(false);
+    expect(needsSpaceBefore(caretIn("<p>Our client \u201c|</p>"))).toBe(false);
+    // The straight quotes are in the list as opening marks; they cannot tell an opening quote from a closing one, so they never get a space either.
+    expect(needsSpaceBefore(caretIn('<p>Our client "|</p>'))).toBe(false);
+    expect(needsSpaceBefore(caretIn("<p>Our client '|</p>"))).toBe(false);
+    expect(needsSpaceBefore(caretIn("<p>Our client (|)</p>"))).toBe(false);
+    expect(needsSpaceBefore(caretIn("<p>(|</p>"))).toBe(false);
+  });
+
+  it("still needs the space after a closing bracket and after other punctuation", () => {
+    expect(needsSpaceBefore(caretIn("<p>(see below)|</p>"))).toBe(true);
+    expect(needsSpaceBefore(caretIn("<p>See [1]|</p>"))).toBe(true);
+    expect(needsSpaceBefore(caretIn("<p>Dear Sirs:|</p>"))).toBe(true);
+    expect(needsSpaceBefore(caretIn("<p>Dear Sirs;|</p>"))).toBe(true);
+  });
+
+  it("reads an opening bracket through an inline wrapper, and from a position between two nodes", () => {
+    expect(needsSpaceBefore(caretIn("<p><strong>(</strong>|text</p>"))).toBe(false);
+    expect(needsSpaceBefore(caretIn("<p>(<strong>|text</strong></p>"))).toBe(false);
+    const p = element("<p>See (</p>").firstElementChild!;
+    expect(needsSpaceBefore(caretAt(p, 1))).toBe(false);
+  });
+});
+
+// The space after an inserted element is only needed when it would otherwise run into what follows.
+describe("needsSpaceAfter", () => {
+  it("is true when a word, a digit or an opening bracket follows straight away, so the element keeps its trailing space", () => {
+    expect(needsSpaceAfter(caretIn("<p>our acceptance|of the engagement</p>"))).toBe(true);
+    expect(needsSpaceAfter(caretIn("<p>our acc|eptance</p>"))).toBe(true);
+    expect(needsSpaceAfter(caretIn("<p>March |31, 2024</p>"))).toBe(true);
+    expect(needsSpaceAfter(caretIn("<p>Dear |Sirs</p>"))).toBe(true);
+    expect(needsSpaceAfter(caretIn("<p>Dear |(Sirs)</p>"))).toBe(true);
+  });
+
+  it("is false when whitespace follows, so the space that is already there does the job", () => {
+    expect(needsSpaceAfter(caretIn("<p>our acceptance| of the engagement</p>"))).toBe(false);
+    expect(needsSpaceAfter(caretIn("<p>our acceptance|&nbsp;of the engagement</p>"))).toBe(false);
+    expect(needsSpaceAfter(caretIn("<p>our acceptance|\n  of the engagement</p>"))).toBe(false);
+  });
+
+  it.each([".", ",", ";", ":", ")", "]", "'", '"'])("is false when %s follows, so the element stays tight against it", mark => {
+    expect(needsSpaceAfter(caretIn(`<p>Dear Sirs|${mark}</p>`))).toBe(false);
+  });
+
+  it("is true at the end of a line, where nothing visible follows and the space is where typing goes on", () => {
+    expect(needsSpaceAfter(caretIn("<p>We confirm our acceptance|</p>"))).toBe(true);
+    // The seeded letters indent their HTML, so the text node after the caret can hold only a newline and spaces: not text the reader sees.
+    expect(needsSpaceAfter(caretIn("<p>We confirm our acceptance|\n  </p>"))).toBe(true);
+    expect(needsSpaceAfter(caretIn("<p>Mr. Morrison|<br>Chief Executive Officer</p>"))).toBe(true);
+    expect(needsSpaceAfter(caretIn("<p>We confirm our acceptance|<strong> </strong></p>"))).toBe(true);
+  });
+
+  it("only looks at the caret's own line: punctuation on the next line does not count", () => {
+    expect(needsSpaceAfter(caretIn("<p>One|<br>).</p>"))).toBe(true);
+    expect(needsSpaceAfter(caretIn("<p>One|</p><p>).</p>"))).toBe(true);
+    expect(needsSpaceAfter(caretIn("<div><p>One|</p>.</div>"))).toBe(true);
+  });
+
+  it("is true in an empty editor, at the end of the editor, and before a block", () => {
+    expect(needsSpaceAfter(caretAt(element(""), 0))).toBe(true);
+    const editor = element("<p>Last paragraph.</p>");
+    expect(needsSpaceAfter(caretAt(editor, 1))).toBe(true);
+    expect(needsSpaceAfter(caretAt(editor, 0))).toBe(true);
+  });
+
+  it("reads through an inline wrapper after the caret, and counts an element after the caret as text", () => {
+    expect(needsSpaceAfter(caretIn("<p>acceptance|<strong> of</strong> the engagement</p>"))).toBe(false);
+    expect(needsSpaceAfter(caretIn("<p>acceptance|<strong>of</strong> the engagement</p>"))).toBe(true);
+    expect(needsSpaceAfter(caretIn("<p>(Client|<strong>)</strong></p>"))).toBe(false);
+    const p = element(`<p>Dear ${CHIP}</p>`).firstElementChild!;
+    expect(needsSpaceAfter(caretAt(p, 1))).toBe(true);
+  });
+});
+
+// What the letter editor reads after an inline element goes in at the caret ("|" in the html): the fragment gets its spaces, then goes in at the caret.
+// "\u00a0" is the non-breaking space kept after the element.
+function readAfterInsert(html: string): string {
+  const caret = caretIn(html);
+  const template = document.createElement("template");
+  template.innerHTML = CHIP;
+  addSpacesAround(template.content, caret);
+  caret.insertNode(template.content);
+  return caret.startContainer.getRootNode().textContent ?? "";
+}
+
+describe("addSpacesAround", () => {
+  it("mid-sentence: one space on each side, not two", () => {
+    expect(readAfterInsert("<p>We confirm our acceptance| of the engagement</p>")).toBe("We confirm our acceptance Client Name of the engagement");
+    // Source whitespace after the caret (the seeded letters indent their HTML) separates the element from "of" already: nothing is added after it.
+    expect(readAfterInsert("<p>We confirm our acceptance|\n  of the engagement</p>")).toBe("We confirm our acceptance Client Name\n  of the engagement");
+  });
+
+  it("inside brackets: tight on both sides", () => {
+    expect(readAfterInsert("<p>(|)</p>")).toBe("(Client Name)");
+    expect(readAfterInsert("<p>See [|]</p>")).toBe("See [Client Name]");
+  });
+
+  it("before closing punctuation: a space before it, none after", () => {
+    expect(readAfterInsert("<p>Dear|, Sirs</p>")).toBe("Dear Client Name, Sirs");
+    expect(readAfterInsert("<p>We audit|.</p>")).toBe("We audit Client Name.");
+  });
+
+  it("after an opening bracket at the end of a line: no space before, the trailing space stays", () => {
+    expect(readAfterInsert("<p>See (|</p>")).toBe("See (Client Name\u00a0");
+  });
+
+  it("at the end of a line: a space before after a word, the trailing space to go on typing", () => {
+    expect(readAfterInsert("<p>We confirm our acceptance|</p>")).toBe("We confirm our acceptance Client Name\u00a0");
+  });
+
+  it("where a word follows: the trailing space stays, as before", () => {
+    expect(readAfterInsert("<p>Dear |Sirs</p>")).toBe("Dear Client Name\u00a0Sirs");
+    expect(readAfterInsert("<p>Dear|Sirs</p>")).toBe("Dear Client Name\u00a0Sirs");
   });
 });
