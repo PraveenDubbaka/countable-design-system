@@ -94,6 +94,18 @@ export function BulkAddToMyTemplatesDialog({
  }, [open]);
 
  const handleSave = () => {
+ // Engagement templates: two selected templates that resolve to the same name (two leaves can open one shared view, and labels repeat
+ // across the Canada / United States leaves) would land in the folder as identical copies. The folder check below only compares
+ // against names already saved, so check the selection itself first, with the same name and lower-casing as that check. This runs
+ // before the new folder is created below, so a refusal adds nothing.
+ if (variant === "engagement") {
+ const names = selectedTemplates.map(t => (getTemplateViewData?.(t.id)?.title || t.name).toLowerCase());
+ if (new Set(names).size < names.length) {
+ toast.error('One or more engagement template with the same name already exists in the selected folder.');
+ return;
+ }
+ }
+
  let targetFolder: Template | undefined;
  let targetFolderId: string;
  let targetFolderName: string;
