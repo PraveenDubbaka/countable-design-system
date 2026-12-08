@@ -132,6 +132,8 @@ const ENG_FILTER_SECTIONS: { key: EngFilterKey; label: string }[] = [
  { key: "framework", label: "Framework" },
 ];
 const ENG_FILTERS_CLEARED: EngFilters = { entity: [], country: [], engagementType: [], framework: [] };
+// Every Global Templates leaf shows its country (TEMPLATE_META) as a small badge after its title; the full name is its label
+const ENG_COUNTRY_BADGE: Record<string, string> = { Canada: "CA", "United States": "US" };
 
 interface Template {
  id: string;
@@ -742,7 +744,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
 
  // Engagement Templates tree state
  const [engTemplateExpandedFolders, setEngTemplateExpandedFolders] = useState<Set<string>>(
- () => new Set(defaultNavExpandedFolderIds(readTemplateCountries()))
+ () => new Set(defaultNavExpandedFolderIds())
  );
  const engTemplateSelectedId = searchParams.get("template") || "comp4200";
  const [engTemplateSearchQuery, setEngTemplateSearchQuery] = useState("");
@@ -824,11 +826,11 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  return null;
  };
 
- // Auto-expand ancestor folders whenever the selected template changes. Looked up in the Both-shaped tree, which holds the
- // type folder AND the country sub-folder of every template: an id with no folder in the firm's own tree is harmless.
+ // Auto-expand ancestor folders whenever the selected template changes. Looked up in the whole nav tree, which holds the type
+ // folder of every template: an id with no folder in the firm's own tree is harmless.
  useEffect(() => {
  if (!engTemplateSelectedId) return;
- const ancestors = findAncestorFolderIds(filterNavTreeByCountries(globalTemplateNavTree, "Both"), engTemplateSelectedId);
+ const ancestors = findAncestorFolderIds(globalTemplateNavTree, engTemplateSelectedId);
  if (ancestors && ancestors.length > 0) {
  setEngTemplateExpandedFolders(prev => {
  const next = new Set(prev);
@@ -1140,8 +1142,8 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  // Already on the page — just update the search param to select first item.
  setSearchParams({ template: firstTemplate }, { replace: true });
  }
- // Expand Compilation (and its country sub-folders when the firm sees both) so the default selection (comp4200) is visible in the Global Templates tree.
- setEngTemplateExpandedFolders(prev => new Set([...prev, ...defaultNavExpandedFolderIds(engTemplateCountries)]));
+ // Expand Compilation so the default selection (comp4200) is visible in the Global Templates tree.
+ setEngTemplateExpandedFolders(prev => new Set([...prev, ...defaultNavExpandedFolderIds()]));
  } else if (itemId === "checklists") {
  navigate("/create", { state: { contentType: "checklists" } });
  } else {
@@ -1455,6 +1457,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  // File leaf
  const isSelected = engTemplateSelectedId === item.id;
  const isChecked = selectedEngTemplates.has(item.id);
+ const country = TEMPLATE_META[item.id]?.country;
  return (
  <div
  key={item.id}
@@ -1479,14 +1482,17 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  <svg className="w-4 h-4 flex-shrink-0" viewBox="0 0 20 16" fill="none" xmlns="http://www.w3.org/2000/svg">
  <path d="M2.08317 8.00016H4.90148C5.47248 8.00016 5.99448 8.32277 6.24984 8.8335C6.5052 9.34422 7.02719 9.66683 7.5982 9.66683H12.4015C12.9725 9.66683 13.4945 9.34422 13.7498 8.8335C14.0052 8.32277 14.5272 8.00016 15.0982 8.00016H17.9165M7.47197 1.3335H12.5277C13.4251 1.3335 13.8738 1.3335 14.2699 1.47013C14.6202 1.59096 14.9393 1.78816 15.204 2.04745C15.5034 2.34066 15.7041 2.742 16.1054 3.54464L17.9109 7.15558C18.0684 7.47057 18.1471 7.62806 18.2027 7.79312C18.252 7.9397 18.2876 8.09055 18.309 8.24372C18.3332 8.41618 18.3332 8.59227 18.3332 8.94443V10.6668C18.3332 12.067 18.3332 12.767 18.0607 13.3018C17.821 13.7722 17.4386 14.1547 16.9681 14.3943C16.4334 14.6668 15.7333 14.6668 14.3332 14.6668H5.6665C4.26637 14.6668 3.56631 14.6668 3.03153 14.3943C2.56112 14.1547 2.17867 13.7722 1.93899 13.3018C1.6665 12.767 1.6665 12.067 1.6665 10.6668V8.94443C1.6665 8.59227 1.6665 8.41618 1.69065 8.24372C1.71209 8.09055 1.7477 7.9397 1.79702 7.79312C1.85255 7.62806 1.9313 7.47057 2.0888 7.15558L3.89426 3.54464C4.29559 2.74199 4.49626 2.34066 4.79562 2.04745C5.06036 1.78816 5.37943 1.59096 5.72974 1.47013C6.12588 1.3335 6.57458 1.3335 7.47197 1.3335Z" stroke="#5599D8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
  </svg>
- {subtitle ? (
- <span className="flex-1 min-w-0 text-left">
- <span className="block truncate"><SidebarHighlight text={item.label} query={engTemplateSearchQuery} /></span>
- <span className={cn("block truncate text-xs font-normal", hasDarkSecondary ? "text-white/50" : "text-muted-foreground")}>{subtitle}</span>
- </span>
- ) : (
- <span className="flex-1 text-left truncate"><SidebarHighlight text={item.label} query={engTemplateSearchQuery} /></span>
+ <div className="flex-1 min-w-0 text-left">
+ <div className="flex items-center gap-1.5 min-w-0">
+ <span className="truncate"><SidebarHighlight text={item.label} query={engTemplateSearchQuery} /></span>
+ {country && ENG_COUNTRY_BADGE[country] && (
+ <Badge variant="secondary" role="img" aria-label={country} className="h-4 flex-shrink-0 px-1.5 py-0 text-[10px] leading-none">{ENG_COUNTRY_BADGE[country]}</Badge>
  )}
+ </div>
+ {subtitle && (
+ <span className={cn("block truncate text-xs font-normal", hasDarkSecondary ? "text-white/50" : "text-muted-foreground")}>{subtitle}</span>
+ )}
+ </div>
  </div>
  </div>
  );
@@ -3735,7 +3741,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  );
  return engNodes.map((item) => {
  const meta = engFiltersActive ? TEMPLATE_META[item.id] : undefined;
- return renderEngTemplateTreeNode(item, 0, meta ? `${meta.entity} · ${meta.country}` : undefined);
+ return renderEngTemplateTreeNode(item, 0, meta ? [meta.entity, meta.country].filter(Boolean).join(" · ") : undefined);
  });
  })()}
  </div>

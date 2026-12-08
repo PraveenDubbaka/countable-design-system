@@ -85,7 +85,10 @@ function SectionBlock({ section }: { section: TemplateSection }) {
    const { ref, name } = parseSectionRef(row.section);
    return (
    <tr key={i} className="hover:bg-muted/20">
-    <td className="px-6 py-3.5 border-b border-border/40 text-sm text-foreground">{name}</td>
+    <td className="px-6 py-3.5 border-b border-border/40 text-sm text-foreground">
+     {name}
+     {row.note && <>{" "}<span className="italic text-muted-foreground">({row.note})</span></>}
+    </td>
     <td className="px-6 py-3.5 border-b border-border/40 text-sm text-muted-foreground font-mono">{ref}</td>
     <td className="px-6 py-3 border-b border-border/40">
      <CategoryBadge category={row.category} />

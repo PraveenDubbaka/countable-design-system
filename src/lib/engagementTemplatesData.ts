@@ -10,6 +10,8 @@ export interface TemplateRow {
  section: string;
  category: CategoryType;
  mappedTemplate: string;
+ // Shows after the section name, in italics ("Trial Balance (Exported)"). Only the Bookkeeping views use it.
+ note?: string;
 }
 
 export interface TemplateSection {
@@ -178,11 +180,12 @@ export const templateTree: TreeItem[] = [
 // One entry per file id in templateTree, including the flag-gated audit5101 / audit6200, plus the four
 // Partnership / Trust audits that only the Global Templates nav has. `framework` follows the country folder
 // (ASPE / US GAAP); the NFP and PCAOB audits name their own. Add an entry here whenever a file is added to
-// templateTree or to globalTemplateNavTree.
+// templateTree or to globalTemplateNavTree. Only `country` is required: the Bookkeeping templates have no entity,
+// framework or engagement type, so they never match a filter on those three.
 export interface TemplateMeta {
- entity: "Corporation" | "Partnership" | "Trust";
+ entity?: "Corporation" | "Partnership" | "Trust";
  country: "Canada" | "United States";
- engagementType: "Compilation" | "Review" | "Audit" | "Tax";
+ engagementType?: "Compilation" | "Review" | "Audit" | "Tax";
  framework?: string;
 }
 
@@ -221,6 +224,9 @@ export const TEMPLATE_META: Record<string, TemplateMeta> = {
  "audit-ca-trust": { entity: "Trust", ...CANADA, engagementType: "Audit" },
  "audit-us-partnership": { entity: "Partnership", ...UNITED_STATES, engagementType: "Audit" },
  "audit-us-trust": { entity: "Trust", ...UNITED_STATES, engagementType: "Audit" },
+ // Bookkeeping (Global Templates nav only, not in templateTree): Canada (the content names GST/HST/PST/QST), nothing else
+ "bk-monthly": { country: "Canada" },
+ "bk-quarterly": { country: "Canada" },
 };
 
 // File nodes of a tree (templateTree unless another is passed), in tree order. Reads the live tree, so
@@ -230,19 +236,19 @@ export function getTemplateFileNodes(items: TreeItem[] = templateTree): TreeItem
 }
 
 // ── Global Templates navigation tree ──
-// The Sidebar's Global Templates tab has one folder per engagement type (Compilation / Review / Audit / Tax, in that
-// order) with the templates inside it: Canada first, then the United States, each in Corporation / Partnership /
+// The Sidebar's Global Templates tab has one folder per engagement type (Compilation / Review / Audit / Tax / Bookkeeping,
+// in that order) with the templates inside it: Canada first, then the United States, each in Corporation / Partnership /
 // Trust order. A leaf is named "Type · Framework (Entity)" with no standard, section or form-number code in the name
 // (Atin, Nov 24 / Dec 4): "Compilation (Corporation)", "Review · ASPE (Trust)", "Audit · US GAAP (Partnership)"; Tax is
 // named by its return, "T2 (Corporation)", "1065 (Partnership)". The standard (CSRS 4200, AR-C 90 ...) stays on the
 // template's own view, not in the name. This flat tree is the source: the firm's Template countries setting
-// (Settings › Firm Info) decides what shows, see filterNavTreeByCountries. One country keeps the leaves directly in
-// each type folder; Both groups them under "Canada" / "United States" sub-folders (nav-<type>-ca / nav-<type>-us).
+// (Settings › Firm Info) decides what shows, see filterNavTreeByCountries. The leaves always sit directly in their type
+// folder, whatever the setting; the Sidebar puts a "CA" / "US" badge (TEMPLATE_META country) after each one's title.
 // It is built from the SAME file nodes as templateTree (same ids, so selection, TEMPLATE_META and the filters keep
 // working) and only gives each leaf the label that reads in these folders.
 // templateTree itself is unchanged: TemplatePickerPanel reads it. Folder ids are prefixed "nav-".
-// The Partnership / Trust audits exist only here, not in templateTree: allTemplateViews and TEMPLATE_CONFIG open
-// them as the Corporation audit of their country, and TEMPLATE_META gives each its own entity.
+// The Partnership / Trust audits and the two Bookkeeping templates exist only here, not in templateTree: allTemplateViews
+// and TEMPLATE_CONFIG open the audits as the Corporation audit of their country, and TEMPLATE_META gives each its own entity.
 const navFile = (id: string, label: string): TreeItem => {
  const node = getTemplateFileNodes().find(n => n.id === id);
  if (!node) throw new Error(`globalTemplateNavTree: no file node "${id}" in templateTree`);
@@ -284,30 +290,15 @@ export const globalTemplateNavTree: TreeItem[] = [
  navFile("partnership-us-tax", "1065 (Partnership)"),
  navFile("trust-us-tax", "1041 (Trust)"),
  ]},
+ // Siddharth's two Bookkeeping templates: Canada only, so a US-only firm does not see the folder
+ { id: "nav-bookkeeping", label: "Bookkeeping", type: "folder", children: [
+ { id: "bk-monthly", label: "Monthly Bookkeeping", type: "file" },
+ { id: "bk-quarterly", label: "Quarterly Bookkeeping", type: "file" },
+ ]},
 ];
-
-// In the Both view a type folder's leaves are split into these two sub-folders, Canada first. A sub-folder's id is its type
-// folder's id plus the suffix ("nav-compilation-ca", "nav-compilation-us"), so expand / collapse state works on it.
-const NAV_COUNTRY_FOLDERS: { country: TemplateMeta["country"]; suffix: string }[] = [
- { country: "Canada", suffix: "ca" },
- { country: "United States", suffix: "us" },
-];
-
-// A folder's leaves under its country sub-folders (one that would be empty is left out); folders already inside it stay as
-// they are, after them.
-function groupLeavesByCountry(folderId: string, children: TreeItem[]): TreeItem[] {
- const files = children.filter(child => child.type === "file");
- if (files.length === 0) return children;
- const byCountry = NAV_COUNTRY_FOLDERS.flatMap(({ country, suffix }): TreeItem[] => {
- const inCountry = files.filter(file => TEMPLATE_META[file.id]?.country === country);
- return inCountry.length > 0 ? [{ id: `${folderId}-${suffix}`, label: country, type: "folder", children: inCountry }] : [];
- });
- return [...byCountry, ...children.filter(child => child.type === "folder")];
-}
 
 // The nav tree as one firm sees it: only the leaves whose country (TEMPLATE_META) its Template countries setting includes,
-// and no folder left without leaves. One country keeps its leaves directly in each type folder; Both puts them under a
-// "Canada" and a "United States" sub-folder, so a mixed list says which country each template is for.
+// and no folder left without leaves. Every setting keeps the leaves directly in their type folder, in the source order.
 export function filterNavTreeByCountries(items: TreeItem[], countries: TemplateCountries): TreeItem[] {
  return items.flatMap((item): TreeItem[] => {
  if (item.type === "file") {
@@ -315,17 +306,13 @@ export function filterNavTreeByCountries(items: TreeItem[], countries: TemplateC
  return country && showsCountry(countries, country) ? [item] : [];
  }
  const children = filterNavTreeByCountries(item.children ?? [], countries);
- const shown = countries === "Both" ? groupLeavesByCountry(item.id, children) : children;
- return shown.length > 0 ? [{ ...item, children: shown }] : [];
+ return children.length > 0 ? [{ ...item, children }] : [];
  });
 }
 
-// The folders the Global Templates tree opens on: Compilation (it holds comp4200, the template selected on arrival) and, in
-// the Both view, its Canada and United States sub-folders too, so its templates show without a click.
-export function defaultNavExpandedFolderIds(countries: TemplateCountries): string[] {
- return countries === "Both"
- ? ["nav-compilation", ...NAV_COUNTRY_FOLDERS.map(({ suffix }) => `nav-compilation-${suffix}`)]
- : ["nav-compilation"];
+// The folder the Global Templates tree opens on: Compilation, which holds comp4200, the template selected on arrival.
+export function defaultNavExpandedFolderIds(): string[] {
+ return ["nav-compilation"];
 }
 
 // ── Compilation Section 4200 ──
@@ -2443,6 +2430,149 @@ const trustUsComp = buildCompilationView("trust-us-comp", TRUST_US_SET, "Trust")
 const trustUsReview = buildReviewView("trust-us-review", TRUST_US_SET, "Trust");
 const trustUsTax = buildTaxView("trust-us-tax", TRUST_US_SET, "Trust");
 
+// ── Bookkeeping: Monthly and Quarterly (Siddharth's template screens) ──
+// Content only; no standards banner. A folder or module row has no template to pick ("No Selection required"). A `note`
+// shows after the section name. Quarterly differs from Monthly in its names, the "Month 1, Month 2, Month 3" notes and one
+// row fewer under Reporting.
+const bkMonthly: TemplateView = {
+ id: "bk-monthly",
+ title: "Monthly Bookkeeping",
+ sections: [
+ { name: "Client Onboarding", rows: [
+ { section: "Client acceptance and continuance", category: "checklist", mappedTemplate: "Client Acceptance & Continuance Monthly Bookkeeping" },
+ { section: "Engagement Letter", category: "letter", mappedTemplate: "Engagement Letter Monthly Bookkeeping" },
+ ]},
+ { name: "Information Gathering & Requests", rows: [
+ { section: "Intake Questionnaire", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Monthly Documents Request List", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Monthly Documents Received", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Client Correspondence", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Month-end Close", rows: [
+ { section: "Month-end Close Checklist", category: "checklist", mappedTemplate: "Month-end Close Checklist" },
+ { section: "Adjusting Entries", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Opening & Closing Balances", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Trial Balance", category: "folder", mappedTemplate: "No Selection required", note: "Exported" },
+ ]},
+ { name: "Cash & Banking", rows: [
+ { section: "Bank Reconciliations", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Credit Card Reconciliations", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Payment Processors & Clearing", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Payroll & Sales Tax", rows: [
+ { section: "Payroll Reconciliation", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Payroll Remittances", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "GST/HST/PST/QST Reconciliations", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Monthly Returns & Remittances", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Filing Confirmations", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Sales & Receivables", rows: [
+ { section: "Sales & Revenue Reconciliation", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Accounts Receivable Aging", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Collections & Bad Debts", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Purchases & Payables", rows: [
+ { section: "Supplier Bills & Expenses", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Accounts Payable Aging", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Accruals & Unpaid Expenses", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Other Balance Sheet Accounts", rows: [
+ { section: "Prepayments & Deposits", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Fixed Assets & Depreciation", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Loans & Interest", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Shareholder & Intercompany", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Inventory & Cost of Sales", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Deferred Revenue", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Foreign Currency", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Reporting", rows: [
+ { section: "Management Financial Statements", category: "folder", mappedTemplate: "No Selection required", note: "Exported" },
+ { section: "Variance Analysis & Commentary", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Monthly Bookkeeping Summary", category: "letter", mappedTemplate: "Monthly Bookkeeping Summary Letter" },
+ { section: "Project or Department Reporting", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Review + Final Deliverables", rows: [
+ { section: "Monthly Completion/Review Checklist", category: "checklist", mappedTemplate: "Monthly Completion/Review Checklist" },
+ { section: "Review Notes, Responses & Outstanding Matters", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Client Final Package for Delivery", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Filing Confirmations", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Completion & Signoffs", rows: [
+ { section: "Signoffs", category: "module", mappedTemplate: "No Selection required" },
+ { section: "Final Review", category: "module", mappedTemplate: "No Selection required" },
+ ]},
+ ],
+};
+
+const bkQuarterly: TemplateView = {
+ id: "bk-quarterly",
+ title: "Quarterly Bookkeeping",
+ sections: [
+ { name: "Client Onboarding", rows: [
+ { section: "Client acceptance and continuance", category: "checklist", mappedTemplate: "Client Acceptance & Continuance Quarterly Bookkeeping" },
+ { section: "Engagement Letter", category: "letter", mappedTemplate: "Engagement Letter Quarterly Bookkeeping" },
+ ]},
+ { name: "Information Gathering & Requests", rows: [
+ { section: "Intake Questionnaire", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Quarterly Documents Request List", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Quarterly Documents Received", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Client Correspondence", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Quarter-end Close", rows: [
+ { section: "Quarter-end Close Checklist", category: "checklist", mappedTemplate: "Quarter-end Close Checklist" },
+ { section: "Adjusting Entries", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Opening & Closing Balances", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Trial Balance", category: "folder", mappedTemplate: "No Selection required", note: "Exported" },
+ ]},
+ { name: "Cash & Banking", rows: [
+ { section: "Bank Reconciliations", category: "folder", mappedTemplate: "No Selection required", note: "Month 1, Month 2, Month 3" },
+ { section: "Credit Card Reconciliations", category: "folder", mappedTemplate: "No Selection required", note: "Month 1, Month 2, Month 3" },
+ { section: "Payment Processors & Clearing", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Payroll & Sales Tax", rows: [
+ { section: "Payroll Reconciliation", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Payroll Remittances", category: "folder", mappedTemplate: "No Selection required", note: "Month 1, Month 2, Month 3" },
+ { section: "GST/HST/PST/QST Reconciliations", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Quarterly Returns & Remittances", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Filing Confirmations", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Sales & Receivables", rows: [
+ { section: "Sales & Revenue Reconciliation", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Accounts Receivable Aging", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Collections & Bad Debts", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Purchases & Payables", rows: [
+ { section: "Supplier Bills & Expenses", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Accounts Payable Aging", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Accruals & Unpaid Expenses", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Other Balance Sheet Accounts", rows: [
+ { section: "Prepayments & Deposits", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Fixed Assets & Depreciation", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Loans & Interest", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Shareholder & Intercompany", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Inventory & Cost of Sales", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Deferred Revenue", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Foreign Currency", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Reporting", rows: [
+ { section: "Management Financial Statements", category: "folder", mappedTemplate: "No Selection required", note: "Exported" },
+ { section: "Variance Analysis & Commentary", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Quarterly Bookkeeping Summary", category: "letter", mappedTemplate: "Quarterly Bookkeeping Summary Letter" },
+ ]},
+ { name: "Review + Final Deliverables", rows: [
+ { section: "Quarterly Completion/Review Checklist", category: "checklist", mappedTemplate: "Quarterly Completion/Review Checklist" },
+ { section: "Review Notes, Responses & Outstanding Matters", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Client Final Package for Delivery", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Filing Confirmations", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Completion & Signoffs", rows: [
+ { section: "Signoffs", category: "module", mappedTemplate: "No Selection required" },
+ { section: "Final Review", category: "module", mappedTemplate: "No Selection required" },
+ ]},
+ ],
+};
+
 export const allTemplateViews: Record<string, TemplateView> = {
  comp4200,
  rev2400: review2400,
@@ -2470,6 +2600,9 @@ export const allTemplateViews: Record<string, TemplateView> = {
  "audit-ca-trust": audit5100,
  "audit-us-partnership": audit6100,
  "audit-us-trust": audit6100,
+ // Bookkeeping (Global Templates nav only)
+ "bk-monthly": bkMonthly,
+ "bk-quarterly": bkQuarterly,
  // Canada Completion (300–399)
  "ca-305": ca305,
  "ca-306": ca306,
@@ -2604,6 +2737,10 @@ export const TEMPLATE_CONFIG: Record<string, {
  'audit-ca-trust': { sidebarType: 'audit-ca', defaultFramework: 'ASPE — Canadian Accounting Standards for Private Enterprises', engagementTypeLabel: 'Audit (AUD)' },
  'audit-us-partnership': { sidebarType: 'audit-us', defaultFramework: 'US GAAP — Generally Accepted Accounting Principles (United States)', engagementTypeLabel: 'Audit (AUD)' },
  'audit-us-trust': { sidebarType: 'audit-us', defaultFramework: 'US GAAP — Generally Accepted Accounting Principles (United States)', engagementTypeLabel: 'Audit (AUD)' },
+ // Bookkeeping (Global Templates nav only): no accounting framework, and neither an audit nor a tax engagement. Create
+ // Engagement never offers these two (they are not in templateTree), so nothing reads these entries today.
+ 'bk-monthly': { sidebarType: 'review-comp', defaultFramework: '', engagementTypeLabel: 'Bookkeeping' },
+ 'bk-quarterly': { sidebarType: 'review-comp', defaultFramework: '', engagementTypeLabel: 'Bookkeeping' },
  'rev2400': { sidebarType: 'review-comp', defaultFramework: 'Section 2400 Review standards', engagementTypeLabel: 'Review (REV)' },
  'comp4200': { sidebarType: 'review-comp', defaultFramework: 'CSRS 4200 - Current Compilation standards', engagementTypeLabel: 'Compilation (COM)' },
  'corp-us-comp': { sidebarType: 'review-comp', defaultFramework: 'AR-C 80 - Compilation standards', engagementTypeLabel: 'Compilation (COM)' },
