@@ -8,6 +8,8 @@ interface PegPactLicenseMessageProps {
   size?: "page" | "panel";
   hasDarkSecondary?: boolean;
   className?: string;
+  // Called before Settings opens, so a side panel or sheet can close itself first.
+  onBeforeOpenSettings?: () => void;
 }
 
 function Illustration({ size }: { size: "page" | "panel" }) {
@@ -40,7 +42,7 @@ function Illustration({ size }: { size: "page" | "panel" }) {
   );
 }
 
-export function PegPactLicenseMessage({ size = "page", hasDarkSecondary = false, className }: PegPactLicenseMessageProps) {
+export function PegPactLicenseMessage({ size = "page", hasDarkSecondary = false, className, onBeforeOpenSettings }: PegPactLicenseMessageProps) {
   return (
     <div
       className={cn(
@@ -51,13 +53,13 @@ export function PegPactLicenseMessage({ size = "page", hasDarkSecondary = false,
       data-testid="peg-pact-license-message"
     >
       <Illustration size={size} />
-      <div className={cn("flex flex-col items-center", size === "page" ? "gap-2 max-w-md" : "gap-1.5 max-w-[280px]")}>
+      <div className={cn("flex flex-col items-center", size === "page" ? "gap-2 max-w-md" : "gap-1.5 max-w-[300px]")}>
         <button
           type="button"
-          onClick={openPegPactSettings}
+          onClick={() => { onBeforeOpenSettings?.(); openPegPactSettings(); }}
           className={cn(
-            "font-semibold hover:underline focus:outline-none focus-visible:underline",
-            size === "page" ? "text-base" : "text-sm",
+            "whitespace-nowrap font-semibold hover:underline focus:outline-none focus-visible:underline",
+            size === "page" ? "text-base" : "text-[13px]",
             hasDarkSecondary ? "text-sky-300" : "text-[#1C63A6]",
           )}
         >

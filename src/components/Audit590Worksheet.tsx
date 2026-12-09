@@ -1076,7 +1076,7 @@ export function Audit590Worksheet() {
       {/* Content */}
       <div className="flex-1 overflow-y-auto px-2 pb-3">
        {procPanelTab === "global" && !pegPactSubscribed ? (
-        <PegPactLicenseMessage size="panel" />
+        <PegPactLicenseMessage size="panel" onBeforeOpenSettings={closeProcPanel} />
        ) : procPanelTab === "global" ? (
         <>
          {/* Procedures folder header */}

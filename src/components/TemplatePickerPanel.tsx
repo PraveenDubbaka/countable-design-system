@@ -168,7 +168,7 @@ export function TemplatePickerPanel({
 
  <div className="flex-1 overflow-y-auto p-2">
  {tab === "global" && !pegPactSubscribed ? (
- <PegPactLicenseMessage size="panel" />
+ <PegPactLicenseMessage size="panel" onBeforeOpenSettings={onClose} />
  ) : tab === "global" ? (
  <TreeNodes items={visibleTree} depth={0} search={q} expanded={expanded} toggle={toggle} onSelect={(id, name) => { onSelect(id, name); onClose(); }} suggestedTemplateId={suggestedTemplateId} />
  ) : myTemplates.length === 0 ? (

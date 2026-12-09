@@ -387,7 +387,7 @@ function MapTemplatePanel({
  </div>
  <div className="flex-1 overflow-y-auto p-2">
  {mapTab === "global" && !pegPactSubscribed ? (
- <PegPactLicenseMessage size="panel" />
+ <PegPactLicenseMessage size="panel" onBeforeOpenSettings={onClose} />
  ) : filtered.length === 0 ? (
  <p className="text-sm text-muted-foreground text-center py-8">No templates found</p>
  ) : filtered.map(folder => (

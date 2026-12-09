@@ -289,7 +289,7 @@ export const LetterSectionPage = forwardRef<LetterSectionPageHandle, LetterSecti
  </div>
  <div className="flex-1 overflow-y-auto px-2 py-2">
  {templateTab === 'global' && !pegPactSubscribed ? (
- <PegPactLicenseMessage size="panel" />
+ <PegPactLicenseMessage size="panel" onBeforeOpenSettings={() => setShowTemplatePanel(false)} />
  ) : templateTab === 'global' ? (
  visibleTemplates.length > 0 ? visibleTemplates.map(node => (
  <TemplateTreeNode key={node.id} node={node} depth={0} expanded={expanded} onToggle={handleToggle} onSelect={handleSelectTemplate} />
