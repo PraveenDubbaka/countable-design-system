@@ -37,6 +37,9 @@ import xeroLogo from "@/assets/xero-logo.png";
 import quickbooksLogo from "@/assets/quickbooks-intuit-logo.png";
 import { getAccountsForProcedure } from "@/lib/tbGroups";
 import { entityNameFor, HEADER_BAR_LINE2 } from "@/lib/entityName";
+import { useToast } from "@/hooks/use-toast";
+import { AddReferencesDialog, RefCell, fileIcon, useProcedureRefs, type RefRowSummary } from "@/components/ProcedureReferences";
+import { ReplaceDocumentDialog } from "@/components/ReplaceDocumentDialog";
 
 
 // Custom TB Check icon
@@ -117,6 +120,26 @@ export default function ProcedureDetail() {
  }),
  { original: 0, adj: 0, final: 0, py1: 0 }
  );
+
+ // Add Reference (Actions) + Replace Document on a referenced attachment (CR)
+ const { toast } = useToast();
+ const procRefs = useProcedureRefs(engagementId);
+ const rowKey = (rowId: string) => `${procedureId}:${rowId}`;
+ const [addRefRow, setAddRefRow] = useState<(typeof accounts)[number] | null>(null);
+ const [replaceDocId, setReplaceDocId] = useState<string | null>(null);
+ const replaceDoc = procRefs.docs.find(d => d.id === replaceDocId) ?? null;
+ const replaceDocRefs = replaceDocId
+ ? procRefs.rowsReferencing(replaceDocId)
+ .filter(k => k.startsWith(`${procedureId}:`))
+ .map(k => accounts.find(a => rowKey(a.id) === k))
+ .filter((a): a is (typeof accounts)[number] => !!a)
+ .map(a => ({ accNo: a.accNo ?? '', description: a.description }))
+ : [];
+ const addRefSummary: RefRowSummary | null = addRefRow ? {
+ accNo: addRefRow.accNo ?? '', description: addRefRow.description,
+ original: formatNumber(addRefRow.original), adj: formatNumber(addRefRow.adj), final: formatNumber(addRefRow.final),
+ py1: formatNumber(addRefRow.py1), change: formatNumber(addRefRow.final - addRefRow.py1),
+ } : null;
 
  const breadcrumbParts = procedureInfo?.breadcrumb || [];
  const title = procedureInfo?.title || "Procedure";
@@ -278,13 +301,19 @@ export default function ProcedureDetail() {
  <div className="py-2.5 px-2 text-right font-bold text-foreground">{formatNumber(row.final)}</div>
  <div className="py-2.5 px-2 text-right text-foreground">{formatNumber(row.py1)}</div>
  <div className="py-2.5 px-2 text-right text-foreground">{formatChangePct(row.final, row.py1)}</div>
- <div className="py-2.5 px-2 text-center text-muted-foreground">{row.ref ?? "-"}</div>
+ <div className="py-2.5 px-2 text-center min-w-0">
+ <RefCell
+ docs={procRefs.refsFor(rowKey(row.id))}
+ onReplace={id => setReplaceDocId(id)}
+ onRemove={id => procRefs.removeRef(rowKey(row.id), id)}
+ />
+ </div>
  <div className="py-2.5 px-2 text-center flex items-center justify-center gap-1">
  <span className="text-muted-foreground">-</span>
  <ChevronDown className="h-3 w-3 text-muted-foreground" />
  </div>
  <div className="py-2.5 px-2 flex items-center justify-center gap-1">
- <button className="p-1 hover:bg-muted rounded text-primary" title="Add to workbook">
+ <button className="p-1 hover:bg-muted rounded text-primary" title="Add Reference" onClick={() => setAddRefRow(row)}>
  <ClipboardCopy className="h-4 w-4" />
  </button>
  <button className="p-1 hover:bg-muted rounded text-primary" title="View report">
@@ -348,6 +377,21 @@ export default function ProcedureDetail() {
 
  {/* Right Panel */}
  <EngagementRightPanel />
+
+ <AddReferencesDialog
+ row={addRefSummary}
+ docs={procRefs.docs}
+ initialIds={addRefRow ? procRefs.refsFor(rowKey(addRefRow.id)).map(d => d.id) : []}
+ onClose={() => setAddRefRow(null)}
+ onAdd={ids => { if (addRefRow) { procRefs.setRowRefs(rowKey(addRefRow.id), ids); toast({ title: "References added successfully" }); } }}
+ />
+ <ReplaceDocumentDialog
+ documentName={replaceDoc?.name ?? null}
+ references={replaceDocRefs}
+ onOpenChange={open => { if (!open) setReplaceDocId(null); }}
+ onReplace={newName => { if (replaceDocId) { procRefs.renameDoc(replaceDocId, newName); toast({ title: "Document replaced successfully" }); } }}
+ renderFileIcon={fileIcon}
+ />
  </div>
  </Layout>
  );
