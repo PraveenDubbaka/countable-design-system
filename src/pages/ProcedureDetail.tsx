@@ -386,10 +386,11 @@ export default function ProcedureDetail() {
  onAdd={ids => { if (addRefRow) { procRefs.setRowRefs(rowKey(addRefRow.id), ids); toast({ title: "References added successfully" }); } }}
  />
  <ReplaceDocumentDialog
- documentName={replaceDoc?.name ?? null}
+ current={replaceDoc}
+ options={procRefs.docs.filter(d => d.id !== replaceDocId)}
  references={replaceDocRefs}
  onOpenChange={open => { if (!open) setReplaceDocId(null); }}
- onReplace={newName => { if (replaceDocId) { procRefs.renameDoc(replaceDocId, newName); toast({ title: "Document replaced successfully" }); } }}
+ onReplace={newId => { if (replaceDocId) { procRefs.replaceDocInRefs(replaceDocId, newId); toast({ title: "Document replaced successfully" }); } }}
  renderFileIcon={fileIcon}
  />
  </div>

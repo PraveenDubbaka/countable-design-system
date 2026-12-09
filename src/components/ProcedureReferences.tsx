@@ -34,7 +34,6 @@ export function useProcedureRefs(engagementId: string | undefined) {
 
  useEffect(() => { setDocs(read(docsKey, SEED_DOCS)); setRefs(read(refsKey, {})); }, [docsKey, refsKey]);
 
- const saveDocs = (next: RefDocument[]) => { setDocs(next); write(docsKey, next); };
  const saveRefs = (next: RowRefs) => { setRefs(next); write(refsKey, next); };
 
  return {
@@ -43,7 +42,8 @@ export function useProcedureRefs(engagementId: string | undefined) {
  rowsReferencing: (docId: string) => Object.entries(refs).filter(([, ids]) => ids.includes(docId)).map(([k]) => k),
  setRowRefs: (rowKey: string, ids: string[]) => saveRefs({ ...refs, [rowKey]: ids }),
  removeRef: (rowKey: string, docId: string) => saveRefs({ ...refs, [rowKey]: (refs[rowKey] ?? []).filter(id => id !== docId) }),
- renameDoc: (docId: string, name: string) => saveDocs(docs.map(d => (d.id === docId ? { ...d, name } : d))),
+ /** Every row that referenced oldId now references newId instead (no duplicates); references are kept. */
+ replaceDocInRefs: (oldId: string, newId: string) => saveRefs(Object.fromEntries(Object.entries(refs).map(([k, ids]) => [k, ids.includes(oldId) ? Array.from(new Set(ids.map(id => (id === oldId ? newId : id)))) : ids]))),
  };
 }
 
