@@ -12,7 +12,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
  <>
  {parts.map((part, i) =>
  part.toLowerCase() === query.toLowerCase() ? (
- <mark key={i} className="bg-yellow-200 dark:bg-yellow-800 text-yellow-900 dark:text-yellow-100 rounded-sm px-0.5 not-italic">{part}</mark>
+ <mark key={i} className="search-highlight rounded-sm px-0.5 not-italic">{part}</mark>
  ) : (
  <span key={i}>{part}</span>
  )

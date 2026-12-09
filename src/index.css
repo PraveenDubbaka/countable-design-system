@@ -739,6 +739,12 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 @layer components {
+  /* Search match highlight (CPT-18977 issue 14): brand light blue, replaces yellow */
+  .search-highlight {
+    background-color: hsl(var(--m3-primary-container));
+    color: hsl(var(--m3-on-primary-container));
+  }
+
   /* M3 State Layer */
   .state-layer {
     @apply absolute inset-0 pointer-events-none rounded-[inherit];

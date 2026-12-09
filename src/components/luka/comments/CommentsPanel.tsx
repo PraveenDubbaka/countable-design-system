@@ -822,8 +822,7 @@ const highlightSearchMatch = (text: string, query: string, keyPrefix: string = "
  regex.test(part) ? (
  <mark
  key={`${keyPrefix}hl-${i}`}
- className="rounded px-[2px] py-[0.5px]"
- style={{ background: "hsl(50 95% 65%)", color: "hsl(220 20% 10%)" }}
+ className="search-highlight rounded px-[2px] py-[0.5px]"
  >
  {part}
  </mark>
