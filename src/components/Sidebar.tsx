@@ -27,6 +27,7 @@ import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { ChevronDown, ChevronRight, ChevronLeft, Search, Plus, Expand, Trash2, Folder, Check, FileText, FileBarChart, NotebookPen, Table, Copy, Pencil, FolderInput, MoreVertical, GripVertical, X, Save, Files, Send, AlertCircle, MessageSquare, FilePlus2, FolderPlus, ArrowUpDown, Upload, Image, Download, Move, Eye, ListFilter } from "lucide-react";
 import { globalTemplateNavTree, filterNavTreeByCountries, defaultNavExpandedFolderIds, allTemplateViews, type TreeItem, TEMPLATE_CONFIG, TEMPLATE_COUNTRY_BADGE, TEMPLATE_META, getTemplateFileNodes, getNavLeafLabel } from "@/lib/engagementTemplatesData";
 import { readTemplateCountries, type TemplateCountries } from "@/lib/templateCountries";
+import { usePegPactSubscribed, setTemplatesGlobalTabActive } from "@/lib/pegPact";
 import { FolderSolidIcon, FolderPlusIcon, FolderMinusIcon } from "@/components/icons/FolderIcons";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -736,6 +737,8 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  const [globalReports, setGlobalReports] = useState<GlobalTemplate[]>(initialGlobalReports);
  const [globalLetters, setGlobalLetters] = useState<GlobalTemplate[]>(initialGlobalLetters);
  const [activeTab, setActiveTab] = useState<"firm" | "master">("firm");
+ const pegPactSubscribed = usePegPactSubscribed();
+ const [fsActiveTab, setFsActiveTab] = useState<"my" | "global">("my");
  const [searchQuery, setSearchQuery] = useState("");
  const { isCollapsed: isTemplatesPanelCollapsed, setIsCollapsed: setIsTemplatesPanelCollapsed } = useSecondaryPanel();
  const [selectedGlobalTemplate, setSelectedGlobalTemplate] = useState<string | null>("global-1-1");
@@ -1968,6 +1971,16 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  const isOnEngagementDetail = location.pathname.startsWith("/engagements/") && location.pathname !== "/engagements/create";
  const isOnTemplatesPage = location.pathname !== "/dashboard" && location.pathname !== "/clients" && location.pathname !== "/engagements" && location.pathname !== "/teams" && location.pathname !== "/design-system" && !location.pathname.startsWith("/engagements/") && !location.pathname.startsWith("/clients/") && !location.pathname.startsWith("/teams/") && !location.pathname.startsWith("/settings/");
  const hasSecondaryPanelExpanded = (isOnEngagementDetail || isOnTemplatesPage) && !isTemplatesPanelCollapsed;
+ // PEG/PACT: without a licence the Global Templates tabs show no templates and the content area shows the licence message.
+ const onGlobalTemplatesTab = isOnTemplatesPage && (
+  selectedDropdown === "engagements" ? engActiveTab === "global"
+  : selectedDropdown === "financial-statements" ? fsActiveTab === "global"
+  : selectedDropdown !== "notes" && activeTab === "master"
+ );
+ useEffect(() => {
+  setTemplatesGlobalTabActive(onGlobalTemplatesTab);
+ }, [onGlobalTemplatesTab]);
+ useEffect(() => () => setTemplatesGlobalTabActive(false), []);
  
  return <div className={`flex h-screen relative group/sidebar`} style={{ background: 'transparent' }}>
  {/* Icon sidebar - dark navy with curved corner, expands on click only */}
@@ -3723,7 +3736,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  )}
  </div>
  <div className={`flex-1 overflow-y-auto p-2 pt-0 ${isTemplatesPanelCollapsed ? "hidden" : ""}`}>
- {(() => {
+ {pegPactSubscribed && (() => {
  const etq = engTemplateSearchQuery.trim().toLowerCase();
  // With filters applied the tree gives way to a flat list of the matching files
  const engNodes = engFiltersActive ? getTemplateFileNodes(visibleEngTree).filter((node) => matchesEngFilters(node, engFilters)) : visibleEngTree;
@@ -3857,7 +3870,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  </div>
 
  <div className={`flex-1 overflow-y-auto p-2 pt-0 ${isTemplatesPanelCollapsed ? "hidden" : ""}`}>
- {(() => {
+ {(activeTab === "firm" || pegPactSubscribed) && (() => {
  const sq = searchQuery.trim().toLowerCase();
  if (!sq) {
  return activeTab === "firm"
@@ -3924,7 +3937,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  <p className={cn("text-sm font-medium", hasDarkSecondary ? "text-white/70" : "text-muted-foreground")}>No worksheets yet</p>
  <p className={cn("text-xs", hasDarkSecondary ? "text-white/40" : "text-muted-foreground/70")}>Copy from Global Templates to get started</p>
  </div>
- ) : (() => {
+ ) : pegPactSubscribed && (() => {
  const sq = searchQuery.trim().toLowerCase();
  const wsMatch = (t: GlobalTemplate): boolean =>
  t.name.toLowerCase().includes(sq) || (t.children?.some(wsMatch) ?? false);
@@ -3959,7 +3972,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  <p className={cn("text-xs", hasDarkSecondary ? "text-white/40" : "text-muted-foreground/70")}>Copy from Global Templates to get started</p>
  </div>
  ) : (
- globalReports.map(t => renderGlobalTemplate(t, 0, toggleGlobalReport))
+ pegPactSubscribed && globalReports.map(t => renderGlobalTemplate(t, 0, toggleGlobalReport))
  )}
  </div>
  </>
@@ -3983,13 +3996,13 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  <p className={cn("text-xs", hasDarkSecondary ? "text-white/40" : "text-muted-foreground/70")}>Copy from Global Templates to get started</p>
  </div>
  ) : (
- globalLetters.map(t => renderGlobalTemplate(t, 0, toggleGlobalLetter))
+ pegPactSubscribed && globalLetters.map(t => renderGlobalTemplate(t, 0, toggleGlobalLetter))
  )}
  </div>
  </>
  ) : selectedDropdown === "financial-statements" ? (
  <div className={`flex-1 flex flex-col overflow-hidden ${isTemplatesPanelCollapsed ? "hidden" : ""}`}>
- <FinancialStatementsPanelContent hasDarkSecondary={hasDarkSecondary} />
+ <FinancialStatementsPanelContent hasDarkSecondary={hasDarkSecondary} onTabChange={setFsActiveTab} />
  </div>
  ) : (
  /* Empty state for Notes */

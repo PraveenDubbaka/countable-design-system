@@ -7,6 +7,8 @@ import { LetterIcon } from "@/components/icons/LetterIcon";
 import { readJsonFromLocalStorage, writeJsonToLocalStorage } from "@/lib/safeJson";
 import { LetterView } from "@/components/LetterView";
 import type { Checklist } from "@/types/checklist";
+import { PegPactLicenseMessage } from "@/components/PegPactLicenseMessage";
+import { usePegPactSubscribed } from "@/lib/pegPact";
 
 // ─── Template data ───────────────────────────────────────────────────────────
 interface LetterTemplate {
@@ -160,6 +162,7 @@ export const LetterSectionPage = forwardRef<LetterSectionPageHandle, LetterSecti
  );
  const [showTemplatePanel, setShowTemplatePanel] = useState(false);
  const [templateTab, setTemplateTab] = useState<'my' | 'global'>('global');
+ const pegPactSubscribed = usePegPactSubscribed();
  const [searchQuery, setSearchQuery] = useState('');
  const [isEditing, setIsEditing] = useState(false);
  const letterSaveRef = useRef<(() => void) | null>(null);
@@ -285,7 +288,9 @@ export const LetterSectionPage = forwardRef<LetterSectionPageHandle, LetterSecti
  </div>
  </div>
  <div className="flex-1 overflow-y-auto px-2 py-2">
- {templateTab === 'global' ? (
+ {templateTab === 'global' && !pegPactSubscribed ? (
+ <PegPactLicenseMessage size="panel" />
+ ) : templateTab === 'global' ? (
  visibleTemplates.length > 0 ? visibleTemplates.map(node => (
  <TemplateTreeNode key={node.id} node={node} depth={0} expanded={expanded} onToggle={handleToggle} onSelect={handleSelectTemplate} />
  )) : (

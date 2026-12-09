@@ -6,6 +6,8 @@ import { templateTree, type TreeItem, type MyEngagementTemplate } from "@/lib/en
 import { FolderSolidIcon } from "@/components/icons/FolderIcons";
 import { ChecklistIcon } from "@/components/icons/ChecklistIcon";
 import { readJsonFromLocalStorage } from "@/lib/safeJson";
+import { PegPactLicenseMessage } from "@/components/PegPactLicenseMessage";
+import { usePegPactSubscribed } from "@/lib/pegPact";
 
 function treeHasMatch(item: TreeItem, q: string): boolean {
  if (item.type === "file") return item.label.toLowerCase().includes(q);
@@ -108,6 +110,7 @@ export function TemplatePickerPanel({
  clientEntityType?: string;
 }) {
  const [tab, setTab] = useState<"global" | "my">("global");
+ const pegPactSubscribed = usePegPactSubscribed();
  const [search, setSearch] = useState("");
  const folderId = entityFolderId(clientEntityType);
  const visibleTree = folderId ? templateTree.filter(f => f.id === folderId) : templateTree;
@@ -164,7 +167,9 @@ export function TemplatePickerPanel({
  </div>
 
  <div className="flex-1 overflow-y-auto p-2">
- {tab === "global" ? (
+ {tab === "global" && !pegPactSubscribed ? (
+ <PegPactLicenseMessage size="panel" />
+ ) : tab === "global" ? (
  <TreeNodes items={visibleTree} depth={0} search={q} expanded={expanded} toggle={toggle} onSelect={(id, name) => { onSelect(id, name); onClose(); }} suggestedTemplateId={suggestedTemplateId} />
  ) : myTemplates.length === 0 ? (
  <p className="text-sm text-muted-foreground text-center py-8">No custom templates yet</p>

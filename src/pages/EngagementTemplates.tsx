@@ -32,6 +32,8 @@ import { readJsonFromLocalStorage, writeJsonToLocalStorage } from "@/lib/safeJso
 import { toast } from "sonner";
 import { BulkAddToMyTemplatesDialog } from "@/components/BulkAddToMyTemplatesDialog";
 import { getGlobalTemplateChecklist } from "@/lib/globalTemplates";
+import { PegPactLicenseMessage } from "@/components/PegPactLicenseMessage";
+import { usePegPactSubscribed } from "@/lib/pegPact";
 
 const categoryIcons: Record<CategoryType, React.ReactNode> = {
  checklist: <ChecklistIcon className="w-3.5 h-3.5 [&_path]:stroke-current" />,
@@ -324,6 +326,7 @@ function MapTemplatePanel({
  onSelect: (name: string) => void;
 }) {
  const [mapTab, setMapTab] = useState<"my" | "global">("my");
+ const pegPactSubscribed = usePegPactSubscribed();
  const [search, setSearch] = useState("");
  const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set());
 
@@ -383,7 +386,9 @@ function MapTemplatePanel({
  </div>
  </div>
  <div className="flex-1 overflow-y-auto p-2">
- {filtered.length === 0 ? (
+ {mapTab === "global" && !pegPactSubscribed ? (
+ <PegPactLicenseMessage size="panel" />
+ ) : filtered.length === 0 ? (
  <p className="text-sm text-muted-foreground text-center py-8">No templates found</p>
  ) : filtered.map(folder => (
  <div key={folder.id}>

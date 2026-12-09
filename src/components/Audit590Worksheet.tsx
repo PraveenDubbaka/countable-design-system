@@ -16,6 +16,8 @@ import { lukaSequentialFill } from '@/lib/lukaInlineFill';
 import { LukaTypingRow } from '@/components/demo/LukaTypingRow';
 import { DEMO_PROVENANCE, DEMO_ENGAGEMENT_ID, DEMO_LUKA_ACTIONS } from "@/components/demo/demoFixtureData";
 import { getLsInfo, ALL_PROCEDURE_NODES, setWpProcMap, CA_GLOBAL_PROC_NODES, getGcaProcIdForWp, getAudWpIdForProc, getGlobalProcedureItems, findGlobalProcedureNode } from "@/lib/lsMapping";
+import { PegPactLicenseMessage } from "@/components/PegPactLicenseMessage";
+import { usePegPactSubscribed } from "@/lib/pegPact";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -400,6 +402,7 @@ export function Audit590Worksheet() {
  const [editingProcsId, setEditingProcsId] = useState<string | null>(null);
  const [mapProcsRowId, setMapProcsRowId] = useState<string | null>(null);
  const [procPanelTab, setProcPanelTab] = useState<"my" | "global">("global");
+ const pegPactSubscribed = usePegPactSubscribed();
  const [procSearch, setProcSearch] = useState("");
  const [procPanelClosing, setProcPanelClosing] = useState(false);
  const [expandedProcFolders, setExpandedProcFolders] = useState<Set<string>>(new Set());
@@ -1072,7 +1075,9 @@ export function Audit590Worksheet() {
       </div>
       {/* Content */}
       <div className="flex-1 overflow-y-auto px-2 pb-3">
-       {procPanelTab === "global" ? (
+       {procPanelTab === "global" && !pegPactSubscribed ? (
+        <PegPactLicenseMessage size="panel" />
+       ) : procPanelTab === "global" ? (
         <>
          {/* Procedures folder header */}
          <div className="flex items-center gap-1.5 py-1.5 px-2 text-sm font-semibold text-foreground">
