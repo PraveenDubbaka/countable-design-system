@@ -6,9 +6,11 @@
 // - Number and every column start at the same top line
 // - Sign-off: unsigned roles print the role only, other cells blank (never "Not signed")
 // - Empty fields print their placeholder text in grey, as on screen
+// - Explanations keep their "Last updated by … on … at …" line
 
 import jsPDF from 'jspdf';
 import type { Checklist, Question } from '@/types/checklist';
+import { readAttribution, attributionText } from '@/components/ui/AttributedComment';
 
 export interface ChecklistExportMeta {
   clientName: string;
@@ -270,6 +272,15 @@ function responseLines(doc: jsPDF, q: Question): Line[] {
   }
 }
 
+// Explanation text, then the same "Last updated by … on … at …" line the checklist shows under it (DocumentView stores it
+// under dv-exp-<question id>)
+function explanationLines(doc: jsPDF, q: Question): Line[] {
+  const width = colInnerW(3);
+  const lines = htmlToLines(doc, q.explanation, width);
+  const stamp = attributionText(readAttribution(`dv-exp-${q.id}`));
+  return stamp ? lines.concat(placeholderLines(doc, stamp, width)) : lines;
+}
+
 function questionLines(doc: jsPDF, q: Question): Line[] {
   const width = colInnerW(1);
   let lines: Line[];
@@ -524,7 +535,7 @@ export function buildEngagementChecklistPdf(checklist: Checklist, meta: Checklis
           q.showExplanation === false
             ? []
             : stripHtml(q.explanation)
-              ? htmlToLines(doc, q.explanation, colInnerW(3))
+              ? explanationLines(doc, q)
               : placeholderLines(doc, q.explanationPlaceholder || 'Explanation', colInnerW(3)),
           q.showReference === false
             ? []

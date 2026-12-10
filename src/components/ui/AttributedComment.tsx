@@ -87,6 +87,23 @@ export function AttributionBadge({ attr }: { attr: Attribution | null }) {
   );
 }
 
+/** The "Last updated by … on … at …" text, for places that print it outside React (e.g. PDF export) */
+export function attributionText(attr: Attribution | null): string {
+  if (!attr) return '';
+  const { date, time } = formatAtLong(attr.at);
+  return `Last updated by ${resolveDisplayName(attr.by)} on ${date} at ${time}`;
+}
+
+/** Reads a stored attribution by the same key useAttribution uses */
+export function readAttribution(storageKey: string): Attribution | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_PREFIX + storageKey);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function AttributionLine({ attr }: { attr: Attribution | null }) {
   if (!attr) return null;
   const { date, time } = formatAtLong(attr.at);
