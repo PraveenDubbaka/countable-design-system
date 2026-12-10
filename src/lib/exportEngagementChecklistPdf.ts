@@ -5,6 +5,7 @@
 // - Answer options are all printed, with a box per option and a check on the selected one
 // - Number and every column start at the same top line
 // - Sign-off: unsigned roles print the role only, other cells blank (never "Not signed")
+// - Empty fields print their placeholder text in grey, as on screen
 
 import jsPDF from 'jspdf';
 import type { Checklist, Question } from '@/types/checklist';
@@ -51,6 +52,7 @@ interface Line {
   italic?: boolean;
   box?: 'checked' | 'empty'; // checkbox drawn before the text
   sameRow?: boolean; // prints on the previous line's row (list text after its marker)
+  muted?: boolean; // placeholder text for an empty field, printed in grey
 }
 
 // ─── HTML → plain lines ───
@@ -201,6 +203,23 @@ function toRows(lines: Line[]): Row[] {
   return rows;
 }
 
+/** Placeholder text for an empty field, printed in grey (same text the checklist shows on screen) */
+function placeholderLines(doc: jsPDF, text: string | undefined, width: number): Line[] {
+  if (!text) return [];
+  return wrap(doc, text, width).map(t => ({ text: t, muted: true }));
+}
+
+// Same defaults DocumentView uses for column-block cells
+const CELL_PLACEHOLDER: Record<string, string> = {
+  heading: 'Heading...',
+  'small-text': 'Small text...',
+  'question-number': 'Q1, Q2...',
+  'reference-number': 'Ref #...',
+  explanation: 'Additional Explanation',
+  'long-answer': 'Enter answer...',
+  response: 'Enter response...',
+};
+
 const displayOption = (opt: string) => (opt === 'Not Applicable' ? 'NA' : opt);
 
 function optionsFor(q: Question): { options: string[]; selected: string[] } | null {
@@ -234,17 +253,36 @@ function responseLines(doc: jsPDF, q: Question): Line[] {
     });
     return lines;
   }
-  if (q.answerType === 'none' || !q.answer) return [];
-  return htmlToLines(doc, q.answer, width);
+  if (q.showResponse === false) return [];
+  if (q.answer && stripHtml(q.answer)) return htmlToLines(doc, q.answer, width);
+  switch (q.answerType) {
+    case 'none':
+    case 'date':
+    case 'file-upload':
+      return [];
+    case 'long-answer':
+    case 'answer':
+      return placeholderLines(doc, q.placeholder || 'Answer...', width);
+    case 'amount':
+      return placeholderLines(doc, '0.00', width);
+    default:
+      return placeholderLines(doc, 'Enter response...', width);
+  }
 }
 
 function questionLines(doc: jsPDF, q: Question): Line[] {
   const width = colInnerW(1);
   let lines: Line[];
   if (q.columnLayout?.cells?.length) {
-    lines = q.columnLayout.cells.flatMap(c => htmlToLines(doc, c.content, width));
+    lines = q.columnLayout.cells.flatMap(c =>
+      stripHtml(c.content)
+        ? htmlToLines(doc, c.content, width)
+        : placeholderLines(doc, c.placeholder || CELL_PLACEHOLDER[c.blockType ?? ''] || 'Enter text...', width),
+    );
   } else if (q.labelPlaceholder) {
-    lines = htmlToLines(doc, q.labelAnswer || '', width);
+    lines = stripHtml(q.labelAnswer)
+      ? htmlToLines(doc, q.labelAnswer, width)
+      : placeholderLines(doc, q.labelPlaceholder, width);
   } else {
     lines = htmlToLines(doc, q.text, width);
   }
@@ -270,7 +308,7 @@ function drawCheckbox(doc: jsPDF, x: number, yTop: number, checked: boolean) {
 
 function drawLine(doc: jsPDF, l: Line, cellX: number, yTop: number) {
   setBody(doc, l.bold, l.italic);
-  doc.setTextColor(20);
+  doc.setTextColor(l.muted ? 150 : 20);
   let x = cellX + CELL_PAD + (l.dx ?? 0);
   if (l.box) {
     drawCheckbox(doc, x, yTop, l.box === 'checked');
@@ -462,7 +500,11 @@ export function buildEngagementChecklistPdf(checklist: Checklist, meta: Checklis
           numLines,
           qLines,
           responseLines(doc, q),
-          htmlToLines(doc, q.explanation, colInnerW(3)),
+          q.showExplanation === false
+            ? []
+            : stripHtml(q.explanation)
+              ? htmlToLines(doc, q.explanation, colInnerW(3))
+              : placeholderLines(doc, q.explanationPlaceholder || 'Explanation', colInnerW(3)),
           wrap(doc, stripHtml(q.reference), colInnerW(4)).filter(Boolean).map(t => ({ text: t })),
         ],
         { topRule: depth === 0 },
