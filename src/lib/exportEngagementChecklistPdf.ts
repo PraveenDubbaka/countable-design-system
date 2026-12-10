@@ -326,7 +326,18 @@ function newPage(doc: jsPDF): number {
  * Draws one table row. All five columns start on the same top line. A row that
  * doesn't fit on the page continues on the next page.
  */
-function drawRow(doc: jsPDF, y: number, cols: Line[][], opts: { topRule?: boolean } = {}): number {
+const BORDER_GREY = 200;
+
+/** Left/right borders: every column edge, or only the outer edges for a full-width row */
+function drawVerticals(doc: jsPDF, yFrom: number, yTo: number, xs: number[]) {
+  doc.setDrawColor(BORDER_GREY);
+  doc.setLineWidth(0.2);
+  xs.forEach(x => doc.line(x, yFrom, x, yTo));
+}
+const TABLE_XS = [...COLS.map((_, i) => colX(i)), MARGIN + CONTENT_W];
+const OUTER_XS = [MARGIN, MARGIN + CONTENT_W];
+
+function drawRow(doc: jsPDF, y: number, cols: Line[][], opts: { merged?: boolean } = {}): number {
   const rowsPerCol = cols.map(toRows);
   const total = Math.max(1, ...rowsPerCol.map(r => r.length));
   // Keep short rows together; long rows may split
@@ -338,19 +349,24 @@ function drawRow(doc: jsPDF, y: number, cols: Line[][], opts: { topRule?: boolea
   while (idx < total) {
     const avail = Math.floor((PAGE_BOTTOM - y - ROW_PAD * 2) / LINE_H);
     const take = Math.max(1, Math.min(total - idx, avail));
-    if (first && opts.topRule) {
-      doc.setDrawColor(200);
-      doc.setLineWidth(0.2);
-      doc.line(MARGIN, y, MARGIN + CONTENT_W, y);
-    }
+    const chunkTop = y;
+    doc.setDrawColor(BORDER_GREY);
+    doc.setLineWidth(0.2);
+    doc.line(MARGIN, y, MARGIN + CONTENT_W, y);
     const top = y + ROW_PAD;
     rowsPerCol.forEach((rows, ci) => {
       rows.slice(idx, idx + take).forEach((row, ri) => row.forEach(l => drawLine(doc, l, colX(ci), top + ri * LINE_H)));
     });
     y = top + take * LINE_H + ROW_PAD;
+    drawVerticals(doc, chunkTop, y, opts.merged ? OUTER_XS : TABLE_XS);
     idx += take;
     first = false;
-    if (idx < total) y = newPage(doc);
+    if (idx < total) {
+      // Close the box before the row continues on the next page
+      doc.setDrawColor(BORDER_GREY);
+      doc.line(MARGIN, y, MARGIN + CONTENT_W, y);
+      y = newPage(doc);
+    }
   }
   return y;
 }
@@ -362,7 +378,9 @@ function drawSectionTitle(doc: jsPDF, y: number, text: string): number {
   const h = lines.length * (LINE_H + 0.4) + 3;
   if (y + h + LINE_H * 3 > PAGE_BOTTOM) y = newPage(doc);
   doc.setFillColor(242, 242, 242);
-  doc.rect(MARGIN, y, CONTENT_W, h, 'F');
+  doc.setDrawColor(BORDER_GREY);
+  doc.setLineWidth(0.2);
+  doc.rect(MARGIN, y, CONTENT_W, h, 'FD');
   doc.setTextColor(20);
   lines.forEach((t, i) => doc.text(t, MARGIN + 2, y + 1.5 + i * (LINE_H + 0.4), { baseline: 'top' }));
   return y + h;
@@ -455,6 +473,8 @@ function drawSignOff(doc: jsPDF, y: number, checklist: Checklist): number {
       lines.forEach((t, li) => doc.text(t, x + CELL_PAD, y + ROW_PAD + li * LINE_H, { baseline: 'top' }));
       x += SIGN_COLS[ci];
     });
+    let vx = MARGIN;
+    drawVerticals(doc, y, y + h, [MARGIN, ...SIGN_COLS.map(w => (vx += w))]);
     y += h;
   });
   doc.line(MARGIN, y, MARGIN + CONTENT_W, y);
@@ -470,7 +490,8 @@ export function buildEngagementChecklistPdf(checklist: Checklist, meta: Checklis
 
   if (checklist.objective && stripHtml(checklist.objective)) {
     y = drawSectionTitle(doc, y, 'Objective');
-    y = drawRow(doc, y, [[], htmlToLines(doc, checklist.objective, CONTENT_W - COLS[0].w - CELL_PAD * 2), [], [], []]);
+    y = drawRow(doc, y, [[], htmlToLines(doc, checklist.objective, CONTENT_W - COLS[0].w - CELL_PAD * 2), [], [], []], { merged: true });
+    doc.line(MARGIN, y, MARGIN + CONTENT_W, y);
     y += 2;
   }
 
@@ -486,7 +507,7 @@ export function buildEngagementChecklistPdf(checklist: Checklist, meta: Checklis
       y += 2;
     }
     if (section.note && stripHtml(section.note)) {
-      y = drawRow(doc, y, [[], htmlToLines(doc, section.note, colInnerW(1), true), [], [], []]);
+      y = drawRow(doc, y, [[], htmlToLines(doc, section.note, CONTENT_W - COLS[0].w - CELL_PAD * 2, true), [], [], []], { merged: true });
     }
 
     const drawQ = (q: Question, num: string, depth: number) => {
@@ -505,9 +526,12 @@ export function buildEngagementChecklistPdf(checklist: Checklist, meta: Checklis
             : stripHtml(q.explanation)
               ? htmlToLines(doc, q.explanation, colInnerW(3))
               : placeholderLines(doc, q.explanationPlaceholder || 'Explanation', colInnerW(3)),
-          wrap(doc, stripHtml(q.reference), colInnerW(4)).filter(Boolean).map(t => ({ text: t })),
+          q.showReference === false
+            ? []
+            : stripHtml(q.reference)
+              ? wrap(doc, stripHtml(q.reference), colInnerW(4)).filter(Boolean).map(t => ({ text: t }))
+              : placeholderLines(doc, 'Ref', colInnerW(4)),
         ],
-        { topRule: depth === 0 },
       );
     };
 
