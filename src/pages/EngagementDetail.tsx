@@ -98,6 +98,7 @@ import { useChecklistAssignments } from "@/hooks/useChecklistAssignments";
 import { AssignmentDialog } from "@/components/AssignmentDialog";
 import { readJsonFromLocalStorage, writeJsonToLocalStorage } from "@/lib/safeJson";
 import { exportWorksheetAsPDF, exportWorksheetAsWord } from "@/lib/worksheetExport";
+import { exportEngagementChecklistAsPDF } from "@/lib/exportEngagementChecklistPdf";
 import { openLukaWithConfig, setLukaOpen as setStoreLukaOpen } from "@/lib/lukaOpenStore";
 import { clearPBCNotifications, getPBCNotificationCount } from "@/lib/pbcRequestStore";
 import { subscribeToChecklistSync, dispatchChecklistSync } from "@/lib/checklistSync";
@@ -2973,7 +2974,11 @@ export default function EngagementDetail() {
  />
  </DropdownMenuTrigger>
  <DropdownMenuContent align="end" className="w-40">
- <DropdownMenuItem className="flex items-center gap-2 cursor-pointer group" onClick={() => toast.info('Exporting as PDF...')}>
+ <DropdownMenuItem className="flex items-center gap-2 cursor-pointer group" onClick={() => {
+ const isLetter = checklist?.sections?.length > 0 && checklist.sections[0]?.questions?.length > 0 && checklist.sections[0].questions[0]?.answerType === 'none' && !checklist.objective;
+ if (isLetter) { toast.info('Exporting as PDF...'); return; }
+ exportEngagementChecklistAsPDF(checklist, { clientName: clientDisplayName, engagementId: displayId, yearEnd: engagement?.yearEnd });
+ }}>
  <FileText className="h-4 w-4 text-muted-foreground group-hover:text-foreground transition-colors" />
  <span>PDF</span>
  </DropdownMenuItem>
