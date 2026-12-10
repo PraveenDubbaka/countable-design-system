@@ -29,6 +29,7 @@ const PAGE_BOTTOM = PAGE_H - MARGIN;
 
 const FONT = 'helvetica';
 const BODY_PT = 9;
+const SMALL_PT = 7;
 const SECTION_PT = 10;
 const LINE_H = 4.2;
 const ROW_PAD = 2;
@@ -73,6 +74,7 @@ interface Line {
   box?: 'checked' | 'empty'; // checkbox drawn before the text
   sameRow?: boolean; // prints on the previous line's row (list text after its marker)
   muted?: boolean; // placeholder text for an empty field, printed in grey
+  small?: boolean; // smaller type (the Last updated line)
 }
 
 // ─── HTML → plain lines ───
@@ -310,7 +312,11 @@ function responseLines(doc: jsPDF, q: Question, width: number): Line[] {
 function explanationLines(doc: jsPDF, q: Question, width: number): Line[] {
   const lines = htmlToLines(doc, q.explanation, width);
   const stamp = attributionText(readAttribution(`dv-exp-${q.id}`));
-  return stamp ? lines.concat(placeholderLines(doc, stamp, width)) : lines;
+  if (!stamp) return lines;
+  setBody(doc);
+  doc.setFontSize(SMALL_PT);
+  const stampLines = (doc.splitTextToSize(stamp, width) as string[]).map(t => ({ text: t, muted: true, small: true }));
+  return lines.concat(stampLines);
 }
 
 function columnCellLines(doc: jsPDF, c: { content: string; placeholder?: string; blockType?: string }, width: number): Line[] {
@@ -350,6 +356,7 @@ function drawCheckbox(doc: jsPDF, x: number, yTop: number, checked: boolean) {
 
 function drawLine(doc: jsPDF, l: Line, cellX: number, yTop: number) {
   setBody(doc, l.bold, l.italic);
+  if (l.small) doc.setFontSize(SMALL_PT);
   doc.setTextColor(l.muted ? 150 : 20);
   let x = cellX + CELL_PAD + (l.dx ?? 0);
   if (l.box) {
