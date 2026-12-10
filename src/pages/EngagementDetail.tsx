@@ -2977,7 +2977,9 @@ export default function EngagementDetail() {
  <DropdownMenuItem className="flex items-center gap-2 cursor-pointer group" onClick={() => {
  const isLetter = checklist?.sections?.length > 0 && checklist.sections[0]?.questions?.length > 0 && checklist.sections[0].questions[0]?.answerType === 'none' && !checklist.objective;
  if (isLetter) { toast.info('Exporting as PDF...'); return; }
- exportEngagementChecklistAsPDF(checklist, { clientName: clientDisplayName, engagementId: displayId, yearEnd: engagement?.yearEnd });
+ // The checklist's code as the left nav shows it (e.g. "410"), printed before its title in the export header
+ const navCode = checklistKey ? document.querySelector(`[data-nav-code-for="${CSS.escape(checklistKey)}"]`)?.textContent?.trim() : undefined;
+ exportEngagementChecklistAsPDF(checklist, { clientName: clientDisplayName, engagementId: displayId, yearEnd: engagement?.yearEnd, code: navCode || undefined });
  }}>
  <FileText className="h-4 w-4 text-muted-foreground group-hover:text-foreground transition-colors" />
  <span>PDF</span>

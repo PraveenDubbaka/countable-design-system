@@ -11,11 +11,13 @@
 import jsPDF from 'jspdf';
 import type { Checklist, Question } from '@/types/checklist';
 import { readAttribution, attributionText } from '@/components/ui/AttributedComment';
+import { getSignOff, type SignOffExportRow } from '@/lib/signOffExportStore';
 
 export interface ChecklistExportMeta {
   clientName: string;
-  engagementId: string;
+  engagementId: string; // file name only
   yearEnd?: string;
+  code?: string; // the checklist's code in the left nav (e.g. "410"), printed before its title
 }
 
 // ─── Page + type constants (A4 portrait, mm) ───
@@ -391,10 +393,10 @@ interface Cell { x: number; w: number; lines: Line[] }
  * cell edge, so a merged cell (one spanning several columns) has none inside it. A row that doesn't fit on the page
  * continues on the next page.
  */
-function drawRow(doc: jsPDF, y: number, cells: Cell[]): number {
+function drawRow(doc: jsPDF, y: number, cells: Cell[], opts: { innerBorders?: boolean } = {}): number {
   const rowsPerCell = cells.map(c => toRows(c.lines));
   const total = Math.max(1, ...rowsPerCell.map(r => r.length));
-  const xs = [...cells.map(c => c.x), MARGIN + CONTENT_W];
+  const xs = opts.innerBorders === false ? [MARGIN, MARGIN + CONTENT_W] : [...cells.map(c => c.x), MARGIN + CONTENT_W];
   // Keep short rows together; long rows may split
   const fullH = total * LINE_H + ROW_PAD * 2;
   if (y + Math.min(fullH, LINE_H * 3 + ROW_PAD * 2) > PAGE_BOTTOM) y = newPage(doc);
@@ -443,28 +445,31 @@ function drawSectionTitle(doc: jsPDF, y: number, text: string): number {
   return y + h;
 }
 
-function drawPageHeader(doc: jsPDF, meta: ChecklistExportMeta, title: string, page: number, total: number) {
-  const right = PAGE_W - MARGIN;
+/** "Dec 31, 2025" → "December 31, 2025", as prod prints it; anything unparseable is kept as is */
+function longYearEnd(v: string): string {
+  const d = new Date(v);
+  return isNaN(d.getTime()) ? v : d.toLocaleDateString('en-US', { month: 'long', day: '2-digit', year: 'numeric' });
+}
+
+// Prod's export header: client, "<code>-<checklist>", "Year ended: <date>", bold and left-aligned, then a rule. No page number.
+function drawPageHeader(doc: jsPDF, meta: ChecklistExportMeta, title: string) {
   doc.setTextColor(20);
   doc.setFont(FONT, 'bold');
   doc.setFontSize(BODY_PT);
-  const leftW = CONTENT_W * 0.62;
-  const client = (doc.splitTextToSize(meta.clientName, leftW) as string[])[0];
-  doc.text(client, MARGIN, 11, { baseline: 'top' });
-  doc.setFont(FONT, 'normal');
-  const t = (doc.splitTextToSize(title, leftW) as string[])[0];
-  doc.text(t, MARGIN, 11 + LINE_H + 0.6, { baseline: 'top' });
-
-  doc.text(meta.engagementId, right, 11, { baseline: 'top', align: 'right' });
-  if (meta.yearEnd) doc.text(`Year end: ${meta.yearEnd}`, right, 11 + LINE_H + 0.6, { baseline: 'top', align: 'right' });
-  doc.text(`Page ${page} of ${total}`, right, 11 + (LINE_H + 0.6) * 2, { baseline: 'top', align: 'right' });
-
-  doc.setDrawColor(120);
-  doc.setLineWidth(0.3);
-  doc.line(MARGIN, HEADER_RULE_Y, right, HEADER_RULE_Y);
+  const lines = [
+    meta.clientName,
+    meta.code ? `${meta.code}-${title}` : title,
+    meta.yearEnd ? `Year ended: ${longYearEnd(meta.yearEnd)}` : '',
+  ].filter(Boolean);
+  lines.forEach((t, i) => doc.text((doc.splitTextToSize(t, CONTENT_W) as string[])[0], MARGIN, 10 + i * (LINE_H + 0.3), { baseline: 'top' }));
+  doc.setDrawColor(20);
+  doc.setLineWidth(0.4);
+  doc.line(MARGIN, HEADER_RULE_Y, PAGE_W - MARGIN, HEADER_RULE_Y);
 }
 
 // ─── Sign-off ───
+// Same layout as the Conclusion block on screen: no column headings; each row is the role, then the person in bold with
+// their title (and the sign-off date once signed) under the name. Unassigned roles read "Unassigned", as on screen.
 
 const SIGNOFF_ROLES = [
   { id: 'preparer', label: 'Preparer' },
@@ -476,64 +481,58 @@ const SIGNOFF_ROLES = [
 interface StoredSign { roleId: string; signedBy?: string; signedAt?: string; signedTitle?: string }
 interface StoredSignOff { entries?: StoredSign[]; extraRows?: (StoredSign & { id: string })[]; title?: string }
 
-function loadSignOff(checklistId: string): StoredSignOff {
+// Used only when the Conclusion block hasn't rendered yet (no team names are known then)
+function signOffFromStorage(checklist: Checklist): { title: string; rows: SignOffExportRow[] } {
+  let data: StoredSignOff = {};
   try {
-    const raw = localStorage.getItem(`checklist-signoff-v2:${checklistId}`);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
+    const raw = localStorage.getItem(`checklist-signoff-v2:${checklist.id}`);
+    data = raw ? JSON.parse(raw) : {};
+  } catch { /* unreadable: empty sign-off */ }
+  const fmt = (iso?: string) => {
+    if (!iso) return undefined;
+    const d = new Date(iso);
+    return isNaN(d.getTime()) ? undefined : d.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  };
+  const toRow = (roleId: string, x?: StoredSign): SignOffExportRow => ({
+    role: SIGNOFF_ROLES.find(r => r.id === roleId)?.label ?? roleId,
+    name: x?.signedAt && x.signedBy ? x.signedBy : 'Unassigned',
+    title: x?.signedAt ? x.signedTitle ?? '' : '',
+    signedAt: fmt(x?.signedAt),
+  });
+  return {
+    title: data.title ?? checklist.conclusionTitle ?? 'Conclusion',
+    rows: [
+      ...SIGNOFF_ROLES.map(r => toRow(r.id, data.entries?.find(e => e.roleId === r.id))),
+      ...(data.extraRows ?? []).map(x => toRow(x.roleId, x)),
+    ],
+  };
 }
 
-const fmtDate = (iso?: string) => {
-  if (!iso) return '';
-  const d = new Date(iso);
-  return isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-};
-
-// Sign-off table columns: Role | Name | Title | Date
-const SIGN_COLS = [40, 60, 50, 30];
+const SIGN_ROLE_W = 40;
 
 function drawSignOff(doc: jsPDF, y: number, checklist: Checklist): number {
-  const data = loadSignOff(checklist.id);
-  const title = stripHtml(data.title ?? checklist.conclusionTitle) || 'Conclusion';
+  const data = getSignOff(checklist.id) ?? signOffFromStorage(checklist);
+  const title = stripHtml(data.title) || 'Conclusion';
   y += 4;
 
-  const rows: string[][] = [['Role', 'Name', 'Title', 'Date']];
-  SIGNOFF_ROLES.forEach(r => {
-    const e = data.entries?.find(x => x.roleId === r.id);
-    rows.push([r.label, e?.signedBy ?? '', e?.signedTitle ?? '', fmtDate(e?.signedAt)]);
-    (data.extraRows ?? []).filter(x => x.roleId === r.id).forEach(x => {
-      rows.push([r.label, x.signedBy ?? '', x.signedTitle ?? '', fmtDate(x.signedAt)]);
-    });
+  const nameW = CONTENT_W - SIGN_ROLE_W - CELL_PAD * 2;
+  const rows: Cell[][] = data.rows.map(r => {
+    const lines: Line[] = wrap(doc, r.name, nameW, true).map(t => ({ text: t, bold: true }));
+    if (r.title) lines.push(...wrap(doc, r.title, nameW).map(t => ({ text: t, muted: true })));
+    if (r.signedAt) lines.push(...wrap(doc, r.signedAt, nameW).map(t => ({ text: t, muted: true })));
+    return [
+      { x: MARGIN, w: SIGN_ROLE_W, lines: wrap(doc, r.role, SIGN_ROLE_W - CELL_PAD * 2).map(t => ({ text: t, muted: true })) },
+      { x: MARGIN + SIGN_ROLE_W, w: CONTENT_W - SIGN_ROLE_W, lines },
+    ];
   });
 
-  // Keep the sign-off block (title + table) on one page when it fits
-  const prepared = rows.map((cells, ri) => {
-    const wrapped = cells.map((c, ci) => wrap(doc, c, SIGN_COLS[ci] - CELL_PAD * 2, ri === 0));
-    return { wrapped, h: Math.max(1, ...wrapped.map(w => w.length)) * LINE_H + ROW_PAD * 2 };
-  });
-  const blockH = LINE_H + 4 + prepared.reduce((s, r) => s + r.h, 0);
+  // Keep the block (title + rows) on one page when it fits
+  const blockH = LINE_H + 4 + rows.reduce((h, cells) => h + Math.max(...cells.map(c => c.lines.length)) * LINE_H + ROW_PAD * 2, 0);
   if (y + blockH > PAGE_BOTTOM && blockH < PAGE_BOTTOM - CONTENT_TOP) y = newPage(doc);
   y = drawSectionTitle(doc, y, title);
-
-  prepared.forEach(({ wrapped, h }, ri) => {
-    const isHead = ri === 0;
-    if (y + h > PAGE_BOTTOM) y = newPage(doc);
-    doc.setDrawColor(200);
-    doc.setLineWidth(0.2);
-    doc.line(MARGIN, y, MARGIN + CONTENT_W, y);
-    let x = MARGIN;
-    wrapped.forEach((lines, ci) => {
-      setBody(doc, isHead);
-      doc.setTextColor(20);
-      lines.forEach((t, li) => doc.text(t, x + CELL_PAD, y + ROW_PAD + li * LINE_H, { baseline: 'top' }));
-      x += SIGN_COLS[ci];
-    });
-    let vx = MARGIN;
-    drawVerticals(doc, y, y + h, [MARGIN, ...SIGN_COLS.map(w => (vx += w))]);
-    y += h;
-  });
+  rows.forEach(cells => { y = drawRow(doc, y, cells, { innerBorders: false }); });
+  doc.setDrawColor(BORDER_GREY);
+  doc.setLineWidth(0.2);
   doc.line(MARGIN, y, MARGIN + CONTENT_W, y);
   return y;
 }
@@ -646,7 +645,7 @@ export function buildEngagementChecklistPdf(checklist: Checklist, meta: Checklis
   const total = doc.getNumberOfPages();
   for (let p = 1; p <= total; p++) {
     doc.setPage(p);
-    drawPageHeader(doc, meta, title, p, total);
+    drawPageHeader(doc, meta, title);
   }
   return doc;
 }

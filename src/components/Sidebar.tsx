@@ -3247,7 +3247,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  : <FolderPlusIcon className="h-4 w-4 text-primary" />}
  </span>
  )}
- {node.code && <span className="font-semibold text-primary">{node.code}</span>}
+ {node.code && <span className="font-semibold text-primary" data-nav-code-for={node.id}>{node.code}</span>}
  <span className={cn("truncate flex-1 text-black dark:text-white", isLeaf ? "font-medium" : "font-semibold")}><SidebarHighlight text={node.label} query={engSidebarSearchQuery} /></span>
  {/* Luka automation indicator */}
  {LUKA_AUTO_IDS.has(node.id) && engId === 'AUD-NPM-Dec312025' && (

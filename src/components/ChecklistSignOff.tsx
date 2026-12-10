@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import type { Checklist } from "@/types/checklist";
 import { useEngagementContext } from "@/hooks/useEngagementContext";
 import { useRoles, findRoleByName } from "@/lib/rolesStore";
+import { publishSignOff } from "@/lib/signOffExportStore";
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -286,6 +287,25 @@ export function ChecklistSignOff({
  const canEditTitle = !locked;
  const hasExtraRows = data.extraRows.length > 0;
  const currentTitle = data.title ?? defaultTitle;
+
+ // Hand the rows as shown here to the PDF export (same names, titles and dates, in the same order)
+ useEffect(() => {
+  const row = (roleId: RoleId, signedBy: string | undefined, signedAt: string | undefined, signedTitle: string | undefined) => {
+   const role = ROLES.find(r => r.id === roleId)!;
+   const isSigned = !!signedAt;
+   const name = isSigned ? (signedBy ?? "") : assigned[roleId];
+   const title = isSigned ? (signedTitle ?? assignedTitle[roleId]) : assignedTitle[roleId];
+   const hasAssignee = !!name && name !== "—";
+   return { role: role.label, name: hasAssignee ? name : "Unassigned", title: title ?? "", signedAt: isSigned ? formatDate(signedAt!) : undefined };
+  };
+  publishSignOff(checklist.id, {
+   title: currentTitle,
+   rows: [
+    ...ROLES.map(r => { const e = data.entries.find(x => x.roleId === r.id); return row(r.id, e?.signedBy, e?.signedAt, e?.signedTitle); }),
+    ...data.extraRows.map(x => row(x.roleId, x.signedBy, x.signedAt, x.signedTitle)),
+   ],
+  });
+ }, [checklist.id, currentTitle, data, assigned, assignedTitle]);
  // Only a checklist-defined (formatted) header gets these: text after the first line is normal weight and a list shows its numbers.
  const richTitleClass = checklist.conclusionTitle
  ? "[&_p:not(:first-child)]:font-normal [&_ol]:font-normal [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:mt-[4px]"
