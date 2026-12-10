@@ -34,17 +34,35 @@ const LINE_H = 4.2;
 const ROW_PAD = 2;
 const BOX = 2.6; // checkbox size
 
-// # | Question | Response | Explanation | Reference
-const COLS = [
-  { key: 'num', w: 12 },
-  { key: 'q', w: 76 },
-  { key: 'resp', w: 30 },
-  { key: 'expl', w: 42 },
-  { key: 'ref', w: 20 },
-] as const;
 const CELL_PAD = 1.5;
-const colX = (i: number) => MARGIN + COLS.slice(0, i).reduce((s, c) => s + c.w, 0);
-const colInnerW = (i: number) => COLS[i].w - CELL_PAD * 2;
+const NUM_W = 12;
+
+type RowCol = 'question' | 'response' | 'explanation' | 'reference';
+/**
+ * Fractions of the row (after the number column) per visible column, the same as DocumentView's getWidths: Reference
+ * 10%, Response 15%, the rest split Question 46% / Explanation 54%; a question's own resized widths win.
+ */
+function rowColumnWidths(q: Question): { cols: RowCol[]; widths: number[] } {
+  const cols: RowCol[] = ['question'];
+  if (q.showResponse !== false) cols.push('response');
+  if (q.showExplanation !== false) cols.push('explanation');
+  if (q.showReference !== false) cols.push('reference');
+  const stored = (q as Question & { inlineColumnWidths?: number[] }).inlineColumnWidths;
+  if (stored && stored.length === cols.length) {
+    const sum = stored.reduce((a, b) => a + b, 0) || 1;
+    return { cols, widths: stored.map(w => w / sum) };
+  }
+  if (cols.length === 1) return { cols, widths: [1] };
+  const refW = 0.10;
+  const hasRef = cols.includes('reference');
+  if (cols.length === 2 && hasRef) return { cols, widths: [1 - refW, refW] };
+  const respW = 0.15;
+  const hasExpl = cols.includes('explanation');
+  const qe = 1 - (hasRef ? refW : 0) - (cols.includes('response') ? respW : 0);
+  const qW = hasExpl ? qe * 0.46 : qe;
+  const eW = hasExpl ? qe * 0.54 : 0;
+  return { cols, widths: cols.map(c => (c === 'question' ? qW : c === 'response' ? respW : c === 'explanation' ? eW : refW)) };
+}
 
 // One printed line inside a cell
 interface Line {
@@ -100,13 +118,13 @@ function listMarker(type: string, n: number, ordered: boolean): string {
   }
 }
 
-/** A block of text from rich-text HTML: a paragraph or a list item with its marker */
-interface TextBlock { text: string; marker?: string; level: number; bold?: boolean }
+/** A block of text from rich-text HTML: a paragraph, a line ended by <br>, or a list item with its marker. text '' = blank line */
+interface TextBlock { text: string; marker?: string; level: number; bold?: boolean; italic?: boolean }
 
 function htmlToBlocks(html: string): TextBlock[] {
   if (!html) return [];
   if (!/<[a-z][\s\S]*>/i.test(html) || typeof DOMParser === 'undefined') {
-    return stripHtml(html).split('\n').filter(l => l.trim()).map(text => ({ text, level: 0 }));
+    return stripHtml(html).split('\n').map(text => ({ text: text.trim(), level: 0 }));
   }
   const root = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html').body.firstElementChild!;
   const blocks: TextBlock[] = [];
@@ -117,48 +135,61 @@ function htmlToBlocks(html: string): TextBlock[] {
     const boldText = Array.from(el.querySelectorAll('strong,b')).map(b => clean(b.textContent || '')).join(' ');
     return clean(boldText) === t;
   };
+  const BLOCK_TAGS = ['p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote'];
 
-  const walk = (node: Element, level: number) => {
-    let inline = '';
-    const flush = (bold = false) => {
-      const t = clean(inline);
-      if (t) blocks.push({ text: t, level, bold });
-      inline = '';
+  const walk = (node: Element, level: number, bold: boolean, italic: boolean) => {
+    let segs: { t: string; b: boolean; i: boolean }[] = [];
+    const flush = () => {
+      const text = clean(segs.map(x => x.t).join(''));
+      if (text) {
+        const content = segs.filter(x => x.t.trim());
+        blocks.push({ text, level, bold: content.every(x => x.b), italic: content.every(x => x.i) });
+      }
+      segs = [];
     };
-    node.childNodes.forEach(child => {
-      if (child.nodeType === Node.TEXT_NODE) { inline += child.textContent; return; }
-      if (child.nodeType !== Node.ELEMENT_NODE) return;
-      const el = child as Element;
+    // A <br> ends the current line; a <br> on an empty line leaves a blank line, as on screen
+    const lineBreak = () => {
+      if (segs.some(x => x.t.trim())) flush();
+      else if (blocks.length && blocks[blocks.length - 1].text !== '') blocks.push({ text: '', level });
+    };
+    const inline = (n: Node, b: boolean, i: boolean) => {
+      if (n.nodeType === Node.TEXT_NODE) { segs.push({ t: n.textContent || '', b, i }); return; }
+      if (n.nodeType !== Node.ELEMENT_NODE) return;
+      const el = n as Element;
       const tag = el.tagName.toLowerCase();
-      if (tag === 'br') { flush(); return; }
+      if (tag === 'br') { lineBreak(); return; }
       if (tag === 'ol' || tag === 'ul') {
         flush();
         const ordered = tag === 'ol';
         const type = el.getAttribute('type') || '1';
-        let n = parseInt(el.getAttribute('start') || '1', 10) || 1;
+        let num = parseInt(el.getAttribute('start') || '1', 10) || 1;
         Array.from(el.children).forEach(li => {
           if (li.tagName.toLowerCase() !== 'li') return;
           // Text of the item without nested lists; nested lists follow as deeper blocks
           const clone = li.cloneNode(true) as Element;
           clone.querySelectorAll('ol,ul').forEach(x => x.remove());
-          blocks.push({ text: clean(clone.textContent || ''), marker: listMarker(type, n, ordered), level, bold: isAllBold(clone) });
-          li.querySelectorAll(':scope > ol, :scope > ul').forEach(sub => walk(Object.assign(document.createElement('div'), { innerHTML: sub.outerHTML }), level + 1));
-          n += 1;
+          blocks.push({ text: clean(clone.textContent || ''), marker: listMarker(type, num, ordered), level, bold: b || isAllBold(clone), italic: i });
+          li.querySelectorAll(':scope > ol, :scope > ul').forEach(sub => walk(Object.assign(document.createElement('div'), { innerHTML: sub.outerHTML }), level + 1, b, i));
+          num += 1;
         });
         return;
       }
-      if (['p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote'].includes(tag)) {
+      if (BLOCK_TAGS.includes(tag)) {
         flush();
-        if (el.querySelector('ol,ul,p,div')) { walk(el, level); return; }
-        const t = clean(el.textContent || '');
-        if (t) blocks.push({ text: t, level, bold: /^h[1-6]$/.test(tag) || isAllBold(el) });
+        walk(el, level, b || /^h[1-6]$/.test(tag), i);
         return;
       }
-      inline += el.textContent || '';
-    });
+      const nb = b || tag === 'strong' || tag === 'b';
+      const ni = i || tag === 'em' || tag === 'i';
+      el.childNodes.forEach(c => inline(c, nb, ni));
+    };
+    node.childNodes.forEach(c => inline(c, bold, italic));
     flush();
   };
-  walk(root, 0);
+  walk(root, 0, false, false);
+  // No blank lines at the start or end of a cell
+  while (blocks.length && blocks[0].text === '') blocks.shift();
+  while (blocks.length && blocks[blocks.length - 1].text === '') blocks.pop();
   return blocks;
 }
 
@@ -176,19 +207,22 @@ function wrap(doc: jsPDF, text: string, width: number, bold = false, italic = fa
 
 function htmlToLines(doc: jsPDF, html: string | undefined, width: number, italic = false): Line[] {
   const lines: Line[] = [];
-  htmlToBlocks(html || '').forEach(b => {
+  htmlToBlocks(html || '').forEach(blk => {
+    const b = blk;
+    const it = blk.italic || italic;
     const indent = b.level * 4;
+    if (!b.text) { lines.push({ text: '' }); return; }
     if (b.marker) {
-      setBody(doc, b.bold, italic);
+      setBody(doc, b.bold, it);
       const markerW = Math.max(doc.getTextWidth(b.marker) + 1.5, 4);
-      const wrapped = wrap(doc, b.text, width - indent - markerW, b.bold, italic);
+      const wrapped = wrap(doc, b.text, width - indent - markerW, b.bold, it);
       wrapped.forEach((t, i) => {
-        if (i === 0) lines.push({ text: b.marker!, dx: indent, bold: b.bold, italic });
+        if (i === 0) lines.push({ text: b.marker!, dx: indent, bold: b.bold, italic: it });
         // Text lines share the marker's top line on the first row
-        lines.push({ text: t, dx: indent + markerW, bold: b.bold, italic, sameRow: i === 0 });
+        lines.push({ text: t, dx: indent + markerW, bold: b.bold, italic: it, sameRow: i === 0 });
       });
     } else {
-      wrap(doc, b.text, width - indent, b.bold, italic).forEach(t => lines.push({ text: t, dx: indent, bold: b.bold, italic }));
+      wrap(doc, b.text, width - indent, b.bold, it).forEach(t => lines.push({ text: t, dx: indent, bold: b.bold, italic: it }));
     }
   });
   return lines;
@@ -242,8 +276,7 @@ function optionsFor(q: Question): { options: string[]; selected: string[] } | nu
   }
 }
 
-function responseLines(doc: jsPDF, q: Question): Line[] {
-  const width = colInnerW(2);
+function responseLines(doc: jsPDF, q: Question, width: number): Line[] {
   const opt = optionsFor(q);
   if (opt) {
     const lines: Line[] = [];
@@ -274,23 +307,21 @@ function responseLines(doc: jsPDF, q: Question): Line[] {
 
 // Explanation text, then the same "Last updated by … on … at …" line the checklist shows under it (DocumentView stores it
 // under dv-exp-<question id>)
-function explanationLines(doc: jsPDF, q: Question): Line[] {
-  const width = colInnerW(3);
+function explanationLines(doc: jsPDF, q: Question, width: number): Line[] {
   const lines = htmlToLines(doc, q.explanation, width);
   const stamp = attributionText(readAttribution(`dv-exp-${q.id}`));
   return stamp ? lines.concat(placeholderLines(doc, stamp, width)) : lines;
 }
 
-function questionLines(doc: jsPDF, q: Question): Line[] {
-  const width = colInnerW(1);
+function columnCellLines(doc: jsPDF, c: { content: string; placeholder?: string; blockType?: string }, width: number): Line[] {
+  return stripHtml(c.content)
+    ? htmlToLines(doc, c.content, width)
+    : placeholderLines(doc, c.placeholder || CELL_PLACEHOLDER[c.blockType ?? ''] || 'Enter text...', width);
+}
+
+function questionLines(doc: jsPDF, q: Question, width: number): Line[] {
   let lines: Line[];
-  if (q.columnLayout?.cells?.length) {
-    lines = q.columnLayout.cells.flatMap(c =>
-      stripHtml(c.content)
-        ? htmlToLines(doc, c.content, width)
-        : placeholderLines(doc, c.placeholder || CELL_PLACEHOLDER[c.blockType ?? ''] || 'Enter text...', width),
-    );
-  } else if (q.labelPlaceholder) {
+  if (q.labelPlaceholder) {
     lines = stripHtml(q.labelAnswer)
       ? htmlToLines(doc, q.labelAnswer, width)
       : placeholderLines(doc, q.labelPlaceholder, width);
@@ -345,18 +376,23 @@ function drawVerticals(doc: jsPDF, yFrom: number, yTo: number, xs: number[]) {
   doc.setLineWidth(0.2);
   xs.forEach(x => doc.line(x, yFrom, x, yTo));
 }
-const TABLE_XS = [...COLS.map((_, i) => colX(i)), MARGIN + CONTENT_W];
-const OUTER_XS = [MARGIN, MARGIN + CONTENT_W];
 
-function drawRow(doc: jsPDF, y: number, cols: Line[][], opts: { merged?: boolean } = {}): number {
-  const rowsPerCol = cols.map(toRows);
-  const total = Math.max(1, ...rowsPerCol.map(r => r.length));
+interface Cell { x: number; w: number; lines: Line[] }
+
+/**
+ * Draws one table row from its cells. Every cell starts on the same top line, and a left/right border is drawn at each
+ * cell edge, so a merged cell (one spanning several columns) has none inside it. A row that doesn't fit on the page
+ * continues on the next page.
+ */
+function drawRow(doc: jsPDF, y: number, cells: Cell[]): number {
+  const rowsPerCell = cells.map(c => toRows(c.lines));
+  const total = Math.max(1, ...rowsPerCell.map(r => r.length));
+  const xs = [...cells.map(c => c.x), MARGIN + CONTENT_W];
   // Keep short rows together; long rows may split
   const fullH = total * LINE_H + ROW_PAD * 2;
   if (y + Math.min(fullH, LINE_H * 3 + ROW_PAD * 2) > PAGE_BOTTOM) y = newPage(doc);
 
   let idx = 0;
-  let first = true;
   while (idx < total) {
     const avail = Math.floor((PAGE_BOTTOM - y - ROW_PAD * 2) / LINE_H);
     const take = Math.max(1, Math.min(total - idx, avail));
@@ -365,13 +401,12 @@ function drawRow(doc: jsPDF, y: number, cols: Line[][], opts: { merged?: boolean
     doc.setLineWidth(0.2);
     doc.line(MARGIN, y, MARGIN + CONTENT_W, y);
     const top = y + ROW_PAD;
-    rowsPerCol.forEach((rows, ci) => {
-      rows.slice(idx, idx + take).forEach((row, ri) => row.forEach(l => drawLine(doc, l, colX(ci), top + ri * LINE_H)));
+    rowsPerCell.forEach((rows, ci) => {
+      rows.slice(idx, idx + take).forEach((row, ri) => row.forEach(l => drawLine(doc, l, cells[ci].x, top + ri * LINE_H)));
     });
     y = top + take * LINE_H + ROW_PAD;
-    drawVerticals(doc, chunkTop, y, opts.merged ? OUTER_XS : TABLE_XS);
+    drawVerticals(doc, chunkTop, y, xs);
     idx += take;
-    first = false;
     if (idx < total) {
       // Close the box before the row continues on the next page
       doc.setDrawColor(BORDER_GREY);
@@ -381,6 +416,10 @@ function drawRow(doc: jsPDF, y: number, cols: Line[][], opts: { merged?: boolean
   }
   return y;
 }
+
+/** One full-width cell, for rows that are a single merged line (objective, section note) */
+const fullWidthRow = (doc: jsPDF, html: string | undefined, italic = false): Cell[] =>
+  [{ x: MARGIN, w: CONTENT_W, lines: htmlToLines(doc, html, CONTENT_W - CELL_PAD * 2, italic) }];
 
 function drawSectionTitle(doc: jsPDF, y: number, text: string): number {
   doc.setFont(FONT, 'bold');
@@ -501,7 +540,7 @@ export function buildEngagementChecklistPdf(checklist: Checklist, meta: Checklis
 
   if (checklist.objective && stripHtml(checklist.objective)) {
     y = drawSectionTitle(doc, y, 'Objective');
-    y = drawRow(doc, y, [[], htmlToLines(doc, checklist.objective, CONTENT_W - COLS[0].w - CELL_PAD * 2), [], [], []], { merged: true });
+    y = drawRow(doc, y, fullWidthRow(doc, checklist.objective));
     doc.line(MARGIN, y, MARGIN + CONTENT_W, y);
     y += 2;
   }
@@ -518,32 +557,67 @@ export function buildEngagementChecklistPdf(checklist: Checklist, meta: Checklis
       y += 2;
     }
     if (section.note && stripHtml(section.note)) {
-      y = drawRow(doc, y, [[], htmlToLines(doc, section.note, CONTENT_W - COLS[0].w - CELL_PAD * 2, true), [], [], []], { merged: true });
+      y = drawRow(doc, y, fullWidthRow(doc, section.note, true));
     }
 
     const drawQ = (q: Question, num: string, depth: number) => {
       const indent = depth * 3;
-      const numLines: Line[] = showNum ? [{ text: num, dx: 0 }] : [];
-      const qLines = questionLines(doc, q).map(l => ({ ...l, dx: (l.dx ?? 0) + indent }));
-      y = drawRow(
-        doc,
-        y,
-        [
-          numLines,
-          qLines,
-          responseLines(doc, q),
-          q.showExplanation === false
-            ? []
-            : stripHtml(q.explanation)
-              ? explanationLines(doc, q)
-              : placeholderLines(doc, q.explanationPlaceholder || 'Explanation', colInnerW(3)),
-          q.showReference === false
-            ? []
-            : stripHtml(q.reference)
-              ? wrap(doc, stripHtml(q.reference), colInnerW(4)).filter(Boolean).map(t => ({ text: t }))
-              : placeholderLines(doc, 'Ref', colInnerW(4)),
-        ],
-      );
+
+      // Column-block row: its own cells across the full width, as on screen (no number column)
+      if (q.columnLayout?.cells?.length) {
+        const cl = q.columnLayout;
+        const n = cl.cells.length;
+        const fr = cl.columnWidths?.length === n ? cl.columnWidths : Array(n).fill(1 / n);
+        const sum = fr.reduce((a, b) => a + b, 0) || 1;
+        let x = MARGIN;
+        const cells: Cell[] = cl.cells.map((c, i) => {
+          const w = (CONTENT_W * fr[i]) / sum;
+          const cell = { x, w, lines: columnCellLines(doc, c, w - CELL_PAD * 2) };
+          x += w;
+          return cell;
+        });
+        y = drawRow(doc, y, cells);
+        return;
+      }
+
+      // Same column widths as the checklist on screen; hidden columns are left out and the others widen, so a question
+      // with only its text spans the whole row
+      const { cols: visibleCols, widths } = rowColumnWidths(q);
+      const colIndex: Record<RowCol, number> = { question: 1, response: 2, explanation: 3, reference: 4 };
+      const spans: { col: number; x: number; w: number }[] = [{ col: 0, x: MARGIN, w: NUM_W }];
+      let sx = MARGIN + NUM_W;
+      visibleCols.forEach((c, i) => {
+        const w = (CONTENT_W - NUM_W) * widths[i];
+        spans.push({ col: colIndex[c], x: sx, w });
+        sx += w;
+      });
+      const inner = (sp: { w: number }) => sp.w - CELL_PAD * 2;
+      const cells: Cell[] = spans.map(sp => {
+        let lines: Line[] = [];
+        switch (sp.col) {
+          case 0:
+            lines = showNum ? [{ text: num }] : [];
+            break;
+          case 1:
+            lines = questionLines(doc, q, inner(sp) - indent).map(l => ({ ...l, dx: (l.dx ?? 0) + indent }));
+            break;
+          case 2:
+            lines = responseLines(doc, q, inner(sp));
+            break;
+          case 3:
+            lines = stripHtml(q.explanation)
+              ? explanationLines(doc, q, inner(sp))
+              : placeholderLines(doc, q.explanationPlaceholder || 'Explanation', inner(sp));
+            break;
+          case 4:
+            lines = stripHtml(q.reference)
+              ? wrap(doc, stripHtml(q.reference), inner(sp)).filter(Boolean).map(t => ({ text: t }))
+              : placeholderLines(doc, 'Ref', inner(sp));
+            break;
+        }
+        return { x: sp.x, w: sp.w, lines };
+      });
+      y = drawRow(doc, y, cells);
     };
 
     section.questions.forEach((q, qi) => {
