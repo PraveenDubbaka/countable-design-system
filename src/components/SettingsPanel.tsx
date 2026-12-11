@@ -22,6 +22,7 @@ import { useEngagements } from "@/store/EngagementsContext";
 import { getEngagementMeta, setEngagementMeta } from "@/store/engagementsStore";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
+import { LetterPreview, PlacedStatic, ResizableBlock, type LhBorder, type PlacedBlock } from "@/components/letterhead/LetterheadPreview";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useRoles, addRole, updateRole, moveRole, isRoleNameTaken, isRoleHidden, isLockedRole, getRecommendedRoles, ENGAGEMENT_TYPES, SIGNOFF_LEVELS, type EngagementType, type Role, type SignoffLevel } from "@/lib/rolesStore";
 import { canManageFirmSettings, USER_PERMS_KEY } from "@/lib/permissions";
@@ -1474,9 +1475,14 @@ interface LetterheadItem {
  isDefault: boolean;
  alignment: "left" | "center" | "right";
  stretchToFit: boolean;
+ /** Set by resizing in the preview: width as a % of the page's text width. */
+ width?: number;
+ border?: LhBorder;
+ /** Set by Replace image in the preview. */
+ imageSrc?: string;
 }
 
-interface SignatureItem {
+interface SignatureItem extends PlacedBlock {
  id: string;
  name: string;
  isDefault: boolean;
@@ -1512,11 +1518,12 @@ function readLetterheadData(firmId: string, firmName: string): FirmLetterheadDat
  try { const s = localStorage.getItem(`letterhead-${firmId}`); return s ? JSON.parse(s) : defaultLetterheadData(firmName); } catch { return defaultLetterheadData(firmName); }
 }
 
-function writeLetterheadData(firmId: string, data: FirmLetterheadData) {
- localStorage.setItem(`letterhead-${firmId}`, JSON.stringify(data));
+function writeLetterheadData(firmId: string, data: FirmLetterheadData): boolean {
+ try { localStorage.setItem(`letterhead-${firmId}`, JSON.stringify(data)); return true; } catch { return false; }
 }
 
-function HeaderPreview() {
+function HeaderPreview({ imageSrc }: { imageSrc?: string } = {}) {
+ if (imageSrc) return <img src={imageSrc} alt="" className="w-full h-20 object-contain rounded-md bg-white" />;
  return (
   <div className="w-full h-20 rounded-md overflow-hidden flex items-center bg-[#0f3d7a]">
    <div className="flex-1 px-4">
@@ -1530,7 +1537,8 @@ function HeaderPreview() {
  );
 }
 
-function FooterPreview() {
+function FooterPreview({ imageSrc }: { imageSrc?: string } = {}) {
+ if (imageSrc) return <img src={imageSrc} alt="" className="w-full h-16 object-contain rounded-md bg-white" />;
  return (
   <div className="w-full h-16 rounded-md overflow-hidden border-t-2 border-[#1C63A6] bg-gray-50 flex flex-col justify-center px-4">
    <p className="text-gray-500 text-[10px]">Confidential | 123 Main St, Toronto ON M5V 3C6 | +1 (416) 555-0100</p>
@@ -1548,11 +1556,11 @@ const SIG_STYLES = [
  { color: "#2a1a5e", size: "1.45rem", skew: "-6deg" },
 ];
 
-function SignaturePreview({ name, index }: { name: string; index: number }) {
+function SignaturePreview({ name, index, className }: { name: string; index: number; className?: string }) {
  const s = SIG_STYLES[index % SIG_STYLES.length];
  const display = name.toLowerCase().startsWith("signature") ? "signature" : name;
  return (
-  <div className="w-full h-14 bg-white rounded border border-border flex items-center justify-center px-3 overflow-hidden">
+  <div className={cn("w-full h-14 bg-white rounded border border-border flex items-center justify-center px-3 overflow-hidden", className)}>
    <span
     style={{
      fontFamily: "Georgia, 'Times New Roman', serif",
@@ -1605,8 +1613,15 @@ function LetterheadContent() {
 
  function save(next: FirmLetterheadData) {
   setData(next);
-  writeLetterheadData(activeFirm.id, next);
+  if (!writeLetterheadData(activeFirm.id, next)) toast.error("Couldn't save: the image is too large for this prototype's storage. Try a smaller file.");
  }
+
+ // Clicking a header, footer or signature opens the letter preview beside the list, with that item highlighted to resize and change.
+ const [selectedId, setSelectedId] = useState<string | null>(null);
+ useEffect(() => { setSelectedId(null); }, [tab, activeFirmId]);
+ const patchHeader = (id: string, patch: PlacedBlock) => save({ ...data, headers: data.headers.map(h => (h.id === id ? { ...h, ...patch } : h)) });
+ const patchFooter = (id: string, patch: PlacedBlock) => save({ ...data, footers: data.footers.map(f => (f.id === id ? { ...f, ...patch } : f)) });
+ const patchSig = (id: string, patch: PlacedBlock) => save({ ...data, signatures: data.signatures.map(x => (x.id === id ? { ...x, ...patch } : x)) });
 
  const addItem = () => {
   if (tab === "header") {
@@ -1695,8 +1710,9 @@ function LetterheadContent() {
     </div>
    </div>
 
-   {/* Content */}
-   <div className="flex-1 overflow-auto px-6 pb-6">
+   {/* Content, with the letter preview beside it once an item is clicked */}
+   <div className="flex-1 min-h-0 flex">
+   <div className={cn("overflow-auto px-6 pb-6", selectedId ? "w-[460px] flex-shrink-0" : "flex-1")}>
     {(tab === "header" || tab === "footer") && (() => {
      const items = tab === "header" ? filteredHeaders : filteredFooters;
      const setDefault = (id: string) => tab === "header"
@@ -1719,7 +1735,11 @@ function LetterheadContent() {
         </div>
        )}
        {items.map(item => (
-        <div key={item.id} className="border border-border rounded-xl p-4 space-y-3">
+        <div
+         key={item.id}
+         onClick={() => setSelectedId(item.id)}
+         className={cn("rounded-xl p-4 space-y-3 cursor-pointer", selectedId === item.id ? "border-2 border-primary" : "border border-border hover:border-primary/50")}
+        >
          <div className="flex items-center justify-between">
           <span className="text-sm font-semibold">{item.name}</span>
           <div className="flex items-center gap-2">
@@ -1727,7 +1747,7 @@ function LetterheadContent() {
            <Switch checked={item.isDefault} onCheckedChange={() => setDefault(item.id)} />
           </div>
          </div>
-         {tab === "header" ? <HeaderPreview /> : <FooterPreview />}
+         {tab === "header" ? <HeaderPreview imageSrc={item.imageSrc} /> : <FooterPreview imageSrc={item.imageSrc} />}
          <div className="flex items-center justify-between">
           <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none">
            <input type="checkbox" checked={item.stretchToFit} onChange={e => setStretch(item.id, e.target.checked)} className="rounded" />
@@ -1772,7 +1792,11 @@ function LetterheadContent() {
        </div>
       )}
       {filteredSigs.map((sig, i) => (
-       <div key={sig.id} className="border border-border rounded-xl p-4 space-y-3">
+       <div
+        key={sig.id}
+        onClick={() => setSelectedId(sig.id)}
+        className={cn("rounded-xl p-4 space-y-3 cursor-pointer", selectedId === sig.id ? "border-2 border-primary" : "border border-border hover:border-primary/50")}
+       >
         <div className="flex items-center justify-between gap-2">
          <span className="text-sm font-semibold truncate">{sig.name}</span>
          <div className="flex items-center gap-1.5 flex-shrink-0">
@@ -1790,11 +1814,41 @@ function LetterheadContent() {
           </button>
          </div>
         </div>
-        <SignaturePreview name={sig.name} index={i} />
+        {sig.imageSrc
+         ? <div className="w-full h-14 bg-white rounded border border-border flex items-center justify-center overflow-hidden"><img src={sig.imageSrc} alt="" className="h-full object-contain" /></div>
+         : <SignaturePreview name={sig.name} index={i} />}
        </div>
       ))}
      </div>
     )}
+   </div>
+   {selectedId && (() => {
+    const hdr = (tab === "header" ? data.headers.find(h => h.id === selectedId) : undefined) ?? data.headers.find(h => h.isDefault) ?? data.headers[0];
+    const ftr = (tab === "footer" ? data.footers.find(f => f.id === selectedId) : undefined) ?? data.footers.find(f => f.isDefault) ?? data.footers[0];
+    const sigIdx = tab === "signature" ? data.signatures.findIndex(x => x.id === selectedId) : Math.max(0, data.signatures.findIndex(x => x.isDefault));
+    const sig = data.signatures[sigIdx];
+    const selectedName = tab === "header" ? hdr?.name : tab === "footer" ? ftr?.name : sig?.name;
+    const onError = (m: string) => toast.error(m);
+    const sigArt = sig ? <SignaturePreview name={sig.name} index={sigIdx} className="h-14 border-0 bg-transparent" /> : null;
+    return (
+     <div className="flex-1 min-w-0">
+      <LetterPreview
+       focus={tab}
+       title={selectedName ?? ""}
+       onClose={() => setSelectedId(null)}
+       header={hdr ? (tab === "header"
+        ? <ResizableBlock key={hdr.id} block={hdr} defaultWidth={100} label={hdr.name} fallback={<HeaderPreview />} onChange={p => patchHeader(hdr.id, p)} onError={onError} />
+        : <PlacedStatic block={hdr} defaultWidth={100} label={hdr.name} fallback={<HeaderPreview />} />) : null}
+       footer={ftr ? (tab === "footer"
+        ? <ResizableBlock key={ftr.id} block={ftr} defaultWidth={100} label={ftr.name} fallback={<FooterPreview />} onChange={p => patchFooter(ftr.id, p)} onError={onError} />
+        : <PlacedStatic block={ftr} defaultWidth={100} label={ftr.name} fallback={<FooterPreview />} />) : null}
+       signature={sig ? (tab === "signature"
+        ? <ResizableBlock key={sig.id} block={sig} defaultWidth={35} label={sig.name} fallback={sigArt} onChange={p => patchSig(sig.id, p)} onError={onError} />
+        : <PlacedStatic block={sig} defaultWidth={35} label={sig.name} fallback={sigArt} />) : null}
+      />
+     </div>
+    );
+   })()}
    </div>
   </div>
  );
