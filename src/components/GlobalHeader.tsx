@@ -16,6 +16,7 @@ import { Input as SearchInput } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SettingsPanel } from "@/components/SettingsPanel";
 import { AskLukaOverlay } from "@/components/AskLukaOverlay";
+import { GlobalSearch } from "@/components/globalSearch/GlobalSearch";
 import { TimeTrackerModal } from "@/components/TimeTrackerModal";
 import { subscribeLukaOpen, getLukaOpen, setLukaOpen, openLukaWithConfig } from "@/lib/lukaOpenStore";
 import { getGlobalPBCNotifications, markGlobalPBCNotificationRead, type GlobalPBCNotification } from "@/lib/pbcRequestStore";
@@ -160,6 +161,9 @@ export function GlobalHeader({ title, headerContent }: { title?: string; headerC
  <LukaIcon size={20} bare animated />
  Luka
  </Button>
+
+ {/* Global search: icon after Luka; opens a search bar, then a results panel */}
+ <GlobalSearch />
 
  {/* Font size accessibility toggle */}
  <Tooltip>
