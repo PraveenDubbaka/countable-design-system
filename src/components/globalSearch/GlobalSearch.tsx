@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { ExternalLink, Search, X } from "lucide-react";
+import { AlertCircle, Briefcase, Building2, ExternalLink, FileText, LayoutTemplate, MessageSquare, Plus, Search, Table2, User, X } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -13,7 +13,6 @@ import {
 
 /** Documents and engagement content "keep rolling" in a moment after the fast results (Shilpi, Nov 27). */
 const ROLLING_DELAY_MS = 900;
-const QUICK_PER_GROUP = 2;
 
 function Highlight({ text, query }: { text: string; query: string }) {
   return (
@@ -47,146 +46,246 @@ function useRollingSearch(query: string) {
   return { results, rolling, total: all.length };
 }
 
-const QUICK_GROUPS: { label: string; kinds: SearchKind[] }[] = [
-  { label: "Clients & engagements", kinds: ["client", "engagement"] },
-  { label: "Documents", kinds: ["document"] },
-  { label: "Inside engagements", kinds: ["tb", "comment", "issue"] },
-  { label: "Templates & team", kinds: ["template", "team"] },
+type TabId = "all" | "clients" | "engagements" | "documents" | "inside" | "templates" | "team";
+const TABS: { id: TabId; label: string; kinds: SearchKind[] }[] = [
+  { id: "all", label: "All", kinds: ["client", "engagement", "document", "tb", "comment", "issue", "template", "team"] },
+  { id: "clients", label: "Clients", kinds: ["client"] },
+  { id: "engagements", label: "Engagements", kinds: ["engagement"] },
+  { id: "documents", label: "Documents", kinds: ["document"] },
+  { id: "inside", label: "Inside engagements", kinds: ["tb", "comment", "issue"] },
+  { id: "templates", label: "Templates", kinds: ["template"] },
+  { id: "team", label: "Team", kinds: ["team"] },
 ];
 
+const KIND_ICON: Record<SearchKind, typeof Search> = {
+  client: Building2, engagement: Briefcase, document: FileText, tb: Table2, comment: MessageSquare, issue: AlertCircle, template: LayoutTemplate, team: User,
+};
+
+const RECENT_KEY = "global-search-recent";
+function readRecent(): SearchResult[] {
+  try { const s = localStorage.getItem(RECENT_KEY); return s ? JSON.parse(s) : []; } catch { return []; }
+}
+function pushRecent(r: SearchResult) {
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify([r, ...readRecent().filter(x => x.id !== r.id)].slice(0, 6))); } catch { /* ignore */ }
+}
+
+const ACTIONS: { id: string; label: string; href: string; icon: typeof Search }[] = [
+  { id: "new-client", label: "Add client", href: "/clients/add-new", icon: Plus },
+  { id: "new-engagement", label: "Create engagement", href: "/engagements/create-new", icon: Plus },
+];
+
+type Row = { key: string; kind: "result" | "action"; result?: SearchResult; action?: (typeof ACTIONS)[number] };
+
+function Kbd({ children }: { children: React.ReactNode }) {
+  return <kbd className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1 rounded border border-border bg-muted/60 text-[11px] font-medium text-muted-foreground">{children}</kbd>;
+}
+
 /**
- * Global search in the header: a search icon after the Luka button. Clicking it slides open the search bar with quick results under it;
- * "See all results" opens the full results in a panel that slides in from the right like the Luka panel. Every result opens in a new tab.
+ * Global search in the header: a search icon after the Luka button opens a search window in the middle of the screen (like the search in the
+ * Claude app): a search field, type tabs, Recents and Actions before typing, results grouped by type as you type. Every result opens in a new tab;
+ * "See all results" opens the full results panel.
  */
 export function GlobalSearch() {
-  const [barOpen, setBarOpen] = useState(false);
+  const [open, setOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [tab, setTab] = useState<TabId>("all");
+  const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const boxRef = useRef<HTMLDivElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
   const { results, rolling, total } = useRollingSearch(query);
+  const [recent, setRecent] = useState<SearchResult[]>([]);
 
-  useEffect(() => { if (barOpen) setTimeout(() => inputRef.current?.focus(), 180); }, [barOpen]);
-
-  // Clicking outside the bar closes it while nothing is typed; with a query it only hides the quick results.
-  const [quickOpen, setQuickOpen] = useState(false);
   useEffect(() => {
-    if (!barOpen) return;
-    const down = (e: MouseEvent) => {
-      if (boxRef.current?.contains(e.target as Node)) return;
-      setQuickOpen(false);
-      if (!query.trim()) setBarOpen(false);
-    };
-    document.addEventListener("mousedown", down);
-    return () => document.removeEventListener("mousedown", down);
-  }, [barOpen, query]);
+    if (!open) return;
+    setRecent(readRecent());
+    setActive(0);
+    const t = setTimeout(() => inputRef.current?.focus(), 60);
+    return () => clearTimeout(t);
+  }, [open]);
+  useEffect(() => { setActive(0); }, [query, tab]);
 
-  const close = () => { setBarOpen(false); setQuickOpen(false); setQuery(""); };
-  const showQuick = barOpen && quickOpen && !!query.trim() && !panelOpen;
+  const close = () => { setOpen(false); setQuery(""); setTab("all"); };
+  const tabKinds = TABS.find(t => t.id === tab)!.kinds;
+  const q = query.trim();
+
+  // The rows in the order shown, for arrow keys.
+  const sections: { label: string; rows: Row[] }[] = [];
+  if (!q) {
+    const rec = recent.filter(r => tabKinds.includes(r.kind));
+    if (rec.length) sections.push({ label: "Recents", rows: rec.map(r => ({ key: `rec-${r.id}`, kind: "result", result: r })) });
+    if (tab === "all") sections.push({ label: "Actions", rows: ACTIONS.map(a => ({ key: a.id, kind: "action", action: a })) });
+  } else {
+    for (const k of tabKinds) {
+      const items = results.filter(r => r.kind === k).slice(0, tab === "all" ? 3 : 20);
+      if (items.length) sections.push({ label: KIND_LABEL[k], rows: items.map(r => ({ key: r.id, kind: "result", result: r })) });
+    }
+  }
+  const rows = sections.flatMap(s => s.rows);
+
+  const openRow = (row?: Row) => {
+    if (!row) return;
+    if (row.result) { pushRecent(row.result); openResult(row.result); }
+    if (row.action) window.open(row.action.href, "_blank", "noopener");
+  };
+
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") { e.preventDefault(); close(); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); setActive(a => Math.min(rows.length - 1, a + 1)); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setActive(a => Math.max(0, a - 1)); }
+    else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && (!query || (e.target as HTMLInputElement).selectionStart === (e.key === "ArrowRight" ? query.length : 0))) {
+      e.preventDefault();
+      const i = TABS.findIndex(t => t.id === tab);
+      setTab(TABS[(i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length].id);
+    }
+    else if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && q) { e.preventDefault(); setOpen(false); setPanelOpen(true); }
+    else if (e.key === "Enter") { e.preventDefault(); openRow(rows[active]); }
+  };
+
+  useEffect(() => { listRef.current?.querySelector<HTMLElement>(`[data-row="${active}"]`)?.scrollIntoView({ block: "nearest" }); }, [active]);
+
+  let rowIndex = -1;
 
   return (
-    <div ref={boxRef} className="relative flex items-center">
-      <AnimatePresence initial={false} mode="wait">
-        {!barOpen ? (
-          <motion.div key="icon" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="Search"
-                  onClick={() => setBarOpen(true)}
-                  className="flex items-center justify-center w-9 h-9 rounded-xl text-white hover:bg-white/10 transition-colors"
-                >
-                  <Search className="h-5 w-5" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>Search</TooltipContent>
-            </Tooltip>
-          </motion.div>
-        ) : (
-          <motion.label
-            key="bar"
-            initial={{ width: 36, opacity: 0.6 }}
-            animate={{ width: 360, opacity: 1 }}
-            exit={{ width: 36, opacity: 0 }}
-            transition={{ type: "spring", damping: 30, stiffness: 320 }}
-            className="flex items-center gap-2 h-9 rounded-xl bg-white text-foreground px-2.5 overflow-hidden ring-2 ring-[#7FA6E3]"
+    <>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            aria-label="Search"
+            onClick={() => setOpen(true)}
+            className="flex items-center justify-center w-9 h-9 rounded-xl text-white hover:bg-white/10 transition-colors"
           >
-            <Search className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-            <input
-              ref={inputRef}
-              aria-label="Search clients, engagements, documents and more"
-              placeholder="Search clients, engagements, documents…"
-              value={query}
-              onChange={e => { setQuery(e.target.value); setQuickOpen(true); }}
-              onFocus={() => setQuickOpen(true)}
-              onKeyDown={e => {
-                if (e.key === "Escape") close();
-                if (e.key === "Enter" && query.trim()) { setPanelOpen(true); setQuickOpen(false); }
-              }}
-              className="flex-1 min-w-0 bg-transparent outline-none text-sm text-[#1f2937] placeholder:text-gray-500"
-            />
-            <button type="button" aria-label="Close search" onClick={close} className="h-6 w-6 flex items-center justify-center rounded text-gray-500 hover:bg-gray-100 flex-shrink-0">
-              <X className="h-4 w-4" />
-            </button>
-          </motion.label>
-        )}
-      </AnimatePresence>
+            <Search className="h-5 w-5" />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>Search</TooltipContent>
+      </Tooltip>
 
-      {showQuick && (
-        <div role="listbox" aria-label="Quick results" className="absolute right-0 top-11 w-[580px] max-w-[90vw] z-50 rounded-xl border border-border bg-popover text-popover-foreground shadow-xl flex flex-col">
-          <div className="flex items-center justify-between px-4 py-2.5 border-b border-border text-[13px]">
-            <strong>Results for “{query.trim()}”</strong>
-            <span className="text-muted-foreground">Opens in a new tab</span>
-          </div>
-          <div className="max-h-[420px] overflow-y-auto py-1">
-            {results.length === 0 && !rolling && (
-              <p className="px-4 py-6 text-sm text-muted-foreground text-center">No results. Not every page can be searched yet.</p>
-            )}
-            {QUICK_GROUPS.map(g => {
-              const items = results.filter(r => g.kinds.includes(r.kind)).slice(0, QUICK_PER_GROUP);
-              if (!items.length) return null;
-              return (
-                <div key={g.label} className="px-2 py-1">
-                  <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{g.label}</p>
-                  {items.map(r => (
-                    <button
-                      key={r.id}
-                      type="button"
-                      role="option"
-                      aria-selected={false}
-                      onClick={() => openResult(r)}
-                      className="w-full flex items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-muted/60"
-                    >
-                      <KindTag kind={r.kind} />
-                      <span className="flex-1 min-w-0">
-                        <span className="block text-sm truncate"><Highlight text={r.title} query={query} /></span>
-                        <span className="block text-xs text-muted-foreground truncate">
-                          {r.engagementId && r.kind !== "engagement" ? `${r.client} · ${r.engagementId} · ` : ""}{r.where}
-                        </span>
-                      </span>
+      {createPortal(
+        <AnimatePresence>
+          {open && (
+            <>
+              <motion.div
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}
+                className="fixed inset-0 bg-black/50" style={{ zIndex: 55 }} onClick={close}
+              />
+              <div className="fixed inset-0 flex items-start justify-center pt-[16vh] px-4 pointer-events-none" style={{ zIndex: 56 }}>
+                <motion.div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Search"
+                  initial={{ opacity: 0, scale: 0.96, y: -8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.97, y: -6 }}
+                  transition={{ type: "spring", damping: 30, stiffness: 380, mass: 0.7 }}
+                  onKeyDown={onKey}
+                  className="pointer-events-auto w-full max-w-[680px] rounded-2xl border border-border bg-popover text-popover-foreground shadow-2xl flex flex-col overflow-hidden"
+                >
+                  <div className="flex items-center gap-3 px-6 pt-5 pb-3">
+                    <input
+                      ref={inputRef}
+                      aria-label="Search clients, engagements, documents and more"
+                      placeholder="Search"
+                      value={query}
+                      onChange={e => setQuery(e.target.value)}
+                      className="flex-1 min-w-0 bg-transparent outline-none text-[17px] placeholder:text-muted-foreground"
+                    />
+                    <button type="button" aria-label="Close search" onClick={close} className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted">
+                      <X className="h-5 w-5" />
                     </button>
-                  ))}
-                </div>
-              );
-            })}
-          </div>
-          <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-t border-border text-[13px] text-muted-foreground">
-            <span className="flex items-center gap-2">
-              {rolling ? (<><span className="h-3 w-3 rounded-full border-2 border-muted border-t-primary animate-spin" /> Still searching documents…</>) : `${total} result${total === 1 ? "" : "s"}`}
-            </span>
-            <button type="button" onClick={() => { setPanelOpen(true); setQuickOpen(false); }} className="font-semibold text-primary hover:underline">
-              See all results →
-            </button>
-          </div>
-        </div>
+                  </div>
+
+                  <div role="tablist" aria-label="Type" className="flex gap-1 px-5 pb-3 border-b border-border overflow-x-auto">
+                    {TABS.map(t => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={tab === t.id}
+                        onClick={() => { setTab(t.id); inputRef.current?.focus(); }}
+                        className={cn(
+                          "h-8 px-3 rounded-lg text-sm whitespace-nowrap transition-colors",
+                          tab === t.id ? "bg-muted text-foreground font-medium" : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div ref={listRef} role="listbox" aria-label="Results" className="max-h-[52vh] overflow-y-auto px-3 py-3">
+                    {q && !rolling && rows.length === 0 && (
+                      <p className="px-3 py-8 text-sm text-muted-foreground text-center">No results. Not every page can be searched yet.</p>
+                    )}
+                    {!q && rows.length === 0 && (
+                      <p className="px-3 py-8 text-sm text-muted-foreground text-center">Search clients, engagements, documents, comments, trial balance lines, templates and team.</p>
+                    )}
+                    {sections.map(s => (
+                      <div key={s.label} className="mb-2">
+                        <p className="px-3 pt-1 pb-1.5 text-[13px] text-muted-foreground">{s.label}</p>
+                        {s.rows.map(row => {
+                          rowIndex += 1;
+                          const i = rowIndex;
+                          const Icon = row.result ? KIND_ICON[row.result.kind] : row.action!.icon;
+                          const r = row.result;
+                          return (
+                            <button
+                              key={row.key}
+                              type="button"
+                              role="option"
+                              data-row={i}
+                              aria-selected={active === i}
+                              onMouseMove={() => setActive(i)}
+                              onClick={() => openRow(row)}
+                              className={cn("w-full flex items-center gap-3 rounded-lg px-3 py-2 text-left", active === i && "bg-muted")}
+                            >
+                              <Icon className="h-[18px] w-[18px] text-muted-foreground flex-shrink-0" />
+                              <span className="flex-1 min-w-0 truncate text-[15px]">
+                                {r ? <Highlight text={r.title} query={q} /> : row.action!.label}
+                                {r && (
+                                  <span className="text-muted-foreground">
+                                    {" · "}{r.engagementId && r.kind !== "engagement" ? `${r.client} · ${r.engagementId} · ` : ""}{r.where}
+                                  </span>
+                                )}
+                              </span>
+                              {active === i && r && <ExternalLink className="h-4 w-4 text-muted-foreground flex-shrink-0" aria-label="Opens in a new tab" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ))}
+                    {q && rolling && (
+                      <p role="status" className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground">
+                        <span className="h-3.5 w-3.5 rounded-full border-2 border-muted border-t-primary animate-spin" />
+                        Still searching documents and engagement content…
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-5 px-6 py-3 border-t border-border text-[13px] text-muted-foreground flex-wrap">
+                    <span className="flex items-center gap-1.5">Close <Kbd>Esc</Kbd></span>
+                    <span className="flex items-center gap-1.5">Change type <Kbd>←</Kbd><Kbd>→</Kbd></span>
+                    <span className="flex items-center gap-1.5">Open in new tab <Kbd>↵</Kbd></span>
+                    {q && (
+                      <button type="button" onClick={() => { setOpen(false); setPanelOpen(true); }} className="ml-auto flex items-center gap-1.5 hover:text-foreground">
+                        See all {total} results <Kbd>⌘</Kbd><Kbd>↵</Kbd>
+                      </button>
+                    )}
+                  </div>
+                </motion.div>
+              </div>
+            </>
+          )}
+        </AnimatePresence>,
+        document.body,
       )}
 
       {createPortal(
-        <SearchResultsPanel open={panelOpen} onClose={() => setPanelOpen(false)} query={query} onQueryChange={setQuery} />,
+        <SearchResultsPanel open={panelOpen} onClose={() => { setPanelOpen(false); setQuery(""); setTab("all"); }} query={query} onQueryChange={setQuery} />,
         document.body,
       )}
-    </div>
+    </>
   );
 }
 
