@@ -9,10 +9,6 @@ import receivedStamp from "@/assets/letter-received-stamp.png";
 import { LETTER_MARGIN_PX, type LetterMargin } from "@/lib/letterMargins";
 import { entityLinesFor, formatEntityName, resolveEntityName } from "@/lib/entityName";
 import { resolveLetterNameElements, type LetterNames } from "@/lib/letterNameElements";
-import { activeFirmLetterhead, readDocHeader, writeDocHeader, readDocSignature, writeDocSignature, type LetterheadItem } from "@/lib/letterhead";
-import { LetterheadArea, SignaturePreview, useLetterheadVersion } from "@/components/letterhead/LetterheadArea";
-import { DocHeaderPanel, SelectSignatureDialog } from "@/components/letterhead/LetterheadDocument";
-import { toast } from "sonner";
 
 interface LetterViewProps {
  checklist: Checklist;
@@ -54,41 +50,6 @@ export function LetterView({ checklist, onUpdate, variant = "letter", isEditing:
  // Use lifted state if provided, otherwise use local state
  const isEditing = isEditingProp !== undefined ? isEditingProp : isEditingLocal;
  const editorRef = useRef<HTMLDivElement | null>(null);
-
- // Letterhead: the firm's default header (Settings › Letterhead & Signature), or this document's own header when one was applied here.
- const docId = checklist.id;
- const lhVersion = useLetterheadVersion();
- const firmLh = React.useMemo(() => activeFirmLetterhead(), [lhVersion]); // eslint-disable-line react-hooks/exhaustive-deps
- const firmHeader = firmLh.headers.find(h => h.isDefault) ?? firmLh.headers[0] ?? null;
- const [docHeader, setDocHeader] = useState<LetterheadItem | null>(() => readDocHeader(docId));
- useEffect(() => { setDocHeader(readDocHeader(docId)); }, [docId]);
- const appliedHeader = docHeader ?? firmHeader;
- const [headerPanelOpen, setHeaderPanelOpen] = useState(false);
- const [headerDraft, setHeaderDraft] = useState<LetterheadItem | null>(null);
- const shownHeader = headerPanelOpen && headerDraft ? headerDraft : appliedHeader;
- const openHeaderPanel = () => { if (!appliedHeader) return; setHeaderDraft(appliedHeader); setHeaderPanelOpen(true); };
- const closeHeaderPanel = () => { setHeaderPanelOpen(false); setHeaderDraft(null); };
- const applyDocHeader = () => {
-  if (!headerDraft) return;
-  if (!writeDocHeader(docId, headerDraft)) { toast.error("Couldn't save the header for this document."); return; }
-  setDocHeader(headerDraft);
-  closeHeaderPanel();
-  toast.success("Header applied to this document only.");
- };
- const resetDocHeader = () => {
-  writeDocHeader(docId, null);
-  setDocHeader(null);
-  closeHeaderPanel();
-  toast.success("This document uses your firm's header again.");
- };
- // Leaving edit mode closes the header panel without applying it.
- useEffect(() => { if (!isEditing) closeHeaderPanel(); }, [isEditing]);
-
- // Signature: the one picked for this document, else the stock signature image.
- const [sigId, setSigId] = useState<string | null>(() => readDocSignature(docId));
- const [sigDialogOpen, setSigDialogOpen] = useState(false);
- const sigIndex = sigId ? firmLh.signatures.findIndex(s => s.id === sigId) : -1;
- const pickedSig = sigIndex >= 0 ? firmLh.signatures[sigIndex] : null;
 
  const rawLetterHtml = checklist.sections?.[0]?.questions?.[0]?.text ?? "";
  // (?!, operating as ) leaves a name that is already written "<Legal>, operating as <Operating>" (a saved letter) alone, so it is not expanded twice
@@ -152,32 +113,6 @@ export function LetterView({ checklist, onUpdate, variant = "letter", isEditing:
  <div className="px-12 py-10 flex items-center justify-center border-b border-border/60 min-h-[100px]">
  <span className="text-sm text-muted-foreground/50 select-none">Header goes here</span>
  </div>
- ) : shownHeader ? (
- <div className="pt-6">
- {isEditing ? (
- // While the letter is edited the header can be picked: click it to open its panel, then drag it on the page.
- <div
-  role="button"
-  tabIndex={0}
-  aria-label="Edit the header for this document"
-  onClick={() => { if (!headerPanelOpen) openHeaderPanel(); }}
-  onKeyDown={e => { if ((e.key === "Enter" || e.key === " ") && !headerPanelOpen) { e.preventDefault(); openHeaderPanel(); } }}
-  className={headerPanelOpen ? "mt-5" : "mt-5 cursor-pointer rounded hover:outline hover:outline-2 hover:outline-primary/40"}
- >
-  <LetterheadArea
-   item={shownHeader}
-   kind="header"
-   edgeToEdge={!!firmLh.edgeToEdge}
-   marginPx={48}
-   editable={headerPanelOpen}
-   onChange={setHeaderDraft}
-   badge={docHeader || (headerDraft && headerDraft !== appliedHeader) ? "Header · edited for this document" : "Header · firm default"}
-  />
- </div>
- ) : (
- <LetterheadArea item={shownHeader} kind="header" edgeToEdge={!!firmLh.edgeToEdge} marginPx={48} />
- )}
- </div>
  ) : (
  <div className="pt-12 pb-6 flex flex-col items-center">
  <FirmLogoSVG />
@@ -203,9 +138,6 @@ export function LetterView({ checklist, onUpdate, variant = "letter", isEditing:
  {/* Signature block — letters only */}
  {!isReport && !isEditing && (
  <div className="mt-6">
- {pickedSig ? (
- <SignaturePreview name={pickedSig.name} index={sigIndex} className="w-56 h-14 -ml-1 border-0 bg-transparent justify-start px-0" />
- ) : (
  <img
  src={signatureImg}
  alt="Authorized signature"
@@ -214,10 +146,8 @@ export function LetterView({ checklist, onUpdate, variant = "letter", isEditing:
  loading="lazy"
  className="h-14 w-auto -ml-1 dark:[mix-blend-mode:screen]"
  />
- )}
  <button
  type="button"
- onClick={() => setSigDialogOpen(true)}
  className="mt-1 inline-flex items-center px-2.5 py-1 rounded-md bg-emerald-600 dark:bg-emerald-700 hover:bg-emerald-700 dark:hover:bg-emerald-600 text-white text-xs font-medium transition-colors"
  >
  Change signature
@@ -272,30 +202,6 @@ export function LetterView({ checklist, onUpdate, variant = "letter", isEditing:
  )}
  </div>
  </div>
-
- {/* Header for this document only */}
- {!isReport && headerDraft && (
- <DocHeaderPanel
-  open={headerPanelOpen}
-  onClose={closeHeaderPanel}
-  draft={headerDraft}
-  onDraftChange={setHeaderDraft}
-  firmHeaders={firmLh.headers}
-  edgeToEdge={!!firmLh.edgeToEdge}
-  isOverridden={!!docHeader}
-  onApply={applyDocHeader}
-  onReset={resetDocHeader}
- />
- )}
-
- {/* Change signature */}
- <SelectSignatureDialog
- open={sigDialogOpen}
- onOpenChange={setSigDialogOpen}
- signatures={firmLh.signatures}
- selectedId={sigId}
- onSign={id => { writeDocSignature(docId, id); setSigId(id); setSigDialogOpen(false); }}
- />
 
  {/* Add to My Templates dialog */}
  <AddToMyTemplatesDialog

@@ -22,9 +22,6 @@ import { useEngagements } from "@/store/EngagementsContext";
 import { getEngagementMeta, setEngagementMeta } from "@/store/engagementsStore";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
-import { readLetterheadData, writeLetterheadData, newLetterheadItem, type FirmLetterheadData, type LetterheadItem, type LhKind } from "@/lib/letterhead";
-import { LetterheadArea, ScaledPage, SignaturePreview } from "@/components/letterhead/LetterheadArea";
-import { LetterheadEditorDialog, QualityChip, itemMeta } from "@/components/letterhead/LetterheadEditor";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useRoles, addRole, updateRole, moveRole, isRoleNameTaken, isRoleHidden, isLockedRole, getRecommendedRoles, ENGAGEMENT_TYPES, SIGNOFF_LEVELS, type EngagementType, type Role, type SignoffLevel } from "@/lib/rolesStore";
 import { canManageFirmSettings, USER_PERMS_KEY } from "@/lib/permissions";
@@ -1471,6 +1468,108 @@ function FirmInfoContent({ initialShowAddOffice }: { initialShowAddOffice?: bool
 
 // ── Letterhead & Signature ────────────────────────────────────────────────────
 
+interface LetterheadItem {
+ id: string;
+ name: string;
+ isDefault: boolean;
+ alignment: "left" | "center" | "right";
+ stretchToFit: boolean;
+}
+
+interface SignatureItem {
+ id: string;
+ name: string;
+ isDefault: boolean;
+}
+
+interface FirmLetterheadData {
+ headers: LetterheadItem[];
+ footers: LetterheadItem[];
+ signatures: SignatureItem[];
+}
+
+function defaultLetterheadData(firmName: string): FirmLetterheadData {
+ const short = firmName.split(" ")[0];
+ return {
+  headers: [
+   { id: "h1", name: "Header", isDefault: true, alignment: "left", stretchToFit: false },
+  ],
+  footers: [
+   { id: "f1", name: "Footer", isDefault: true, alignment: "center", stretchToFit: false },
+  ],
+  signatures: [
+   { id: "s1", name: "Signature 144", isDefault: true },
+   { id: "s2", name: "Signature 145", isDefault: false },
+   { id: "s3", name: "Signature 146", isDefault: false },
+   { id: "s4", name: "Signature 147", isDefault: false },
+   { id: "s5", name: "Signature", isDefault: false },
+   { id: "s6", name: `${short} Sign`, isDefault: false },
+  ],
+ };
+}
+
+function readLetterheadData(firmId: string, firmName: string): FirmLetterheadData {
+ try { const s = localStorage.getItem(`letterhead-${firmId}`); return s ? JSON.parse(s) : defaultLetterheadData(firmName); } catch { return defaultLetterheadData(firmName); }
+}
+
+function writeLetterheadData(firmId: string, data: FirmLetterheadData) {
+ localStorage.setItem(`letterhead-${firmId}`, JSON.stringify(data));
+}
+
+function HeaderPreview() {
+ return (
+  <div className="w-full h-20 rounded-md overflow-hidden flex items-center bg-[#0f3d7a]">
+   <div className="flex-1 px-4">
+    <p className="text-white font-semibold text-sm">A Smarter Year-End Experience</p>
+    <p className="text-blue-200 text-xs mt-0.5">Seamless year-end workflows powered by Countable</p>
+   </div>
+   <div className="w-16 h-full bg-[#1C63A6] flex items-center justify-center flex-shrink-0">
+    <span className="text-white text-[10px] font-bold tracking-wide">LOGO</span>
+   </div>
+  </div>
+ );
+}
+
+function FooterPreview() {
+ return (
+  <div className="w-full h-16 rounded-md overflow-hidden border-t-2 border-[#1C63A6] bg-gray-50 flex flex-col justify-center px-4">
+   <p className="text-gray-500 text-[10px]">Confidential | 123 Main St, Toronto ON M5V 3C6 | +1 (416) 555-0100</p>
+   <p className="text-gray-400 text-[9px] mt-0.5">Page 1 of 1</p>
+  </div>
+ );
+}
+
+const SIG_STYLES = [
+ { color: "#1a1a4e", size: "1.7rem", skew: "-4deg" },
+ { color: "#1a3a6e", size: "1.5rem", skew: "-2deg" },
+ { color: "#0f2a5a", size: "1.6rem", skew: "-5deg" },
+ { color: "#2c3e7d", size: "1.4rem", skew: "-3deg" },
+ { color: "#1a2e6e", size: "1.55rem", skew: "-4deg" },
+ { color: "#2a1a5e", size: "1.45rem", skew: "-6deg" },
+];
+
+function SignaturePreview({ name, index }: { name: string; index: number }) {
+ const s = SIG_STYLES[index % SIG_STYLES.length];
+ const display = name.toLowerCase().startsWith("signature") ? "signature" : name;
+ return (
+  <div className="w-full h-14 bg-white rounded border border-border flex items-center justify-center px-3 overflow-hidden">
+   <span
+    style={{
+     fontFamily: "Georgia, 'Times New Roman', serif",
+     fontSize: s.size,
+     fontStyle: "italic",
+     color: s.color,
+     display: "inline-block",
+     transform: `skewX(${s.skew})`,
+     letterSpacing: "-0.03em",
+    }}
+   >
+    {display}
+   </span>
+  </div>
+ );
+}
+
 type LhTab = "header" | "footer" | "signature";
 
 function LetterheadContent() {
@@ -1506,25 +1605,14 @@ function LetterheadContent() {
 
  function save(next: FirmLetterheadData) {
   setData(next);
-  if (!writeLetterheadData(activeFirm.id, next)) toast.error("Couldn't save: the image is too large for this prototype's storage. Try a smaller file.");
+  writeLetterheadData(activeFirm.id, next);
  }
 
- // Add / Edit header or footer opens the canvas editor; a new item is only added on Save.
- const [editing, setEditing] = useState<{ kind: LhKind; item: LetterheadItem; isNew: boolean } | null>(null);
- const saveEdited = (item: LetterheadItem) => {
-  if (!editing) return;
-  const key = editing.kind === "header" ? "headers" : "footers";
-  const list = data[key];
-  const exists = list.some(i => i.id === item.id);
-  // The first one added becomes the default.
-  const nextItem = !exists && list.length === 0 ? { ...item, isDefault: true } : item;
-  save({ ...data, [key]: exists ? list.map(i => (i.id === item.id ? nextItem : i)) : [...list, nextItem] });
-  setEditing(null);
- };
-
  const addItem = () => {
-  if (tab === "header" || tab === "footer") {
-   setEditing({ kind: tab, item: newLetterheadItem(tab), isNew: true });
+  if (tab === "header") {
+   save({ ...data, headers: [...data.headers, { id: `h${Date.now()}`, name: "New Header", isDefault: false, alignment: "left", stretchToFit: false }] });
+  } else if (tab === "footer") {
+   save({ ...data, footers: [...data.footers, { id: `f${Date.now()}`, name: "New Footer", isDefault: false, alignment: "left", stretchToFit: false }] });
   } else {
    save({ ...data, signatures: [...data.signatures, { id: `s${Date.now()}`, name: "New Signature", isDefault: false }] });
   }
@@ -1610,71 +1698,68 @@ function LetterheadContent() {
    {/* Content */}
    <div className="flex-1 overflow-auto px-6 pb-6">
     {(tab === "header" || tab === "footer") && (() => {
-     const kind: LhKind = tab;
-     const items = kind === "header" ? filteredHeaders : filteredFooters;
-     const key = kind === "header" ? "headers" : "footers";
-     const edgeToEdge = !!data.edgeToEdge;
-     const setDefault = (id: string) => save({ ...data, [key]: data[key].map(i => ({ ...i, isDefault: i.id === id })) });
-     const deleteItem = (id: string) => save({ ...data, [key]: data[key].filter(i => i.id !== id) });
+     const items = tab === "header" ? filteredHeaders : filteredFooters;
+     const setDefault = (id: string) => tab === "header"
+      ? save({ ...data, headers: data.headers.map(h => ({ ...h, isDefault: h.id === id })) })
+      : save({ ...data, footers: data.footers.map(f => ({ ...f, isDefault: f.id === id })) });
+     const deleteItem = (id: string) => tab === "header"
+      ? save({ ...data, headers: data.headers.filter(h => h.id !== id) })
+      : save({ ...data, footers: data.footers.filter(f => f.id !== id) });
+     const setAlign = (id: string, a: "left"|"center"|"right") => tab === "header"
+      ? save({ ...data, headers: data.headers.map(h => h.id === id ? { ...h, alignment: a } : h) })
+      : save({ ...data, footers: data.footers.map(f => f.id === id ? { ...f, alignment: a } : f) });
+     const setStretch = (id: string, v: boolean) => tab === "header"
+      ? save({ ...data, headers: data.headers.map(h => h.id === id ? { ...h, stretchToFit: v } : h) })
+      : save({ ...data, footers: data.footers.map(f => f.id === id ? { ...f, stretchToFit: v } : f) });
      return (
       <div className="space-y-4">
-       <div className="flex items-center justify-between gap-4 flex-wrap border border-border rounded-xl px-4 py-3">
-        <div className="min-w-0">
-         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-sm font-semibold">Edge-to-edge letterhead</span>
-          <Badge variant="secondary" className="text-[11px]">Firm-wide</Badge>
-         </div>
-         <p className="text-xs text-muted-foreground mt-0.5">Headers and footers run to the edges of the page and ignore page margins. Applies to every document in your firm.</p>
-        </div>
-        <Switch aria-label="Edge-to-edge letterhead" checked={edgeToEdge} onCheckedChange={v => save({ ...data, edgeToEdge: v })} />
-       </div>
        {items.length === 0 && (
         <div className="flex items-center justify-center h-40 text-muted-foreground text-sm border border-dashed rounded-xl">
          No {tab}s yet — click "+ Add {labelCap}" to upload one.
         </div>
        )}
-       <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))" }}>
-        {items.map(item => (
-         <div key={item.id} className={cn("rounded-xl flex flex-col overflow-hidden", item.isDefault ? "border-2 border-primary" : "border border-border")}>
-          <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-2">
-           <span className="text-sm font-semibold truncate">{item.name}</span>
-           {item.isDefault && <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white text-[11px] flex-shrink-0">Default</Badge>}
+       {items.map(item => (
+        <div key={item.id} className="border border-border rounded-xl p-4 space-y-3">
+         <div className="flex items-center justify-between">
+          <span className="text-sm font-semibold">{item.name}</span>
+          <div className="flex items-center gap-2">
+           <span className="text-sm text-muted-foreground">Set as Default</span>
+           <Switch checked={item.isDefault} onCheckedChange={() => setDefault(item.id)} />
           </div>
-          <div className="mx-4 bg-muted/60 rounded-md p-3">
-           <ScaledPage className="bg-white shadow-sm">
-            <div className="bg-white text-[#1f2937]">
-             {kind === "footer" && <div className="h-10" />}
-             <LetterheadArea item={item} kind={kind} edgeToEdge={edgeToEdge} />
-             {kind === "header" && (
-              <div className="px-24 py-6 flex flex-col gap-3"><span className="h-2.5 w-1/3 bg-muted rounded" /><span className="h-2.5 w-4/5 bg-muted rounded" /></div>
+         </div>
+         {tab === "header" ? <HeaderPreview /> : <FooterPreview />}
+         <div className="flex items-center justify-between">
+          <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer select-none">
+           <input type="checkbox" checked={item.stretchToFit} onChange={e => setStretch(item.id, e.target.checked)} className="rounded" />
+           Stretch to Fit
+          </label>
+          <div className="flex items-center gap-0.5">
+           {(["left","center","right"] as const).map(a => (
+            <button
+             key={a}
+             onClick={() => setAlign(item.id, a)}
+             title={`Align ${a}`}
+             className={cn(
+              "w-7 h-7 rounded flex items-center justify-center transition-colors",
+              item.alignment === a ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"
              )}
-            </div>
-           </ScaledPage>
-          </div>
-          <div className="px-4 pt-2 flex items-center gap-2 flex-wrap text-xs text-muted-foreground">
-           <span>{itemMeta(item)}</span>
-           <QualityChip item={item} edgeToEdge={edgeToEdge} />
-          </div>
-          <div className="px-4 py-3 flex items-center gap-2">
-           <Button size="sm" variant="outline" className="border-primary text-primary" onClick={() => setEditing({ kind, item, isNew: false })}>
-            <Pencil className="h-3.5 w-3.5 mr-1" /> Edit
-           </Button>
-           {!item.isDefault && (
-            <Button size="sm" variant="ghost" className="text-primary" onClick={() => setDefault(item.id)}>Set as default</Button>
-           )}
-           <span className="flex-1" />
+            >
+             {a === "left" && <AlignLeft className="h-4 w-4" />}
+             {a === "center" && <AlignCenter className="h-4 w-4" />}
+             {a === "right" && <AlignRight className="h-4 w-4" />}
+            </button>
+           ))}
            <button
             onClick={() => deleteItem(item.id)}
-            className="w-8 h-8 rounded flex items-center justify-center text-destructive hover:bg-destructive/10 transition-colors"
-            aria-label={`Delete ${item.name}`}
+            className="w-7 h-7 ml-1 rounded flex items-center justify-center text-destructive hover:bg-destructive/10 transition-colors"
             title="Delete"
            >
             <Trash2 className="h-4 w-4" />
            </button>
           </div>
          </div>
-        ))}
-       </div>
+        </div>
+       ))}
       </div>
      );
     })()}
@@ -1711,17 +1796,6 @@ function LetterheadContent() {
      </div>
     )}
    </div>
-   {editing && (
-    <LetterheadEditorDialog
-     open
-     onOpenChange={o => { if (!o) setEditing(null); }}
-     kind={editing.kind}
-     initial={editing.item}
-     isNew={editing.isNew}
-     edgeToEdge={!!data.edgeToEdge}
-     onSave={saveEdited}
-    />
-   )}
   </div>
  );
 }
