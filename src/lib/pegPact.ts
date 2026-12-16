@@ -1,14 +1,25 @@
 import { useEffect, useState } from "react";
 import { activeFirmIdOrMain } from "@/lib/featureFlags";
 
-// PEG/PACT licence: Global Templates are only available to firms that subscribe. The setting is saved with the firm's
-// details (Settings › My Account › Firm Info, localStorage "firmDetails-<firmId>", field pegPact = "Yes" | "No").
-// A firm whose details were never saved counts as subscribed, matching the form's "Yes" default.
+// PEG/PACT licence: Global Templates for checklists, letters, notes and reports are only available to firms with a
+// current licence. Saved with the firm's details (Settings › My Account › Firm Info, localStorage "firmDetails-<firmId>":
+// pegPact = "Yes" | "No", expiryDate = "YYYY-MM-DD"). Blocked when Subscriber is "No" or the expiry date has passed.
+// A firm whose details were never saved counts as subscribed, matching the form's "Yes" default. A blank expiry date is
+// not treated as expired (not specified in the Dec 15 2026 CR discussion).
+function isExpired(expiryDate?: string): boolean {
+  if (!expiryDate) return false;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(expiryDate);
+  if (!m) return false;
+  const endOfExpiryDay = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 23, 59, 59, 999);
+  return endOfExpiryDay.getTime() < Date.now();
+}
+
 export function readPegPactSubscribed(firmId?: string): boolean {
   try {
     const id = firmId ?? activeFirmIdOrMain(localStorage.getItem("activeFirmId"));
-    const details = JSON.parse(localStorage.getItem(`firmDetails-${id}`) || "null") as { pegPact?: string } | null;
-    return details?.pegPact !== "No";
+    const details = JSON.parse(localStorage.getItem(`firmDetails-${id}`) || "null") as { pegPact?: string; expiryDate?: string } | null;
+    if (!details) return true;
+    return details.pegPact !== "No" && !isExpired(details.expiryDate);
   } catch {
     return true;
   }

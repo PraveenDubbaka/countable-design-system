@@ -738,7 +738,6 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  const [globalLetters, setGlobalLetters] = useState<GlobalTemplate[]>(initialGlobalLetters);
  const [activeTab, setActiveTab] = useState<"firm" | "master">("firm");
  const pegPactSubscribed = usePegPactSubscribed();
- const [fsActiveTab, setFsActiveTab] = useState<"my" | "global">("my");
  const [searchQuery, setSearchQuery] = useState("");
  const { isCollapsed: isTemplatesPanelCollapsed, setIsCollapsed: setIsTemplatesPanelCollapsed } = useSecondaryPanel();
  const [selectedGlobalTemplate, setSelectedGlobalTemplate] = useState<string | null>("global-1-1");
@@ -1972,11 +1971,10 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  const isOnTemplatesPage = location.pathname !== "/dashboard" && location.pathname !== "/clients" && location.pathname !== "/engagements" && location.pathname !== "/teams" && location.pathname !== "/design-system" && !location.pathname.startsWith("/engagements/") && !location.pathname.startsWith("/clients/") && !location.pathname.startsWith("/teams/") && !location.pathname.startsWith("/settings/");
  const hasSecondaryPanelExpanded = (isOnEngagementDetail || isOnTemplatesPage) && !isTemplatesPanelCollapsed;
  // PEG/PACT: without a licence the Global Templates tabs show no templates and the content area shows the licence message.
- const onGlobalTemplatesTab = isOnTemplatesPage && (
-  selectedDropdown === "engagements" ? engActiveTab === "global"
-  : selectedDropdown === "financial-statements" ? fsActiveTab === "global"
-  : selectedDropdown !== "notes" && activeTab === "master"
- );
+ // Engagement and Financial Statements templates stay open without a licence (prod behaviour, CR discussion Dec 15 2026).
+ const onGlobalTemplatesTab = isOnTemplatesPage
+  && ["checklists", "worksheets", "reports", "letters"].includes(selectedDropdown)
+  && activeTab === "master";
  useEffect(() => {
   setTemplatesGlobalTabActive(onGlobalTemplatesTab);
  }, [onGlobalTemplatesTab]);
@@ -3736,7 +3734,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  )}
  </div>
  <div className={`flex-1 overflow-y-auto p-2 pt-0 ${isTemplatesPanelCollapsed ? "hidden" : ""}`}>
- {pegPactSubscribed && (() => {
+ {(() => {
  const etq = engTemplateSearchQuery.trim().toLowerCase();
  // With filters applied the tree gives way to a flat list of the matching files
  const engNodes = engFiltersActive ? getTemplateFileNodes(visibleEngTree).filter((node) => matchesEngFilters(node, engFilters)) : visibleEngTree;
@@ -4002,7 +4000,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  </>
  ) : selectedDropdown === "financial-statements" ? (
  <div className={`flex-1 flex flex-col overflow-hidden ${isTemplatesPanelCollapsed ? "hidden" : ""}`}>
- <FinancialStatementsPanelContent hasDarkSecondary={hasDarkSecondary} onTabChange={setFsActiveTab} />
+ <FinancialStatementsPanelContent hasDarkSecondary={hasDarkSecondary} />
  </div>
  ) : (
  /* Empty state for Notes */
