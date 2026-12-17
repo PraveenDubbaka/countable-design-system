@@ -31,7 +31,7 @@ export function DeleteChecklistDialog({
  <Trash2 className="h-7 w-7 text-destructive" />
  </div>
 
- <DialogHeader className="space-y-2">
+ <DialogHeader className="space-y-2 text-center sm:text-center">
  <DialogTitle className="text-lg font-semibold text-foreground">
  {title}
  </DialogTitle>
