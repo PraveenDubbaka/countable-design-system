@@ -692,7 +692,7 @@ export function FloatingActionBar({
  onClick={(e) => e.stopPropagation()}
  onMouseDown={(e) => e.stopPropagation()}
  className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-muted transition-colors group"
- title="Add category"
+ title="Add section"
  >
  <FolderPlus className="h-4 w-4 text-muted-foreground group-hover:text-foreground" />
  </button>
@@ -706,7 +706,7 @@ export function FloatingActionBar({
  {pendingCategoryType && (
  <div className="flex flex-col gap-1">
  <div className="px-3 py-2 border-b border-border mb-1">
- <p className="text-sm font-semibold text-foreground">Category</p>
+ <p className="text-sm font-semibold text-foreground">Section</p>
  </div>
  {/* CR (Dec 17): add a full section, or Q/A only (a question row with no section header) */}
  <div role="radiogroup" aria-label="What to add" className="flex gap-1 p-1 mb-1 rounded-lg bg-muted">
