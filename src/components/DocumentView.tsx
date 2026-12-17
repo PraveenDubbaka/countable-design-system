@@ -21,7 +21,7 @@ import { FormLayoutEditor } from '@/components/FormLayoutEditor';
 import { AppendixBFaqDialog } from '@/components/AppendixBFaqDialog';
 import { ReorderModal } from '@/components/ReorderModal';
 import { EditOptionsPopover } from '@/components/EditOptionsPopover';
-import { Checklist, Question, Section, AnswerType, NumberingFormat, formatQuestionNumber, FormLayout, ColumnLayout, BorderStyle, CellBlockType, Assignee } from '@/types/checklist';
+import { Checklist, Question, Section, AnswerType, NumberingFormat, formatQuestionNumber, formatFlatQuestionNumber, flatNumbersFor, getSectionNumbering, FormLayout, ColumnLayout, BorderStyle, CellBlockType, Assignee } from '@/types/checklist';
 import {
  DndContext, DragEndEvent, DragStartEvent, DragOverlay, closestCenter,
  KeyboardSensor, PointerSensor, useSensor, useSensors } from
@@ -1449,13 +1449,13 @@ function QuestionInlineColumns({
 
 
 function DocumentQuestionBlock({
- question, sectionNumber, questionIndex, subIndex, subSubIndex,
+ question, sectionNumber, questionIndex, subIndex, subSubIndex, flatNumber,
  onUpdate, onDelete, onDuplicate, onAddSubItem,
  onAddAtPosition, isPreviewMode, isEngagementMode,
  numberingFormat, applyingQuestionId,
  isSelected, onSelectionChange, showNumbering, isCompactMode = false,
  isGlobalTemplate = false, isLastInSection = false, isLastSubWithNextMain = false
-}: {question: Question;sectionNumber: number;questionIndex: number;subIndex?: number;subSubIndex?: number;onUpdate: (q: Question) => void;onDelete: () => void;onDuplicate?: () => void;onAddSubItem?: () => void;onAddAtPosition?: (pos: 'above' | 'below') => void;isPreviewMode: boolean;isEngagementMode: boolean;numberingFormat: NumberingFormat;applyingQuestionId?: string | null;isSelected?: boolean;onSelectionChange?: (selected: boolean) => void;showNumbering: boolean;isCompactMode?: boolean;isGlobalTemplate?: boolean;isLastInSection?: boolean;isLastSubWithNextMain?: boolean;}) {
+}: {question: Question;sectionNumber: number;questionIndex: number;subIndex?: number;subSubIndex?: number;flatNumber?: number;onUpdate: (q: Question) => void;onDelete: () => void;onDuplicate?: () => void;onAddSubItem?: () => void;onAddAtPosition?: (pos: 'above' | 'below') => void;isPreviewMode: boolean;isEngagementMode: boolean;numberingFormat: NumberingFormat;applyingQuestionId?: string | null;isSelected?: boolean;onSelectionChange?: (selected: boolean) => void;showNumbering: boolean;isCompactMode?: boolean;isGlobalTemplate?: boolean;isLastInSection?: boolean;isLastSubWithNextMain?: boolean;}) {
  const [isEditing, setIsEditing] = useState(false);
  const [isFocused, setIsFocused] = useState(false);
  const draftRef = useRef(question.text);
@@ -1479,10 +1479,10 @@ function DocumentQuestionBlock({
  opacity: isDragging ? 0.4 : 1
  };
 
- const num = formatQuestionNumber(
- numberingFormat, sectionNumber,
- questionIndex, subIndex, subSubIndex
- );
+ // Hidden-header section: the row's own top-level number (2), its subs 2.1, 2.1.1
+ const num = flatNumber !== undefined ?
+ formatFlatQuestionNumber(numberingFormat, flatNumber, subIndex, subSubIndex) :
+ formatQuestionNumber(numberingFormat, sectionNumber, questionIndex, subIndex, subSubIndex);
 
  const handleSave = () => {
  const t = draftRef.current.trim();
@@ -1795,6 +1795,7 @@ function DocumentQuestionBlock({
  question={sub}
  sectionNumber={sectionNumber}
  questionIndex={questionIndex}
+ flatNumber={flatNumber}
  subIndex={subIndex !== undefined ? subIndex : si}
  subSubIndex={subIndex !== undefined ? si : undefined}
  onUpdate={(updated) => {
@@ -1864,14 +1865,14 @@ function ObjectiveContent({ objective, isPreviewMode, isGlobalTemplate, onUpdate
 // ─── Document Section Block ──────────────────────────────────────────────────
 
 export function DocumentSectionBlock({
- section, sectionIndex, onUpdate, onDelete, onAddItem,
+ section, sectionIndex, sectionNumber, flatStart, onUpdate, onDelete, onAddItem,
  onAddCategoryAtPosition, isPreviewMode, isEngagementMode,
  numberingFormat, applyingQuestionId,
  selectedQuestions, onSelectionChange,
  onNumberingFormatChange, isCompactMode = false,
  isGlobalTemplate = false,
  onCollapseSections, onExpandSections, allSectionsCollapsed = false, onReorder
-}: {section: Section;sectionIndex: number;onUpdate: (s: Section) => void;onDelete: () => void;onAddItem: (count: number) => void;onAddCategoryAtPosition: (pos: 'above' | 'below') => void;isPreviewMode: boolean;isEngagementMode: boolean;numberingFormat: NumberingFormat;applyingQuestionId?: string | null;selectedQuestions?: Set<string>;onSelectionChange?: (questionId: string, selected: boolean) => void;onNumberingFormatChange: (f: NumberingFormat) => void;isCompactMode?: boolean;isGlobalTemplate?: boolean;onCollapseSections?: () => void;onExpandSections?: () => void;allSectionsCollapsed?: boolean;onReorder: () => void;}) {
+}: {section: Section;sectionIndex: number;sectionNumber: number;flatStart?: number;onUpdate: (s: Section) => void;onDelete: () => void;onAddItem: (count: number) => void;onAddCategoryAtPosition: (pos: 'above' | 'below', qaOnly?: boolean) => void;isPreviewMode: boolean;isEngagementMode: boolean;numberingFormat: NumberingFormat;applyingQuestionId?: string | null;selectedQuestions?: Set<string>;onSelectionChange?: (questionId: string, selected: boolean) => void;onNumberingFormatChange: (f: NumberingFormat) => void;isCompactMode?: boolean;isGlobalTemplate?: boolean;onCollapseSections?: () => void;onExpandSections?: () => void;allSectionsCollapsed?: boolean;onReorder: () => void;}) {
  const [isEditingTitle, setIsEditingTitle] = useState(false);
  const [draftTitle, setDraftTitle] = useState(section.title);
  // Hide numbering / Hide titles / Hide header are per-section settings kept on the section itself (absent = shown)
@@ -1913,7 +1914,8 @@ export function DocumentSectionBlock({
  };
 
  const cleanTitle = (t: string) => t.replace(/^[A-Z0-9]+\.\s*/i, '');
- const sectionNumber = sectionIndex + 1;
+ // Hidden-header section: its numbered rows continue the count as top-level numbers
+ const flatNumbers = flatStart !== undefined ? flatNumbersFor(section, flatStart) : undefined;
 
  const commitTitle = () => {
  const t = draftTitle.trim();
@@ -2016,6 +2018,13 @@ export function DocumentSectionBlock({
  <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onAddCategoryAtPosition('below'); setSectionMenuOpen(false); }}>
  <ChevronDown className="h-4 w-4 mr-2 shrink-0" />Add section below
  </DropdownMenuItem>
+ {/* Q/A only: a question row with no section header (a section with Hide header on) */}
+ <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onAddCategoryAtPosition('above', true); setSectionMenuOpen(false); }}>
+ <ChevronUp className="h-4 w-4 mr-2 shrink-0" />Add Q/A above
+ </DropdownMenuItem>
+ <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onAddCategoryAtPosition('below', true); setSectionMenuOpen(false); }}>
+ <ChevronDown className="h-4 w-4 mr-2 shrink-0" />Add Q/A below
+ </DropdownMenuItem>
  <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onReorder(); setSectionMenuOpen(false); }}>
  <ArrowUpDown className="h-4 w-4 mr-2 shrink-0" />Reorder
  </DropdownMenuItem>
@@ -2108,7 +2117,7 @@ export function DocumentSectionBlock({
  <div data-kebab-zone={!isPreviewMode ? `s:${section.id}` : undefined} className="dv-section-header flex items-center gap-2 pl-[38px] pr-4 py-[3px] relative border-b" style={{ borderColor: 'var(--dv-separator)', minHeight: '48px' }}>
 
  {/* Section number + separator + Title — aligned with question text */}
- {showNumbering && !(isEngagementMode && section.formLayout) && <>
+ {showNumbering && showHeader && !(isEngagementMode && section.formLayout) && <>
  <span className="text-xs font-medium text-muted-foreground select-none shrink-0 w-8 text-left">
  {numberingFormat === 'alphabet-number' ? `${String.fromCharCode(64 + sectionNumber)}.` : `${sectionNumber}.`}
  </span>
@@ -2206,6 +2215,7 @@ export function DocumentSectionBlock({
  question={q}
  sectionNumber={sectionNumber}
  questionIndex={qi}
+ flatNumber={flatNumbers?.[qi]}
  onUpdate={(updated) => handleQuestionUpdate(qi, updated)}
  onDelete={() => handleQuestionDelete(qi)}
  onDuplicate={() => handleQuestionDuplicate(qi)}
@@ -2345,18 +2355,33 @@ function LayoutIcon({ columns, isActive }: {columns: number;isActive?: boolean;}
 
 function BetweenSectionToolbar({
  onAddSection
-}: {onAddSection: () => void;}) {
+}: {onAddSection: (qaOnly: boolean) => void;}) {
+ // CR (Dec 17): Add section opens a menu — a full Section, or Q/A only (a question row with no section header)
  return (
  <div className="flex items-center justify-center">
  <div className="flex items-center gap-1 bg-background border border-border rounded-lg shadow-sm px-1.5 py-1">
+ <DropdownMenu>
+ <DropdownMenuTrigger asChild>
  <button
  type="button"
- onMouseDown={(e) => {e.preventDefault();e.stopPropagation();onAddSection();}}
  className="p-2 rounded-md text-muted-foreground hover:text-primary hover:bg-primary/5 transition-colors flex items-center gap-1.5 text-xs"
  title="Add section">
  <FileText className="h-4 w-4" />
  <span>Add section</span>
+ <ChevronDown className="h-3 w-3" />
  </button>
+ </DropdownMenuTrigger>
+ <DropdownMenuContent side="bottom" align="center" sideOffset={4} className="min-w-[220px] p-1">
+ <DropdownMenuItem onClick={() => onAddSection(false)}>
+ <FileText className="h-4 w-4 mr-2 shrink-0" />
+ <div><p className="text-sm">Section</p><p className="text-xs text-muted-foreground">Header with its questions</p></div>
+ </DropdownMenuItem>
+ <DropdownMenuItem onClick={() => onAddSection(true)}>
+ <List className="h-4 w-4 mr-2 shrink-0" />
+ <div><p className="text-sm">Q/A only</p><p className="text-xs text-muted-foreground">Question row, no section header</p></div>
+ </DropdownMenuItem>
+ </DropdownMenuContent>
+ </DropdownMenu>
  </div>
  </div>);
 
@@ -2382,6 +2407,7 @@ export function DocumentView({
  const [appendixBOpen, setAppendixBOpen] = useState(false);
  const [openKebabId, setOpenKebabId] = useState<string | null>(null);
  const [reorderOpen, setReorderOpen] = useState(false);
+ const sectionNumbering = getSectionNumbering(checklist.sections);
 
  // Which kebab zone is hovered / holds keyboard or text-editing focus (from the DOM, so portaled menus can't leave it stale).
  useEffect(() => {
@@ -2435,9 +2461,15 @@ export function DocumentView({
  onUpdate({...checklist, sections: newSections });
  };
 
- const handleAddCategoryAtPosition = (sectionIdx: number, pos: 'above' | 'below') => {
- const newSection: Section = {
- id: `section-${Date.now()}`, title: 'New Section', questions: [], isExpanded: true,
+ const handleAddCategoryAtPosition = (sectionIdx: number, pos: 'above' | 'below', qaOnly = false) => {
+ const stamp = Date.now();
+ // Q/A only: one question row, header hidden (shown only in the template edit mode, where it's configured)
+ const newSection: Section = qaOnly ? {
+ id: `section-${stamp}`, title: 'Q/A', isExpanded: true, hideHeader: true,
+ questions: [{ id: `q-${stamp}`, text: '', answerType: 'long-answer', required: false, isUserAdded: isEngagementMode ? true : undefined }],
+ isUserAdded: isEngagementMode ? true : undefined
+ } : {
+ id: `section-${stamp}`, title: 'New Section', questions: [], isExpanded: true,
  isUserAdded: isEngagementMode ? true : undefined
  };
  const insertIdx = pos === 'above' ? sectionIdx : sectionIdx + 1;
@@ -2637,10 +2669,12 @@ export function DocumentView({
  <DocumentSectionBlock
  section={section}
  sectionIndex={idx}
+ sectionNumber={sectionNumbering[idx].sectionNumber}
+ flatStart={sectionNumbering[idx].flatStart}
  onUpdate={(s) => handleSectionUpdate(idx, s)}
  onDelete={() => handleSectionDelete(idx)}
  onAddItem={(count) => handleAddItem(idx, count)}
- onAddCategoryAtPosition={(pos) => handleAddCategoryAtPosition(idx, pos)}
+ onAddCategoryAtPosition={(pos, qaOnly) => handleAddCategoryAtPosition(idx, pos, qaOnly)}
  isPreviewMode={isPreviewMode}
  isEngagementMode={isEngagementMode}
  numberingFormat={numberingFormat}
@@ -2667,7 +2701,7 @@ export function DocumentView({
  {/* Add section — bottom of checklist, edit mode only */}
  {!isPreviewMode && (
  <BetweenSectionToolbar
- onAddSection={() => handleAddCategoryAtPosition(checklist.sections.length - 1, 'below')} />
+ onAddSection={(qaOnly) => handleAddCategoryAtPosition(checklist.sections.length - 1, 'below', qaOnly)} />
  )}
 
  {/* Sign Off — appears at the bottom of every checklist */}

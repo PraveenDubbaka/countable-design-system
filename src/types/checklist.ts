@@ -148,14 +148,61 @@ export const formatQuestionNumber = (
  }
 };
 
+/**
+ * Section numbering with hidden headers (CR, Dec 17 2026 - Praveen): a section whose header is hidden takes no number of its
+ * own; its questions become top-level numbers that continue the count (section 2 hidden with 3 questions -> 2, 3, 4; the next
+ * section is 5). Sub-questions follow (2.1, 2.1.1). Column-layout rows have no number and don't count. A hidden-header section
+ * with Hide numbering uses no numbers. Sections with a header take one number each, as before.
+ */
+export interface SectionNumbering { sectionNumber: number; flatStart?: number; }
+export const getSectionNumbering = (sections: Section[]): SectionNumbering[] => {
+ let next = 1;
+ return sections.map((s) => {
+ if (s.hideHeader) {
+ const start = next;
+ if (!s.hideNumbering) next += s.questions.filter((q) => q && !q.columnLayout).length;
+ return { sectionNumber: start, flatStart: start };
+ }
+ const n = next;
+ next += 1;
+ return { sectionNumber: n };
+ });
+};
+
+/** Number of a row in a hidden-header section: the question itself is top level (2), its subs 2.1, 2.1.1 */
+export const formatFlatQuestionNumber = (format: NumberingFormat, flatNumber: number, subIndex?: number, subSubIndex?: number): string => {
+ if (subIndex === undefined) return format === 'alphabet-number' ? (('ABCDEFGHIJKLMNOPQRSTUVWXYZ')[(flatNumber - 1) % 26] || 'A') : `${flatNumber}`;
+ return formatQuestionNumber(format, flatNumber, subIndex, subSubIndex);
+};
+
+/** Top-level number for each numbered row (non-column-layout) of a hidden-header section, keyed by question index */
+export const flatNumbersFor = (section: Section, flatStart: number): (number | undefined)[] => {
+ let n = flatStart;
+ return section.questions.map((q) => (q && !q.columnLayout ? n++ : undefined));
+};
+
 /** Build a map of question ID → formatted number string from a checklist */
 export const buildQuestionNumberMap = (
  checklist: Checklist,
  format: NumberingFormat = 'number'
 ): Map<string, string> => {
  const map = new Map<string, string>();
+ const numbering = getSectionNumbering(checklist.sections);
  checklist.sections.forEach((section, sectionIdx) => {
- const sectionNumber = sectionIdx + 1;
+ const { sectionNumber, flatStart } = numbering[sectionIdx];
+ if (flatStart !== undefined) {
+ const flat = flatNumbersFor(section, flatStart);
+ section.questions.forEach((question, questionIdx) => {
+ const fn = flat[questionIdx];
+ if (fn === undefined) return;
+ map.set(question.id, formatFlatQuestionNumber(format, fn));
+ question.subQuestions?.forEach((sub, subIdx) => {
+ map.set(sub.id, formatFlatQuestionNumber(format, fn, subIdx));
+ sub.subQuestions?.forEach((subSub, subSubIdx) => map.set(subSub.id, formatFlatQuestionNumber(format, fn, subIdx, subSubIdx)));
+ });
+ });
+ return;
+ }
  section.questions.forEach((question, questionIdx) => {
  map.set(question.id, formatQuestionNumber(format, sectionNumber, questionIdx));
  if (question.subQuestions) {

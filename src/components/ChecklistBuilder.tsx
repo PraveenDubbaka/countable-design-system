@@ -357,10 +357,20 @@ export function ChecklistBuilder({ checklist, onUpdate, onSave, initialPreviewMo
  setPendingAddType(null);
  };
 
- const handleAddCategoryAtPosition = (position: 'top' | 'bottom', type: 'empty' | 'template' | 'form' | 'inquires-form') => {
+ const handleAddCategoryAtPosition = (position: 'top' | 'bottom', type: 'empty' | 'template' | 'form' | 'inquires-form' | 'qa-only') => {
  let newSection: Section;
 
- if (type === 'empty') {
+ if (type === 'qa-only') {
+ // Q/A only: one question row, section header hidden (shown only in edit mode, where it's configured)
+ const stamp = Date.now();
+ newSection = {
+ id: `section-${stamp}`,
+ title: 'Q/A',
+ questions: [{ id: `q-${stamp}`, text: '', answerType: 'long-answer', required: false }],
+ isExpanded: true,
+ hideHeader: true
+ };
+ } else if (type === 'empty') {
  newSection = {
  id: `section-${Date.now()}`,
  title: 'New Section',

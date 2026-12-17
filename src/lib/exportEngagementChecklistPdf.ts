@@ -10,6 +10,7 @@
 
 import jsPDF from 'jspdf';
 import type { Checklist, Question } from '@/types/checklist';
+import { getSectionNumbering, flatNumbersFor } from '@/types/checklist';
 import { readAttribution, attributionText } from '@/components/ui/AttributedComment';
 import { getSignOff, type SignOffExportRow } from '@/lib/signOffExportStore';
 
@@ -551,9 +552,10 @@ export function buildEngagementChecklistPdf(checklist: Checklist, meta: Checklis
     y += 2;
   }
 
-  let sectionNo = 0;
-  checklist.sections.forEach(section => {
-    sectionNo += 1;
+  const numbering = getSectionNumbering(checklist.sections);
+  checklist.sections.forEach((section, sectionIdx) => {
+    const { sectionNumber: sectionNo, flatStart } = numbering[sectionIdx];
+    const flat = flatStart !== undefined ? flatNumbersFor(section, flatStart) : undefined;
     const showNum = !section.hideNumbering;
     const sTitle = stripHtml(section.title).replace(/^\s*\d+[.)]\s*/, '');
     // Hidden header (CR Dec 14): no section bar in the export either, as inside the engagement
@@ -628,7 +630,8 @@ export function buildEngagementChecklistPdf(checklist: Checklist, meta: Checklis
     };
 
     section.questions.forEach((q, qi) => {
-      const n = `${sectionNo}.${qi + 1}`;
+      // Hidden header: the question is a top-level number (2), subs 2.1
+      const n = flat ? `${flat[qi] ?? ''}` : `${sectionNo}.${qi + 1}`;
       drawQ(q, n, 0);
       q.subQuestions?.forEach((sq, si) => {
         const sn = `${n}.${si + 1}`;

@@ -60,7 +60,7 @@ interface FloatingActionBarProps {
  onToggleCompactMode: () => void;
  selectedQuestions: Set<string>;
  onBulkDelete: () => void;
- onAddCategory: (position: 'top' | 'bottom', type: 'empty' | 'template' | 'form' | 'inquires-form') => void;
+ onAddCategory: (position: 'top' | 'bottom', type: 'empty' | 'template' | 'form' | 'inquires-form' | 'qa-only') => void;
  onBulkAnswer?: (answer: string, unansweredOnly: boolean) => void;
  onBulkClear?: () => void;
  onBulkRestore?: () => void;
@@ -102,7 +102,7 @@ export function FloatingActionBar({
  const [showBulkAnswerPopover, setShowBulkAnswerPopover] = useState(false);
  const [bulkUnansweredOnly, setBulkUnansweredOnly] = useState(false);
  const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
- const [pendingCategoryType, setPendingCategoryType] = useState<'empty' | 'template' | 'form' | 'inquires-form' | null>(null);
+ const [pendingCategoryType, setPendingCategoryType] = useState<'empty' | 'template' | 'form' | 'inquires-form' | 'qa-only' | null>(null);
  
  // Drag state
  const [snapPosition, setSnapPosition] = useState<SnapPosition>(() => {
@@ -707,6 +707,21 @@ export function FloatingActionBar({
  <div className="flex flex-col gap-1">
  <div className="px-3 py-2 border-b border-border mb-1">
  <p className="text-sm font-semibold text-foreground">Category</p>
+ </div>
+ {/* CR (Dec 17): add a full section, or Q/A only (a question row with no section header) */}
+ <div role="radiogroup" aria-label="What to add" className="flex gap-1 p-1 mb-1 rounded-lg bg-muted">
+ {([['empty', 'Section'], ['qa-only', 'Q/A only']] as const).map(([value, label]) => (
+ <button
+ key={value}
+ type="button"
+ role="radio"
+ aria-checked={pendingCategoryType === value}
+ onClick={() => setPendingCategoryType(value)}
+ className={`flex-1 h-7 rounded-md text-xs font-medium transition-colors ${pendingCategoryType === value ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}
+ >
+ {label}
+ </button>
+ ))}
  </div>
  <button
  onClick={() => {
