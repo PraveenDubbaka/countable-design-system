@@ -32,6 +32,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { CURRENT_USER, ROLE_LABELS } from '@/lib/useTimeEntries';
 import { ChecklistSignOff } from '@/components/ChecklistSignOff';
+import { DeleteChecklistDialog } from '@/components/DeleteChecklistDialog';
 import { useAttribution, AttributionLine } from '@/components/ui/AttributedComment';
 
 const KebabOpenCtx = createContext<{ id: string | null; set: (id: string | null) => void }>({ id: null, set: () => {} });
@@ -1870,12 +1871,22 @@ export function DocumentSectionBlock({
  onNumberingFormatChange, isCompactMode = false,
  isGlobalTemplate = false,
  onCollapseSections, onExpandSections, allSectionsCollapsed = false, onReorder
-}: {section: Section;sectionIndex: number;onUpdate: (s: Section) => void;onDelete: () => void;onAddItem: () => void;onAddCategoryAtPosition: (pos: 'above' | 'below') => void;isPreviewMode: boolean;isEngagementMode: boolean;numberingFormat: NumberingFormat;applyingQuestionId?: string | null;selectedQuestions?: Set<string>;onSelectionChange?: (questionId: string, selected: boolean) => void;onNumberingFormatChange: (f: NumberingFormat) => void;isCompactMode?: boolean;isGlobalTemplate?: boolean;onCollapseSections?: () => void;onExpandSections?: () => void;allSectionsCollapsed?: boolean;onReorder: () => void;}) {
+}: {section: Section;sectionIndex: number;onUpdate: (s: Section) => void;onDelete: () => void;onAddItem: (count: number) => void;onAddCategoryAtPosition: (pos: 'above' | 'below') => void;isPreviewMode: boolean;isEngagementMode: boolean;numberingFormat: NumberingFormat;applyingQuestionId?: string | null;selectedQuestions?: Set<string>;onSelectionChange?: (questionId: string, selected: boolean) => void;onNumberingFormatChange: (f: NumberingFormat) => void;isCompactMode?: boolean;isGlobalTemplate?: boolean;onCollapseSections?: () => void;onExpandSections?: () => void;allSectionsCollapsed?: boolean;onReorder: () => void;}) {
  const [isEditingTitle, setIsEditingTitle] = useState(false);
  const [draftTitle, setDraftTitle] = useState(section.title);
- // Hide numbering / Hide titles are per-section settings kept on the section itself (absent = shown)
+ // Hide numbering / Hide titles / Hide header are per-section settings kept on the section itself (absent = shown)
  const showNumbering = !section.hideNumbering;
  const showTitles = !section.hideTitle;
+ const showHeader = !section.hideHeader;
+ // CR (Dec 14): the header stays visible in the template edit mode (it's needed to configure the section) and is
+ // hidden in preview and inside an engagement. Questions keep the section's numbering (8.1, 8.2) until Shilpi decides.
+ const headerHidden = !showHeader && (isPreviewMode || isEngagementMode);
+ // Structural actions: every section in the template builder; inside an engagement only sections added there
+ const canEditStructure = !isEngagementMode || !!section.isUserAdded;
+ // CR (Dec 14): deleting a question that has sub-questions asks first; deleting a sub-question directly does not
+ const [pendingDeleteIdx, setPendingDeleteIdx] = useState<number | null>(null);
+ // CR (Dec 14): add several questions at once — count field above Add Q/A, default 1
+ const [addCount, setAddCount] = useState('1');
  const [sectionMenuOpen, setSectionMenuOpenState] = useState(false);
  const { id: globalOpenId, set: setGlobalOpenId } = useContext(KebabOpenCtx);
  // The one place the section menu opens or closes. It also publishes/releases the shared open-kebab id, so every way the
@@ -1917,9 +1928,16 @@ export function DocumentSectionBlock({
  onUpdate({...section, questions: newQ });
  };
 
- const handleQuestionDelete = (idx: number) => {
+ const deleteQuestionAt = (idx: number) => {
  onUpdate({...section, questions: section.questions.filter((_, i) => i !== idx) });
  };
+
+ const handleQuestionDelete = (idx: number) => {
+ if (section.questions[idx]?.subQuestions?.length) { setPendingDeleteIdx(idx); return; }
+ deleteQuestionAt(idx);
+ };
+
+ const pendingSubCount = pendingDeleteIdx !== null ? section.questions[pendingDeleteIdx]?.subQuestions?.length ?? 0 : 0;
 
  const handleQuestionDuplicate = (idx: number) => {
  const q = section.questions[idx];
@@ -1951,22 +1969,17 @@ export function DocumentSectionBlock({
  onUpdate({...section, questions: items });
  };
 
- return (
+ // Section menu — edit mode only. CR (Dec 14): it sits outside the section box (left gutter), for every section,
+ // so it doesn't depend on the header being visible. Inside an engagement, a template section whose header is hidden
+ // has nothing to offer here (no collapse, no structural actions), so it gets no menu.
+ const hasMenu = !isPreviewMode && (!headerHidden || canEditStructure || !!(onCollapseSections && onExpandSections));
+ const sectionMenu = hasMenu &&
  <div
- id={`checklist-section-${section.id}`}
- data-section-id={section.id}
- ref={setNodeRef}
- style={{...style, borderColor: 'var(--dv-separator)', scrollMarginTop: '160px' }}
- className={`dv-section group/section relative rounded-[8px] border-[0.5px] transition-colors ${isGlobalTemplate ? '' : 'focus-within:border-primary'} ${isDragging ? 'z-10' : ''}`}>
-
- {/* Section header — grows with wrapped titles; py-[3px] + border keeps 1–2 line titles at exactly 48px */}
- <div data-kebab-zone={!isPreviewMode ? `s:${section.id}` : undefined} className="dv-section-header flex items-center gap-2 pl-[38px] pr-4 py-[3px] relative border-b" style={{ borderColor: 'var(--dv-separator)', minHeight: '48px' }}>
- {/* Section kebab — in the header's first cell, exactly where the view-mode collapse chevron sits (left-4). Edit mode only; fades in on header hover/focus or while its menu is open. */}
- {!isPreviewMode &&
- <div className={`absolute left-4 top-1/2 -translate-y-1/2 z-20 transition-opacity duration-100 ${
+ data-kebab-zone={`s:${section.id}`}
+ className={`absolute -left-6 top-0 h-12 w-6 flex items-center justify-center z-20 transition-opacity duration-100 ${
  !showSectionKebab ? 'opacity-0 pointer-events-none' :
- sectionMenuOpen || sectionKebabActive ? 'opacity-100 pointer-events-auto' :
- 'opacity-0 pointer-events-none'
+ sectionMenuOpen || sectionKebabActive ? 'opacity-100' :
+ 'opacity-0'
  }`}>
  <DropdownMenu open={sectionMenuOpen} onOpenChange={setSectionMenuOpen}>
  <DropdownMenuTrigger asChild>
@@ -1980,11 +1993,13 @@ export function DocumentSectionBlock({
  </button>
  </DropdownMenuTrigger>
  <DropdownMenuContent side="bottom" align="start" sideOffset={4} className="min-w-[200px] p-1">
- {/* This section / all sections */}
+ {/* This section / all sections — a section with a hidden header can't be collapsed, it has nothing to expand it from */}
+ {!headerHidden &&
  <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onUpdate({...section, isExpanded: !section.isExpanded }); setSectionMenuOpen(false); }}>
  {section.isExpanded ? <ChevronsDownUp className="h-4 w-4 mr-2 shrink-0" /> : <ChevronsUpDown className="h-4 w-4 mr-2 shrink-0" />}
  {section.isExpanded ? 'Collapse this section' : 'Expand this section'}
  </DropdownMenuItem>
+ }
  {onCollapseSections && onExpandSections && (
  <DropdownMenuItem onClick={(e) => { e.stopPropagation(); (allSectionsCollapsed ? onExpandSections : onCollapseSections)(); setSectionMenuOpen(false); }}>
  <Layers className="h-4 w-4 mr-2 shrink-0" />
@@ -1992,7 +2007,7 @@ export function DocumentSectionBlock({
  </DropdownMenuItem>
  )}
  {/* Structural editing: every section in the template builder; inside an engagement only sections added there (isUserAdded). Hidden (not disabled) on template sections inside an engagement */}
- {(!isEngagementMode || section.isUserAdded) && <>
+ {canEditStructure && <>
  <DropdownMenuSeparator />
  {/* Add / reorder */}
  <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onAddCategoryAtPosition('above'); setSectionMenuOpen(false); }}>
@@ -2005,7 +2020,23 @@ export function DocumentSectionBlock({
  <ArrowUpDown className="h-4 w-4 mr-2 shrink-0" />Reorder
  </DropdownMenuItem>
  <DropdownMenuSeparator />
- {/* Numbering format submenu — Hide numbering / Hide titles are per-section; inside an engagement the format options are read-only (the template sets the format) */}
+ {/* Header submenu — CR (Dec 14): title and header visibility split out of Numbering format */}
+ <DropdownMenuSub>
+ <DropdownMenuSubTrigger className="px-3 py-2 text-sm">
+ <Heading1 className="h-4 w-4 mr-2 shrink-0 text-muted-foreground" />Header
+ </DropdownMenuSubTrigger>
+ <DropdownMenuSubContent className="min-w-[200px] p-1">
+ <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onUpdate({...section, hideTitle: section.hideTitle ? undefined : true }); setSectionMenuOpen(false); }}>
+ {showTitles ? <EyeOff className="h-4 w-4 mr-2 shrink-0" /> : <Eye className="h-4 w-4 mr-2 shrink-0" />}
+ {showTitles ? 'Hide title' : 'Show title'}
+ </DropdownMenuItem>
+ <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onUpdate({...section, hideHeader: section.hideHeader ? undefined : true }); setSectionMenuOpen(false); }}>
+ {showHeader ? <EyeOff className="h-4 w-4 mr-2 shrink-0" /> : <Eye className="h-4 w-4 mr-2 shrink-0" />}
+ {showHeader ? 'Hide header' : 'Show header'}
+ </DropdownMenuItem>
+ </DropdownMenuSubContent>
+ </DropdownMenuSub>
+ {/* Numbering format submenu — Hide numbering is per-section; inside an engagement the format options are read-only (the template sets the format) */}
  <DropdownMenuSub>
  <DropdownMenuSubTrigger className="px-3 py-2 text-sm">
  <Hash className="h-4 w-4 mr-2 shrink-0 text-muted-foreground" />Numbering format
@@ -2014,10 +2045,6 @@ export function DocumentSectionBlock({
  <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onUpdate({...section, hideNumbering: section.hideNumbering ? undefined : true }); setSectionMenuOpen(false); }}>
  {showNumbering ? <EyeOff className="h-4 w-4 mr-2 shrink-0" /> : <Eye className="h-4 w-4 mr-2 shrink-0" />}
  {showNumbering ? 'Hide numbering' : 'Show numbering'}
- </DropdownMenuItem>
- <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onUpdate({...section, hideTitle: section.hideTitle ? undefined : true }); setSectionMenuOpen(false); }}>
- {showTitles ? <EyeOff className="h-4 w-4 mr-2 shrink-0" /> : <Eye className="h-4 w-4 mr-2 shrink-0" />}
- {showTitles ? 'Hide titles' : 'Show titles'}
  </DropdownMenuItem>
  {showNumbering && <>
  <DropdownMenuSeparator />
@@ -2062,8 +2089,23 @@ export function DocumentSectionBlock({
  </>}
  </DropdownMenuContent>
  </DropdownMenu>
- </div>
- }
+ </div>;
+
+ const addCountNum = Math.min(50, Math.max(1, parseInt(addCount, 10) || 1));
+
+ return (
+ <div
+ id={`checklist-section-${section.id}`}
+ data-section-id={section.id}
+ ref={setNodeRef}
+ style={{...style, borderColor: 'var(--dv-separator)', scrollMarginTop: '160px' }}
+ className={`dv-section group/section relative rounded-[8px] border-[0.5px] transition-colors ${isGlobalTemplate ? '' : 'focus-within:border-primary'} ${isDragging ? 'z-10' : ''}`}>
+
+ {sectionMenu}
+
+ {/* Section header — grows with wrapped titles; py-[3px] + border keeps 1–2 line titles at exactly 48px. Not rendered when hidden (preview / inside an engagement) */}
+ {!headerHidden &&
+ <div data-kebab-zone={!isPreviewMode ? `s:${section.id}` : undefined} className="dv-section-header flex items-center gap-2 pl-[38px] pr-4 py-[3px] relative border-b" style={{ borderColor: 'var(--dv-separator)', minHeight: '48px' }}>
 
  {/* Section number + separator + Title — aligned with question text */}
  {showNumbering && !(isEngagementMode && section.formLayout) && <>
@@ -2073,7 +2115,7 @@ export function DocumentSectionBlock({
  <div className="shrink-0 w-px self-stretch mx-0 pointer-events-none" style={{ backgroundColor: 'var(--dv-separator)' }} />
  </>}
 
- {/* Title — "Hide titles" only makes the text invisible, so the number, kebab and 48px header geometry never shift */}
+ {/* Title — "Hide title" only makes the text invisible, so the number, kebab and 48px header geometry never shift */}
  {isEditingTitle && showTitles && !isPreviewMode ?
  <Input
  value={draftTitle}
@@ -2098,6 +2140,13 @@ export function DocumentSectionBlock({
  </h3>
  }
 
+ {/* Hidden-header marker — edit mode only, so the builder can see the header won't show in preview or the engagement */}
+ {!showHeader &&
+ <span className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
+ <EyeOff className="h-3 w-3" />Header hidden in preview
+ </span>
+ }
+
  {/* Section info */}
  <div className="dv-section-meta flex items-center gap-2 mr-8">
  {section.formLayout && !isEngagementMode &&
@@ -2107,9 +2156,10 @@ export function DocumentSectionBlock({
  }
  </div>
  </div>
+ }
 
- {/* Content: either FormLayout or Questions */}
- {section.isExpanded &&
+ {/* Content: either FormLayout or Questions — a section with a hidden header is always open (nothing to expand it from) */}
+ {(section.isExpanded || headerHidden) &&
  <>
  {section.formLayout ?
  <FormLayoutEditor
@@ -2189,10 +2239,26 @@ export function DocumentSectionBlock({
  </PopoverTrigger>
  <PopoverContent align="center" sideOffset={8} className="w-auto p-3 bg-popover border-border shadow-xl">
  <div className="flex flex-col gap-2">
+ {/* CR (Dec 14): how many questions to add — default 1, set back to 1 after adding */}
+ <div className="flex items-center justify-between gap-2 px-1">
+ <label htmlFor={`add-count-${section.id}`} className="text-xs font-medium text-muted-foreground">Number of questions</label>
+ <Input
+ id={`add-count-${section.id}`}
+ type="number"
+ inputMode="numeric"
+ min={1}
+ max={50}
+ value={addCount}
+ onChange={(e) => setAddCount(e.target.value.replace(/[^0-9]/g, ''))}
+ onBlur={() => setAddCount(String(addCountNum))}
+ onKeyDown={(e) => { if (e.key === 'Enter') { onAddItem(addCountNum); setAddCount('1'); } }}
+ className="h-8 w-16 text-sm text-center"
+ aria-label="Number of questions to add" />
+ </div>
  {/* Add Q/A option */}
  <button
  type="button"
- onClick={onAddItem}
+ onClick={() => { onAddItem(addCountNum); setAddCount('1'); }}
  className="gap-2 px-3 py-2 text-sm text-muted-foreground hover:text-primary hover:bg-primary/5 transition-colors flex items-center justify-center rounded-sm border-solid border border-border-lighter">
 
  <Plus className="h-4 w-4" />
@@ -2242,6 +2308,14 @@ export function DocumentSectionBlock({
  }
  </>
  }
+
+ {/* CR (Dec 14): reuses the Delete Checklist dialog; copy is a draft until Kaushal sends the final text */}
+ <DeleteChecklistDialog
+ open={pendingDeleteIdx !== null}
+ onOpenChange={(open) => { if (!open) setPendingDeleteIdx(null); }}
+ onConfirm={() => { if (pendingDeleteIdx !== null) deleteQuestionAt(pendingDeleteIdx); setPendingDeleteIdx(null); }}
+ title="Delete Question"
+ description={`This question has ${pendingSubCount} sub-question${pendingSubCount === 1 ? '' : 's'}. Deleting it will also delete ${pendingSubCount === 1 ? 'its sub-question' : 'all its sub-questions'}. This action cannot be undone.`} />
  </div>);
 
 }
@@ -2347,15 +2421,16 @@ export function DocumentView({
  onUpdate({...checklist, sections: checklist.sections.filter((_, i) => i !== idx) });
  };
 
- const handleAddItem = (sectionIdx: number) => {
- const newQ: Question = {
- id: `q-${Date.now()}`, text: '', answerType: 'long-answer', required: false,
+ const handleAddItem = (sectionIdx: number, count = 1) => {
+ const stamp = Date.now();
+ const newQs: Question[] = Array.from({ length: Math.max(1, count) }, (_, i) => ({
+ id: `q-${stamp}-${i}`, text: '', answerType: 'long-answer', required: false,
  isUserAdded: isEngagementMode ? true : undefined
- };
+ }));
  const newSections = [...checklist.sections];
  newSections[sectionIdx] = {
 ...newSections[sectionIdx],
- questions: [...newSections[sectionIdx].questions, newQ]
+ questions: [...newSections[sectionIdx].questions, ...newQs]
  };
  onUpdate({...checklist, sections: newSections });
  };
@@ -2564,7 +2639,7 @@ export function DocumentView({
  sectionIndex={idx}
  onUpdate={(s) => handleSectionUpdate(idx, s)}
  onDelete={() => handleSectionDelete(idx)}
- onAddItem={() => handleAddItem(idx)}
+ onAddItem={(count) => handleAddItem(idx, count)}
  onAddCategoryAtPosition={(pos) => handleAddCategoryAtPosition(idx, pos)}
  isPreviewMode={isPreviewMode}
  isEngagementMode={isEngagementMode}

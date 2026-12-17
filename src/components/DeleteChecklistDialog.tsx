@@ -12,9 +12,16 @@ interface DeleteChecklistDialogProps {
  open: boolean;
  onOpenChange: (open: boolean) => void;
  onConfirm: () => void;
+ /** Reuse the same dialog for other deletes (e.g. a question with sub-questions); defaults keep the checklist copy */
+ title?: string;
+ description?: string;
 }
 
-export function DeleteChecklistDialog({ open, onOpenChange, onConfirm }: DeleteChecklistDialogProps) {
+export function DeleteChecklistDialog({
+ open, onOpenChange, onConfirm,
+ title = 'Delete Template',
+ description = 'Are you sure you want to delete checklist from a section? This action cannot be undone.',
+}: DeleteChecklistDialogProps) {
  return (
  <Dialog open={open} onOpenChange={onOpenChange}>
  <DialogContent className="sm:max-w-[400px] bg-white border shadow-xl rounded-2xl p-6">
@@ -26,10 +33,10 @@ export function DeleteChecklistDialog({ open, onOpenChange, onConfirm }: DeleteC
 
  <DialogHeader className="space-y-2">
  <DialogTitle className="text-lg font-semibold text-foreground">
- Delete Template
+ {title}
  </DialogTitle>
  <p className="text-sm text-muted-foreground">
- Are you sure you want to delete checklist from a section? This action cannot be undone.
+ {description}
  </p>
  </DialogHeader>
 

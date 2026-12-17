@@ -80,6 +80,7 @@ export interface Section {
  isUserAdded?: boolean; // Track if section was added by user in engagement mode (absent = template section)
  hideNumbering?: boolean; // Per-section: hide this section's header number and its rows' numbers (absent = shown)
  hideTitle?: boolean; // Per-section: hide this section's title text (absent = shown)
+ hideHeader?: boolean; // Per-section: hide the whole header bar in preview and inside an engagement; still shown in the template edit mode (absent = shown)
 }
 
 /** Optional column-header / select-option overrides for WorksheetView */

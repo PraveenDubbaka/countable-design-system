@@ -1678,13 +1678,13 @@ export default function EngagementDetail() {
  const existingIds = new Set(savedChecklists.map((c: any) => c?.id));
  const missing = defaults.filter(d => !existingIds.has(d.id));
  // A stored copy counts as user-edited (and is kept) when it has an answered row, a row added in the engagement, a section
- // added in the engagement, a per-section Hide numbering / Hide titles flag, or (a letter) its edited text was saved: letterEdited,
+ // added in the engagement, a per-section Hide numbering / Hide title / Hide header flag, or (a letter) its edited text was saved: letterEdited,
  // set by the letter's Save when the text changed. Rows are checked at every depth, so an answer in a sub-row and a sub-item
  // added in the engagement both count. A missing or malformed copy has none of these.
  const rowIsEdited = (q: any): boolean =>
  !!q?.isUserAdded || !!(q?.answer && q.answer !== '') || (Array.isArray(q?.subQuestions) && q.subQuestions.some(rowIsEdited));
  const hasUserEdits = (c: any): boolean => Array.isArray(c?.data?.sections) && (!!c.data.letterEdited || c.data.sections.some((s: any) =>
- !!s?.isUserAdded || !!s?.hideNumbering || !!s?.hideTitle || (Array.isArray(s?.questions) && s.questions.some(rowIsEdited))
+ !!s?.isUserAdded || !!s?.hideNumbering || !!s?.hideTitle || !!s?.hideHeader || (Array.isArray(s?.questions) && s.questions.some(rowIsEdited))
  ));
  const refreshed = savedChecklists
 .filter((c: any) => !LEGACY_COMPILATION_CHECKLIST_IDS.has(c?.id))
