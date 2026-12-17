@@ -1656,7 +1656,7 @@ function LetterheadContent() {
 
  // Step 2 · after upload: file, name and width here; the image itself is edited in the preview.
  const detailsCard = draft && (
-  <div className="mt-6 rounded-xl border-2 border-primary bg-card p-5 flex flex-col gap-4">
+  <div className="mt-6 rounded-xl border-2 border-primary bg-card p-5 flex flex-col gap-5">
    <span className="text-base font-semibold">Add {labelCap}</span>
    <div className="flex items-center gap-3 rounded-lg border border-border px-3 py-2">
     <img src={draft.imageSrc} alt="" className="h-10 w-16 object-contain bg-white rounded border border-border" />
@@ -1667,34 +1667,26 @@ function LetterheadContent() {
     <Button variant="outline" size="sm" onClick={() => uploadRef.current?.click()}>Replace</Button>
     {uploadInput}
    </div>
-   <div className="space-y-1.5">
+   <div className="space-y-2">
     <Label htmlFor="lh-draft-name">{labelCap} name <span className="text-destructive">*</span></Label>
     <Input id="lh-draft-name" value={draft.name} placeholder={`e.g. Firm ${tab}`} onChange={e => setDraft({ ...draft, name: e.target.value })} />
    </div>
-   <div className="space-y-1.5">
+   <div className="space-y-2">
     <Label>Width</Label>
-    <div role="radiogroup" aria-label={`${labelCap} width`} className="inline-flex gap-1 p-1 rounded-lg bg-muted">
-     {([["stretch", "Stretch to fit"], ["edge", "Edge to edge"]] as const).map(([id, label]) => {
-      const on = id === "edge" ? !!draft.edgeToEdge : !draft.edgeToEdge;
-      return (
-       <button
-        key={id}
-        type="button"
-        role="radio"
-        aria-checked={on}
-        onClick={() => setDraft({ ...draft, edgeToEdge: id === "edge", stretchToFit: true, width: undefined })}
-        className={cn("h-8 px-3 rounded-md text-sm font-medium", on ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}
-       >
-        {label}
-       </button>
-      );
-     })}
-    </div>
+    <Tabs
+     value={draft.edgeToEdge ? "edge" : "stretch"}
+     onValueChange={v => setDraft({ ...draft, edgeToEdge: v === "edge", stretchToFit: true, width: undefined })}
+    >
+     <TabsList aria-label={`${labelCap} width`}>
+      <TabsTrigger value="stretch">Stretch to fit</TabsTrigger>
+      <TabsTrigger value="edge">Edge to edge</TabsTrigger>
+     </TabsList>
+    </Tabs>
    </div>
-   <p className="text-sm text-muted-foreground">
+   <p className="text-sm text-muted-foreground leading-relaxed">
     Edit the {tab} in the preview: drag the sides or corners to resize (Shift keeps proportions), drag the {tab === "header" ? "bottom" : "top"} edge for height (max {tab === "header" ? 200 : 90} px). The toolbar on the image crops, replaces, aligns and adds a border.
    </p>
-   <div className="flex justify-end gap-2">
+   <div className="flex justify-end gap-2 pt-1">
     <Button variant="outline" onClick={closeAdd}>Cancel</Button>
     <Button onClick={saveDraft}>Save</Button>
    </div>

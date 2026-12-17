@@ -22,6 +22,7 @@ import {
  type LetterEditorTool,
 } from "@/components/letter/LetterEditorPanel";
 import { normalizeLetterMargin, type LetterMargin } from "@/lib/letterMargins";
+import { normalizeDocLetterhead, pickItem, readFirmLetterheads, type DocLetterhead } from "@/lib/letterheadDoc";
 import { createLetterTemplate, type LetterTemplateSection } from "@/lib/letterTemplate";
 import { addSpacesAround, letterFieldChipHtml } from "@/lib/letterNameElements";
 import { AuditMaterialityWorksheet } from "@/components/AuditMaterialityWorksheet";
@@ -1105,6 +1106,9 @@ export default function EngagementDetail() {
  // Letter edit panel (Elements / Sections / Layout) and its unsaved-changes flow
  const [letterMargin, setLetterMargin] = useState<LetterMargin>("default");
  const [letterMarginPreview, setLetterMarginPreview] = useState<LetterMargin>("default");
+ // This letter's header and footer (Layout tab); saved and cancelled with the margin
+ const [letterhead, setLetterhead] = useState<DocLetterhead>(() => normalizeDocLetterhead(null));
+ const [letterheadPreview, setLetterheadPreview] = useState<DocLetterhead>(() => normalizeDocLetterhead(null));
  const [letterTool, setLetterTool] = useState<LetterEditorTool>("elements");
  const [letterPanelSectionsState, setLetterPanelSectionsState] = useState<LetterTemplateSection[]>(
  () => createLetterTemplate().sections,
@@ -1162,6 +1166,7 @@ export default function EngagementDetail() {
  const [confirmCancelLetter, setConfirmCancelLetter] = useState(false);
  const isLetterDirty = () => {
  if (letterMarginPreview !== letterMargin || letterSectionsTouchedRef.current) return true;
+ if (JSON.stringify(letterheadPreview) !== JSON.stringify(letterhead)) return true;
  const editor = letterEditorWrapRef.current?.querySelector<HTMLElement>('[contenteditable="true"]');
  return !!editor && letterSnapshotRef.current !== null && editor.innerHTML !== letterSnapshotRef.current;
  };
@@ -1179,6 +1184,7 @@ export default function EngagementDetail() {
  };
  const cancelLetterEditing = () => {
  setLetterMarginPreview(letterMargin);
+ setLetterheadPreview(letterhead);
  setLetterPanelSectionsState(createLetterTemplate().sections);
  letterSectionsTouchedRef.current = false;
  setIsLetterEditing(false);
@@ -1195,6 +1201,10 @@ export default function EngagementDetail() {
  if (checklistKey)
  writeJsonToLocalStorage(`letter-margin-${checklistKey}`, { margin: letterMarginPreview, marginVersion: 2 });
  setLetterMargin(letterMarginPreview);
+ }
+ if (JSON.stringify(letterheadPreview) !== JSON.stringify(letterhead)) {
+ if (checklistKey) writeJsonToLocalStorage(`letter-letterhead-${checklistKey}`, letterheadPreview);
+ setLetterhead(letterheadPreview);
  }
  setIsLetterEditing(false);
  };
@@ -1216,6 +1226,13 @@ export default function EngagementDetail() {
  : normalizeLetterMargin(stored, stored !== null);
  setLetterMargin(saved);
  setLetterMarginPreview(saved);
+ // Header and footer: a new letter uses the firm's default header, edge to edge if that header was set so in Settings
+ const storedLh = readJsonFromLocalStorage<unknown>(`letter-letterhead-${checklistKey}`, null);
+ const lh = storedLh
+ ? normalizeDocLetterhead(storedLh)
+ : { ...normalizeDocLetterhead(null), edgeToEdge: !!pickItem(readFirmLetterheads().headers, null)?.edgeToEdge };
+ setLetterhead(lh);
+ setLetterheadPreview(lh);
  }, [checklistKey]);
  const letterPageRef = useRef<LetterSectionPageHandle>(null);
  // `${engagementId}-${checklistKey}` of the custom checklist section whose checklist is currently in state (null otherwise)
@@ -3460,6 +3477,7 @@ export default function EngagementDetail() {
  legalName={clientName !== "Unknown Client" ? clientName : undefined}
  entityLines={clientName !== "Unknown Client" ? entityLinesFor(clientName, engagementId) : undefined}
  margin={letterMarginPreview}
+ letterhead={letterheadPreview}
  />
  ) : (
  <DocumentView
@@ -3509,6 +3527,8 @@ export default function EngagementDetail() {
  selectedSection={selectedLetterSection}
  margin={letterMarginPreview}
  onMarginChange={setLetterMarginPreview}
+ letterhead={letterheadPreview}
+ onLetterheadChange={setLetterheadPreview}
  elementsHint="Click an element to add it where your cursor is in the letter."
  onInsertField={(field) => insertLetterHtml(letterFieldChipHtml(field), false, true)}
  onAddSection={(name) => {
