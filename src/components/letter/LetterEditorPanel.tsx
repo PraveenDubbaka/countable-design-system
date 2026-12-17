@@ -10,6 +10,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { SHOW_ON_LABELS, pickItem, readFirmLetterheads, type DocLetterhead, type LetterheadShowOn } from "@/lib/letterheadDoc";
 import { letterPanelSectionName, letterPanelSections } from "@/lib/letterPanelCatalog";
 import { cn } from "@/lib/utils";
 import { LETTER_MARGIN_LABELS } from "@/lib/letterMargins";
@@ -50,6 +52,9 @@ interface LetterEditorPanelProps {
   onToggleSection: (section: LetterTemplateSection, enabled: boolean) => void;
   onMarginChange: (margin: TemplateMargin) => void;
   elementsHint?: string;
+  /** This letter's header and footer choice. Without it the Layout tab shows the page margin only. */
+  letterhead?: DocLetterhead;
+  onLetterheadChange?: (letterhead: DocLetterhead) => void;
 }
 
 export function LetterEditorPanel({
@@ -64,7 +69,10 @@ export function LetterEditorPanel({
   onToggleSection,
   onMarginChange,
   elementsHint = "Click an element to add it to the selected section.",
+  letterhead,
+  onLetterheadChange,
 }: LetterEditorPanelProps) {
+  const [firmLetterheads] = useState(readFirmLetterheads);
   const [width] = useState(() => (window.innerWidth >= 1280 ? 520 : 408));
   const [addSectionOpen, setAddSectionOpen] = useState(false);
 
@@ -165,6 +173,9 @@ export function LetterEditorPanel({
           Sets the left and right margin. Applies to this letter on screen, in exports and in the copy shared with the
           client.
         </p>
+        {letterhead && onLetterheadChange && (
+          <LetterheadSettings value={letterhead} onChange={onLetterheadChange} firm={firmLetterheads} />
+        )}
       </div>
     );
   }
@@ -456,5 +467,68 @@ function AddSectionDialog({
         </div>
       </form>
     </LetterModal>
+  );
+}
+
+const selectTriggerClass =
+  "h-9 w-full rounded-[10px] border-[hsl(var(--border))] bg-background px-3 text-[13px] text-foreground";
+
+/** Header and footer for this letter: which one, where it shows, and edge to edge. Sizing stays in Settings. */
+function LetterheadSettings({
+  value,
+  onChange,
+  firm,
+}: {
+  value: DocLetterhead;
+  onChange: (next: DocLetterhead) => void;
+  firm: ReturnType<typeof readFirmLetterheads>;
+}) {
+  const header = pickItem(firm.headers, value.headerId);
+  const footer = pickItem(firm.footers, value.footerId);
+  const showOn = (id: string, label: string, v: LetterheadShowOn, set: (v: LetterheadShowOn) => void) => (
+    <div className="space-y-1.5">
+      <Label htmlFor={id} className="text-[12.5px] font-medium text-foreground">{label}</Label>
+      <Select value={v} onValueChange={x => set(x as LetterheadShowOn)}>
+        <SelectTrigger id={id} className={selectTriggerClass}><SelectValue /></SelectTrigger>
+        <SelectContent>
+          {(Object.keys(SHOW_ON_LABELS) as LetterheadShowOn[]).map(k => (
+            <SelectItem key={k} value={k}>{SHOW_ON_LABELS[k]}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+  return (
+    <div className="space-y-3 pt-4 mt-1 border-t border-border">
+      <PanelHeading>HEADER &amp; FOOTER</PanelHeading>
+      <p className="text-xs text-foreground">Choose the header and footer for this letter. Add or resize them in Settings → Letterhead &amp; Signature.</p>
+      <div className="space-y-1.5">
+        <Label htmlFor="letter-header" className="text-[12.5px] font-medium text-foreground">Header</Label>
+        <Select value={header?.id ?? ""} onValueChange={id => onChange({ ...value, headerId: id })} disabled={firm.headers.length === 0}>
+          <SelectTrigger id="letter-header" className={selectTriggerClass}><SelectValue placeholder="No headers in Settings" /></SelectTrigger>
+          <SelectContent>
+            {firm.headers.map(h => <SelectItem key={h.id} value={h.id}>{h.name}{h.isDefault ? " (default)" : ""}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
+      {showOn("letter-show-header", "Show header on", value.showHeader, v => onChange({ ...value, showHeader: v }))}
+      <div className="space-y-1.5">
+        <Label htmlFor="letter-footer" className="text-[12.5px] font-medium text-foreground">Footer</Label>
+        <Select value={footer?.id ?? ""} onValueChange={id => onChange({ ...value, footerId: id })} disabled={firm.footers.length === 0}>
+          <SelectTrigger id="letter-footer" className={selectTriggerClass}><SelectValue placeholder="No footers in Settings" /></SelectTrigger>
+          <SelectContent>
+            {firm.footers.map(f => <SelectItem key={f.id} value={f.id}>{f.name}{f.isDefault ? " (default)" : ""}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
+      {showOn("letter-show-footer", "Show footer on", value.showFooter, v => onChange({ ...value, showFooter: v }))}
+      <div className="flex items-start justify-between gap-4 pt-1">
+        <div className="space-y-0.5">
+          <Label htmlFor="letter-edge" className="text-[12.5px] font-medium text-foreground">Edge to edge</Label>
+          <p className="text-xs text-muted-foreground">Header and footer run the full page width, past the margins.</p>
+        </div>
+        <Switch id="letter-edge" checked={value.edgeToEdge} onCheckedChange={on => onChange({ ...value, edgeToEdge: on })} />
+      </div>
+    </div>
   );
 }

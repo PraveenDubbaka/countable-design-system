@@ -9,6 +9,8 @@ import receivedStamp from "@/assets/letter-received-stamp.png";
 import { LETTER_MARGIN_PX, type LetterMargin } from "@/lib/letterMargins";
 import { entityLinesFor, formatEntityName, resolveEntityName } from "@/lib/entityName";
 import { resolveLetterNameElements, type LetterNames } from "@/lib/letterNameElements";
+import { PlacedStatic, DEMO_HEADER_SRC, DEMO_FOOTER_SRC } from "@/components/letterhead/LetterheadPreview";
+import { pickItem, readFirmLetterheads, type DocLetterhead } from "@/lib/letterheadDoc";
 
 interface LetterViewProps {
  checklist: Checklist;
@@ -33,6 +35,8 @@ interface LetterViewProps {
  entityLines?: { line1: string; line2?: string };
  /** Left/right page margin, applied while editing: default (1in), narrow (0.5in) or wide (1.5in). View mode keeps its own padding. */
  margin?: LetterMargin;
+ /** This letter's header and footer (set in the edit panel's Layout tab). Without it a letter shows the firm logo, as before. */
+ letterhead?: DocLetterhead;
 }
 
 /**
@@ -43,7 +47,7 @@ interface LetterViewProps {
  * (existing schema, no migration needed). Edit mode toggles a
  * contentEditable surface; Save persists the new HTML back to the checklist.
  */
-export function LetterView({ checklist, onUpdate, variant = "letter", isEditing: isEditingProp, onEditStart, onSaveEdits, onCancelEdits, saveRef, clientName, legalName, entityLines, margin }: LetterViewProps) {
+export function LetterView({ checklist, onUpdate, variant = "letter", isEditing: isEditingProp, onEditStart, onSaveEdits, onCancelEdits, saveRef, clientName, legalName, entityLines, margin, letterhead }: LetterViewProps) {
  const isReport = variant === "report";
  const [showAddDialog, setShowAddDialog] = useState(false);
  const [isEditingLocal, setIsEditingLocal] = useState(false);
@@ -113,6 +117,8 @@ export function LetterView({ checklist, onUpdate, variant = "letter", isEditing:
  <div className="px-12 py-10 flex items-center justify-center border-b border-border/60 min-h-[100px]">
  <span className="text-sm text-muted-foreground/50 select-none">Header goes here</span>
  </div>
+ ) : letterhead ? (
+ <LetterheadBand which="header" letterhead={letterhead} />
  ) : (
  <div className="pt-12 pb-6 flex flex-col items-center">
  <FirmLogoSVG />
@@ -188,7 +194,9 @@ export function LetterView({ checklist, onUpdate, variant = "letter", isEditing:
  <span className="text-sm text-muted-foreground/50 select-none">Footer goes here</span>
  </div>
  ) : (
- !isEditing && (
+ <>
+ {letterhead && <LetterheadBand which="footer" letterhead={letterhead} />}
+ {!isEditing && (
  <img
  src={receivedStamp}
  alt=""
@@ -196,9 +204,10 @@ export function LetterView({ checklist, onUpdate, variant = "letter", isEditing:
  width={160}
  height={80}
  loading="lazy"
- className="absolute bottom-6 right-6 h-16 w-auto opacity-90 dark:opacity-50 dark:[mix-blend-mode:screen] pointer-events-none select-none"
+ className={`absolute ${letterhead && letterhead.showFooter !== "none" ? "bottom-32" : "bottom-6"} right-6 h-16 w-auto opacity-90 dark:opacity-50 dark:[mix-blend-mode:screen] pointer-events-none select-none`}
  />
- )
+ )}
+ </>
  )}
  </div>
  </div>
@@ -247,6 +256,29 @@ function FieldChip({
  ? "border-emerald-500/60 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400 bg-emerald-50/40 dark:bg-emerald-900/20"
  : "border-primary/40 text-primary bg-primary/5";
  return <span className={`${base} ${styles}`}>{children}</span>;
+}
+
+/** The letter's chosen header or footer from Settings, as it prints. Edge to edge drops the side (and outer) padding. */
+function LetterheadBand({ which, letterhead }: { which: "header" | "footer"; letterhead: DocLetterhead }) {
+ const [firm] = useState(readFirmLetterheads);
+ const isHeader = which === "header";
+ const item = isHeader ? pickItem(firm.headers, letterhead.headerId) : pickItem(firm.footers, letterhead.footerId);
+ const show = isHeader ? letterhead.showHeader : letterhead.showFooter;
+ if (!item || show === "none") return isHeader ? <div className="pt-12" /> : null;
+ const edge = letterhead.edgeToEdge;
+ return (
+ <div
+ data-letterhead={which}
+ className={edge ? (isHeader ? "pb-6" : "pt-6") : isHeader ? "px-12 pt-10 pb-6" : "px-12 pt-6 pb-10"}
+ >
+ <PlacedStatic
+ block={edge ? { ...item, stretchToFit: true } : item}
+ defaultWidth={65}
+ label={item.name}
+ fallbackSrc={isHeader ? DEMO_HEADER_SRC : DEMO_FOOTER_SRC}
+ />
+ </div>
+ );
 }
 
 function FirmLogoSVG() {
