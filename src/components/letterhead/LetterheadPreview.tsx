@@ -16,6 +16,8 @@ export interface PlacedBlock {
   height?: number;
   alignment?: LhAlign;
   stretchToFit?: boolean;
+  /** Header or footer runs the full page width, past the margins. */
+  edgeToEdge?: boolean;
   border?: LhBorder;
   crop?: LhCrop;
   /** Uploaded with Change image; without one the item shows its demo artwork. */
@@ -48,10 +50,13 @@ export function demoSignatureSrc(name: string): string {
   return svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="90" viewBox="0 0 320 90"><text x="10" y="60" font-family="Georgia,'Times New Roman',serif" font-style="italic" font-size="44" fill="#1a1a4e" transform="skewX(-6)">${safe}</text></svg>`);
 }
 
-/** Reads an uploaded image as a data URL (SVG, PNG or JPG, under 5 MB). */
-function readImage(file: File): Promise<string> {
+/** File types the letterhead upload takes: prod's JPG, PNG and GIF, plus SVG (Counting Cloud, Dec 15). */
+export const LH_IMAGE_ACCEPT = "image/svg+xml,image/png,image/jpeg,image/gif";
+
+/** Reads an uploaded image as a data URL (SVG, PNG, JPG or GIF, under 5 MB). */
+export function readImage(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
-    if (!["image/svg+xml", "image/png", "image/jpeg"].includes(file.type)) return reject(new Error("Upload an SVG, PNG or JPG."));
+    if (!["image/svg+xml", "image/png", "image/jpeg", "image/gif"].includes(file.type)) return reject(new Error("Upload a JPG, PNG, GIF or SVG."));
     if (file.size > 5 * 1024 * 1024) return reject(new Error("The image must be under 5 MB."));
     const r = new FileReader();
     r.onload = () => resolve(String(r.result));
@@ -349,7 +354,7 @@ export function ResizableBlock({ block, defaultWidth, maxHeight, label, fallback
           </div>
         )}
       </div>
-      <input ref={fileRef} type="file" accept="image/svg+xml,image/png,image/jpeg" className="hidden" onChange={e => { replace(e.target.files?.[0]); e.target.value = ""; }} />
+      <input ref={fileRef} type="file" accept={LH_IMAGE_ACCEPT} className="hidden" onChange={e => { replace(e.target.files?.[0]); e.target.value = ""; }} />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useState, useEffect, type ReactNode } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 import { ArrowLeft, X, Zap, Bell, Shield, ChevronDown, ChevronUp, Sparkles, CheckSquare, Database, CircleHelp, MessageSquare, FileOutput, RotateCcw, Check, Info, Clock, Pencil, Trash2, Plus, Upload, Building2, Search, AlignLeft, AlignCenter, AlignRight, CircleUser, Signature, ShieldCheck, PanelLeft, Layers, UserMinus, UserPlus, UserCog, GripVertical, Lock, Eye, EyeOff } from "lucide-react";
 import { getEnabled, setEnabled, subscribeEnabled } from "@/lib/timeTrackerStore";
 import { toast } from "sonner";
@@ -22,7 +22,7 @@ import { useEngagements } from "@/store/EngagementsContext";
 import { getEngagementMeta, setEngagementMeta } from "@/store/engagementsStore";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
-import { PlacedStatic, ResizableBlock, DEMO_HEADER_SRC, DEMO_FOOTER_SRC, demoSignatureSrc, type PlacedBlock } from "@/components/letterhead/LetterheadPreview";
+import { PlacedStatic, ResizableBlock, DEMO_HEADER_SRC, DEMO_FOOTER_SRC, demoSignatureSrc, readImage, LH_IMAGE_ACCEPT, type PlacedBlock } from "@/components/letterhead/LetterheadPreview";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useRoles, addRole, updateRole, moveRole, isRoleNameTaken, isRoleHidden, isLockedRole, getRecommendedRoles, ENGAGEMENT_TYPES, SIGNOFF_LEVELS, type EngagementType, type Role, type SignoffLevel } from "@/lib/rolesStore";
 import { canManageFirmSettings, USER_PERMS_KEY } from "@/lib/permissions";
@@ -1557,16 +1557,22 @@ function LetterheadContent() {
 
  // Clicking a header, footer or signature opens the letter preview on the right (as in prod), with that item highlighted to resize, crop and change.
  const [selectedId, setSelectedId] = useState<string | null>(null);
- useEffect(() => { setSelectedId(null); }, [tab, activeFirmId]);
+ // "+ Add Header/Footer" opens the prod upload card; after upload the card turns into the details form and the header is edited in the preview on the right.
+ const [adding, setAdding] = useState(false);
+ const [draft, setDraft] = useState<(LetterheadItem & { fileName: string; fileType: string }) | null>(null);
+ const [dragOver, setDragOver] = useState(false);
+ const uploadRef = useRef<HTMLInputElement>(null);
+ const closeAdd = () => { setAdding(false); setDraft(null); setDragOver(false); };
+ useEffect(() => { setSelectedId(null); closeAdd(); }, [tab, activeFirmId]);
  const patchHeader = (id: string, patch: PlacedBlock) => save({ ...data, headers: data.headers.map(h => (h.id === id ? { ...h, ...patch } : h)) });
  const patchFooter = (id: string, patch: PlacedBlock) => save({ ...data, footers: data.footers.map(f => (f.id === id ? { ...f, ...patch } : f)) });
  const patchSig = (id: string, patch: PlacedBlock) => save({ ...data, signatures: data.signatures.map(x => (x.id === id ? { ...x, ...patch } : x)) });
 
  const addItem = () => {
-  if (tab === "header") {
-   save({ ...data, headers: [...data.headers, { id: `h${Date.now()}`, name: "New Header", isDefault: false, alignment: "left", stretchToFit: false }] });
-  } else if (tab === "footer") {
-   save({ ...data, footers: [...data.footers, { id: `f${Date.now()}`, name: "New Footer", isDefault: false, alignment: "left", stretchToFit: false }] });
+  if (tab === "header" || tab === "footer") {
+   setSelectedId(null);
+   setDraft(null);
+   setAdding(true);
   } else {
    save({ ...data, signatures: [...data.signatures, { id: `s${Date.now()}`, name: "New Signature", isDefault: false }] });
   }
@@ -1577,7 +1583,123 @@ function LetterheadContent() {
  const filteredFooters = data.footers.filter(f => f.name.toLowerCase().includes(q));
  const filteredSigs    = data.signatures.filter(s => s.name.toLowerCase().includes(q));
  const labelCap = tab.charAt(0).toUpperCase() + tab.slice(1);
- const preview = selectedId !== null;
+ const preview = selectedId !== null || draft !== null;
+
+ const onUpload = async (file?: File) => {
+  setDragOver(false);
+  if (!file) return;
+  try {
+   const src = await readImage(file);
+   const ext = (file.name.split(".").pop() ?? "").toUpperCase();
+   setDraft(d => ({
+    id: d?.id ?? `${tab === "header" ? "h" : "f"}${Date.now()}`,
+    name: d?.name ?? "",
+    isDefault: false,
+    alignment: d?.alignment ?? "left",
+    stretchToFit: d?.stretchToFit ?? true,
+    edgeToEdge: d?.edgeToEdge ?? false,
+    imageSrc: src,
+    fileName: file.name,
+    fileType: ext === "SVG" ? "SVG · sharp at any size" : ext,
+   }));
+  } catch (e) {
+   toast.error(e instanceof Error ? e.message : "Couldn't read the image.");
+  }
+ };
+
+ const saveDraft = () => {
+  if (!draft) return;
+  const name = draft.name.trim();
+  if (!name) { toast.error(`Enter a ${tab} name.`); return; }
+  const { fileName: _f, fileType: _t, ...item } = draft;
+  const key = tab === "header" ? "headers" : "footers";
+  save({ ...data, [key]: [...data[key], { ...item, name }] });
+  closeAdd();
+  setSelectedId(item.id);
+  toast.success(`${labelCap} added`);
+ };
+
+ const uploadInput = (
+  <input ref={uploadRef} type="file" accept={LH_IMAGE_ACCEPT} className="hidden" onChange={e => { onUpload(e.target.files?.[0]); e.target.value = ""; }} />
+ );
+
+ // Step 1 · the Add Header / Add Footer card as in prod: upload area, guidance, Cancel.
+ const uploadCard = (
+  <div className="mt-6 rounded-xl border border-border bg-card p-5 flex flex-col gap-5">
+   <span className="text-base font-semibold">Add {labelCap}</span>
+   <button
+    type="button"
+    onClick={() => uploadRef.current?.click()}
+    onDragOver={e => { e.preventDefault(); setDragOver(true); }}
+    onDragLeave={() => setDragOver(false)}
+    onDrop={e => { e.preventDefault(); onUpload(e.dataTransfer.files?.[0]); }}
+    className={cn("w-full rounded-lg border border-dashed py-8 flex flex-col items-center gap-2 transition-colors", dragOver ? "border-primary bg-primary/5" : "border-border hover:bg-muted/40")}
+   >
+    <span className="w-10 h-10 rounded-full bg-muted flex items-center justify-center"><Upload className="h-5 w-5 text-muted-foreground" /></span>
+    <span className="text-[15px]"><span className="font-semibold text-primary">Click to upload</span> or drag and drop</span>
+    <span className="text-sm text-muted-foreground">PNG, JPG or GIF</span>
+   </button>
+   {uploadInput}
+   <ul className="list-disc pl-5 space-y-1 text-sm text-foreground">
+    <li><strong>File Type:</strong> Upload JPG, PNG, or GIF.</li>
+    <li><strong>File Size Limit:</strong> Must be under 5 MB.</li>
+    <li><strong>Recommended Resolution:</strong> 720×200 px at 150+ dpi for best clarity.</li>
+    <li><strong>Automatic Resizing:</strong> Images will be resized if needed; large images may lose detail when scaled down.</li>
+    <li><strong>Design Tip:</strong> Start with a 720×200 px canvas at 150+ dpi to ensure quality.</li>
+    <li><strong>Preview:</strong> Check the preview after uploading. Re-upload if adjustments are needed.</li>
+   </ul>
+   <div className="flex justify-end">
+    <Button variant="outline" onClick={closeAdd}>Cancel</Button>
+   </div>
+  </div>
+ );
+
+ // Step 2 · after upload: file, name and width here; the image itself is edited in the preview.
+ const detailsCard = draft && (
+  <div className="mt-6 rounded-xl border-2 border-primary bg-card p-5 flex flex-col gap-4">
+   <span className="text-base font-semibold">Add {labelCap}</span>
+   <div className="flex items-center gap-3 rounded-lg border border-border px-3 py-2">
+    <img src={draft.imageSrc} alt="" className="h-10 w-16 object-contain bg-white rounded border border-border" />
+    <div className="min-w-0 flex-1">
+     <div className="text-sm font-medium truncate">{draft.fileName}</div>
+     <div className="text-xs text-muted-foreground">{draft.fileType}</div>
+    </div>
+    <Button variant="outline" size="sm" onClick={() => uploadRef.current?.click()}>Replace</Button>
+    {uploadInput}
+   </div>
+   <div className="space-y-1.5">
+    <Label htmlFor="lh-draft-name">{labelCap} name <span className="text-destructive">*</span></Label>
+    <Input id="lh-draft-name" value={draft.name} placeholder={`e.g. Firm ${tab}`} onChange={e => setDraft({ ...draft, name: e.target.value })} />
+   </div>
+   <div className="space-y-1.5">
+    <Label>Width</Label>
+    <div role="radiogroup" aria-label={`${labelCap} width`} className="inline-flex gap-1 p-1 rounded-lg bg-muted">
+     {([["stretch", "Stretch to fit"], ["edge", "Edge to edge"]] as const).map(([id, label]) => {
+      const on = id === "edge" ? !!draft.edgeToEdge : !draft.edgeToEdge;
+      return (
+       <button
+        key={id}
+        type="button"
+        role="radio"
+        aria-checked={on}
+        onClick={() => setDraft({ ...draft, edgeToEdge: id === "edge", stretchToFit: true, width: undefined })}
+        className={cn("h-8 px-3 rounded-md text-sm font-medium", on ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}
+       >
+        {label}
+       </button>
+      );
+     })}
+    </div>
+   </div>
+   <p className="text-sm text-muted-foreground">
+    Edit the {tab} in the preview: drag the sides or corners to resize (Shift keeps proportions), drag the {tab === "header" ? "bottom" : "top"} edge for height (max {tab === "header" ? 200 : 90} px). The toolbar on the image crops, replaces, aligns and adds a border.
+   </p>
+   <div className="flex justify-end gap-2">
+    <Button variant="outline" onClick={closeAdd}>Cancel</Button>
+    <Button onClick={saveDraft}>Save</Button>
+   </div>
+  </div>
+ );
 
  const tabs = (
   <div className="inline-flex gap-1 p-1 border border-border rounded-xl bg-background w-fit">
@@ -1627,7 +1749,9 @@ function LetterheadContent() {
      </div>
     )}
 
-    {(tab === "header" || tab === "footer") && (() => {
+    {adding && (tab === "header" || tab === "footer") && (draft ? detailsCard : uploadCard)}
+
+    {!adding && (tab === "header" || tab === "footer") && (() => {
      const items = tab === "header" ? filteredHeaders : filteredFooters;
      const key = tab === "header" ? "headers" : "footers";
      const patch = tab === "header" ? patchHeader : patchFooter;
@@ -1734,16 +1858,23 @@ function LetterheadContent() {
    </div>
 
    {preview && (() => {
-    const hdr = (tab === "header" ? data.headers.find(h => h.id === selectedId) : undefined) ?? data.headers.find(h => h.isDefault) ?? data.headers[0];
-    const ftr = (tab === "footer" ? data.footers.find(f => f.id === selectedId) : undefined) ?? data.footers.find(f => f.isDefault) ?? data.footers[0];
+    const draftOn = draft !== null;
+    const hdr = (tab === "header" && draft) ? draft : (tab === "header" ? data.headers.find(h => h.id === selectedId) : undefined) ?? data.headers.find(h => h.isDefault) ?? data.headers[0];
+    const ftr = (tab === "footer" && draft) ? draft : (tab === "footer" ? data.footers.find(f => f.id === selectedId) : undefined) ?? data.footers.find(f => f.isDefault) ?? data.footers[0];
+    const editHeader = (p: PlacedBlock) => (draftOn ? setDraft(d => (d ? { ...d, ...p } : d)) : hdr && patchHeader(hdr.id, p));
+    const editFooter = (p: PlacedBlock) => (draftOn ? setDraft(d => (d ? { ...d, ...p } : d)) : ftr && patchFooter(ftr.id, p));
     const sig = tab === "signature" ? data.signatures.find(x => x.id === selectedId) : undefined;
     const onError = (m: string) => toast.error(m);
     return (
      <div aria-label="Letter preview" className="flex-1 min-w-0 border-l border-border overflow-auto bg-white text-[#1f2937]">
       <div className="min-h-full px-6 pt-6 pb-8 flex flex-col text-[16px] leading-relaxed">
-       {hdr && (tab === "header"
-        ? <ResizableBlock key={hdr.id} block={hdr} defaultWidth={65} maxHeight={200} label={hdr.name} fallbackSrc={DEMO_HEADER_SRC} onChange={p => patchHeader(hdr.id, p)} onError={onError} />
-        : <PlacedStatic block={hdr} defaultWidth={65} label={hdr.name} fallbackSrc={DEMO_HEADER_SRC} />)}
+       {hdr && (
+        <div className={cn(hdr.edgeToEdge && "-mx-6 -mt-6")}>
+         {tab === "header"
+          ? <ResizableBlock key={hdr.id} block={hdr} defaultWidth={65} maxHeight={200} label={hdr.name || "New header"} fallbackSrc={DEMO_HEADER_SRC} onChange={editHeader} onError={onError} />
+          : <PlacedStatic block={hdr} defaultWidth={65} label={hdr.name} fallbackSrc={DEMO_HEADER_SRC} />}
+        </div>
+       )}
        <p className="mt-8">22 - 12 - 2022</p>
        <p className="mt-4">Arthur Conrad</p>
        <p className="mt-2">Xero Inc.</p>
@@ -1761,9 +1892,13 @@ function LetterheadContent() {
         </div>
        )}
        <div className="mt-auto pt-10">
-        {ftr && (tab === "footer"
-         ? <ResizableBlock key={ftr.id} block={ftr} defaultWidth={65} maxHeight={200} label={ftr.name} fallbackSrc={DEMO_FOOTER_SRC} onChange={p => patchFooter(ftr.id, p)} onError={onError} />
-         : <PlacedStatic block={ftr} defaultWidth={65} label={ftr.name} fallbackSrc={DEMO_FOOTER_SRC} />)}
+        {ftr && (
+         <div className={cn(ftr.edgeToEdge && "-mx-6 -mb-8")}>
+          {tab === "footer"
+           ? <ResizableBlock key={ftr.id} block={ftr} defaultWidth={65} maxHeight={90} label={ftr.name || "New footer"} fallbackSrc={DEMO_FOOTER_SRC} onChange={editFooter} onError={onError} />
+           : <PlacedStatic block={ftr} defaultWidth={65} label={ftr.name} fallbackSrc={DEMO_FOOTER_SRC} />}
+         </div>
+        )}
        </div>
       </div>
      </div>
