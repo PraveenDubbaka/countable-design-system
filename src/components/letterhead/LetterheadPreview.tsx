@@ -135,14 +135,16 @@ interface ResizableProps {
   fallbackSrc: string;
   onChange: (patch: PlacedBlock) => void;
   onError: (message: string) => void;
+  /** Start selected (handles and toolbar showing), e.g. right after an upload. */
+  initiallyActive?: boolean;
 }
 
 /**
  * The header, footer or signature being edited, highlighted in the preview. Clicking it selects it: side handles resize width or height only, corner handles
  * both (hold Shift to keep its proportions), and a small toolbar on it changes the image, crops it, sets the alignment and the border.
  */
-export function ResizableBlock({ block, defaultWidth, maxHeight, label, fallbackSrc, onChange, onError }: ResizableProps) {
-  const [active, setActive] = useState(false);
+export function ResizableBlock({ block, defaultWidth, maxHeight, label, fallbackSrc, onChange, onError, initiallyActive }: ResizableProps) {
+  const [active, setActive] = useState(initiallyActive ?? false);
   const [cropDraft, setCropDraft] = useState<LhCrop | null>(null);
   const rowRef = useRef<HTMLDivElement | null>(null);
   const frameRef = useRef<HTMLDivElement | null>(null);
