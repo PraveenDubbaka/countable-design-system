@@ -1875,15 +1875,12 @@ export function DocumentSectionBlock({
 }: {section: Section;sectionIndex: number;sectionNumber: number;flatStart?: number;onUpdate: (s: Section) => void;onDelete: () => void;onAddItem: (count: number) => void;onAddCategoryAtPosition: (pos: 'above' | 'below', qaOnly?: boolean) => void;isPreviewMode: boolean;isEngagementMode: boolean;numberingFormat: NumberingFormat;applyingQuestionId?: string | null;selectedQuestions?: Set<string>;onSelectionChange?: (questionId: string, selected: boolean) => void;onNumberingFormatChange: (f: NumberingFormat) => void;isCompactMode?: boolean;isGlobalTemplate?: boolean;onCollapseSections?: () => void;onExpandSections?: () => void;allSectionsCollapsed?: boolean;onReorder: () => void;}) {
  const [isEditingTitle, setIsEditingTitle] = useState(false);
  const [draftTitle, setDraftTitle] = useState(section.title);
- // Hide numbering / Hide titles / Hide header are per-section settings kept on the section itself (absent = shown)
+ // Hide numbering / Hide titles are per-section settings kept on the section itself (absent = shown)
  const showNumbering = !section.hideNumbering;
  const showTitles = !section.hideTitle;
- const showHeader = !section.hideHeader;
- // CR (Dec 14): the header stays visible in the template edit mode (it's needed to configure the section) and is
- // hidden in preview and inside an engagement. Questions keep the section's numbering (8.1, 8.2) until Shilpi decides.
- const headerHidden = !showHeader && (isPreviewMode || isEngagementMode);
- // Structural actions: every section in the template builder; inside an engagement only sections added there
- const canEditStructure = !isEngagementMode || !!section.isUserAdded;
+ // Q/A only (Shilpi, Dec 18): a single question row with no section header and no add button, in every mode.
+ // Its row takes a top-level number in the running count (see getSectionNumbering).
+ const qaOnly = !!section.qaOnly;
  // CR (Dec 14): deleting a question that has sub-questions asks first; deleting a sub-question directly does not
  const [pendingDeleteIdx, setPendingDeleteIdx] = useState<number | null>(null);
  // CR (Dec 14): add several questions at once — count field above Add Q/A, default 1
@@ -1931,6 +1928,8 @@ export function DocumentSectionBlock({
  };
 
  const deleteQuestionAt = (idx: number) => {
+ // A Q/A only item is just its row: deleting the row removes the item
+ if (qaOnly && section.questions.length <= 1) { onDelete(); return; }
  onUpdate({...section, questions: section.questions.filter((_, i) => i !== idx) });
  };
 
@@ -1962,6 +1961,8 @@ export function DocumentSectionBlock({
  };
 
  const handleAddAtPosition = (idx: number, pos: 'above' | 'below') => {
+ // Q/A only holds one question: adding above/below its row adds another Q/A only item there
+ if (qaOnly) { onAddCategoryAtPosition(pos, true); return; }
  const newQ: Question = {
  id: `q-${Date.now()}`, text: '', answerType: 'long-answer', required: false,
  isUserAdded: isEngagementMode ? true : undefined
@@ -1971,17 +1972,26 @@ export function DocumentSectionBlock({
  onUpdate({...section, questions: items });
  };
 
- // Section menu — edit mode only. CR (Dec 14): it sits outside the section box (left gutter), for every section,
- // so it doesn't depend on the header being visible. Inside an engagement, a template section whose header is hidden
- // has nothing to offer here (no collapse, no structural actions), so it gets no menu.
- const hasMenu = !isPreviewMode && (!headerHidden || canEditStructure || !!(onCollapseSections && onExpandSections));
- const sectionMenu = hasMenu &&
+ const addCountNum = Math.min(50, Math.max(1, parseInt(addCount, 10) || 1));
+
+ return (
  <div
- data-kebab-zone={`s:${section.id}`}
- className={`absolute -left-6 top-0 h-12 w-6 flex items-center justify-center z-20 transition-opacity duration-100 ${
+ id={`checklist-section-${section.id}`}
+ data-section-id={section.id}
+ ref={setNodeRef}
+ style={{...style, borderColor: 'var(--dv-separator)', scrollMarginTop: '160px' }}
+ className={`dv-section group/section relative rounded-[8px] border-[0.5px] transition-colors ${isGlobalTemplate ? '' : 'focus-within:border-primary'} ${isDragging ? 'z-10' : ''}`}>
+
+ {/* Q/A only: no header, no menu — just the question row */}
+ {!qaOnly && <>
+ {/* Section header — grows with wrapped titles; py-[3px] + border keeps 1–2 line titles at exactly 48px */}
+ <div data-kebab-zone={!isPreviewMode ? `s:${section.id}` : undefined} className="dv-section-header flex items-center gap-2 pl-[38px] pr-4 py-[3px] relative border-b" style={{ borderColor: 'var(--dv-separator)', minHeight: '48px' }}>
+ {/* Section kebab — in the header's first cell, exactly where the view-mode collapse chevron sits (left-4). Edit mode only; fades in on header hover/focus or while its menu is open. */}
+ {!isPreviewMode &&
+ <div className={`absolute left-4 top-1/2 -translate-y-1/2 z-20 transition-opacity duration-100 ${
  !showSectionKebab ? 'opacity-0 pointer-events-none' :
- sectionMenuOpen || sectionKebabActive ? 'opacity-100' :
- 'opacity-0'
+ sectionMenuOpen || sectionKebabActive ? 'opacity-100 pointer-events-auto' :
+ 'opacity-0 pointer-events-none'
  }`}>
  <DropdownMenu open={sectionMenuOpen} onOpenChange={setSectionMenuOpen}>
  <DropdownMenuTrigger asChild>
@@ -1995,13 +2005,11 @@ export function DocumentSectionBlock({
  </button>
  </DropdownMenuTrigger>
  <DropdownMenuContent side="bottom" align="start" sideOffset={4} className="min-w-[200px] p-1">
- {/* This section / all sections — a section with a hidden header can't be collapsed, it has nothing to expand it from */}
- {!headerHidden &&
+ {/* This section / all sections */}
  <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onUpdate({...section, isExpanded: !section.isExpanded }); setSectionMenuOpen(false); }}>
  {section.isExpanded ? <ChevronsDownUp className="h-4 w-4 mr-2 shrink-0" /> : <ChevronsUpDown className="h-4 w-4 mr-2 shrink-0" />}
  {section.isExpanded ? 'Collapse this section' : 'Expand this section'}
  </DropdownMenuItem>
- }
  {onCollapseSections && onExpandSections && (
  <DropdownMenuItem onClick={(e) => { e.stopPropagation(); (allSectionsCollapsed ? onExpandSections : onCollapseSections)(); setSectionMenuOpen(false); }}>
  <Layers className="h-4 w-4 mr-2 shrink-0" />
@@ -2009,7 +2017,7 @@ export function DocumentSectionBlock({
  </DropdownMenuItem>
  )}
  {/* Structural editing: every section in the template builder; inside an engagement only sections added there (isUserAdded). Hidden (not disabled) on template sections inside an engagement */}
- {canEditStructure && <>
+ {(!isEngagementMode || section.isUserAdded) && <>
  <DropdownMenuSeparator />
  {/* Add / reorder */}
  <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onAddCategoryAtPosition('above'); setSectionMenuOpen(false); }}>
@@ -2018,7 +2026,7 @@ export function DocumentSectionBlock({
  <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onAddCategoryAtPosition('below'); setSectionMenuOpen(false); }}>
  <ChevronDown className="h-4 w-4 mr-2 shrink-0" />Add section below
  </DropdownMenuItem>
- {/* Q/A only: a question row with no section header (a section with Hide header on) */}
+ {/* Q/A only: one question row with no section header */}
  <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onAddCategoryAtPosition('above', true); setSectionMenuOpen(false); }}>
  <ChevronUp className="h-4 w-4 mr-2 shrink-0" />Add Q/A above
  </DropdownMenuItem>
@@ -2029,23 +2037,7 @@ export function DocumentSectionBlock({
  <ArrowUpDown className="h-4 w-4 mr-2 shrink-0" />Reorder
  </DropdownMenuItem>
  <DropdownMenuSeparator />
- {/* Header submenu — CR (Dec 14): title and header visibility split out of Numbering format */}
- <DropdownMenuSub>
- <DropdownMenuSubTrigger className="px-3 py-2 text-sm">
- <Heading1 className="h-4 w-4 mr-2 shrink-0 text-muted-foreground" />Header
- </DropdownMenuSubTrigger>
- <DropdownMenuSubContent className="min-w-[200px] p-1">
- <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onUpdate({...section, hideTitle: section.hideTitle ? undefined : true }); setSectionMenuOpen(false); }}>
- {showTitles ? <EyeOff className="h-4 w-4 mr-2 shrink-0" /> : <Eye className="h-4 w-4 mr-2 shrink-0" />}
- {showTitles ? 'Hide title' : 'Show title'}
- </DropdownMenuItem>
- <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onUpdate({...section, hideHeader: section.hideHeader ? undefined : true }); setSectionMenuOpen(false); }}>
- {showHeader ? <EyeOff className="h-4 w-4 mr-2 shrink-0" /> : <Eye className="h-4 w-4 mr-2 shrink-0" />}
- {showHeader ? 'Hide header' : 'Show header'}
- </DropdownMenuItem>
- </DropdownMenuSubContent>
- </DropdownMenuSub>
- {/* Numbering format submenu — Hide numbering is per-section; inside an engagement the format options are read-only (the template sets the format) */}
+ {/* Numbering format submenu — Hide numbering / Hide titles are per-section; inside an engagement the format options are read-only (the template sets the format) */}
  <DropdownMenuSub>
  <DropdownMenuSubTrigger className="px-3 py-2 text-sm">
  <Hash className="h-4 w-4 mr-2 shrink-0 text-muted-foreground" />Numbering format
@@ -2054,6 +2046,10 @@ export function DocumentSectionBlock({
  <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onUpdate({...section, hideNumbering: section.hideNumbering ? undefined : true }); setSectionMenuOpen(false); }}>
  {showNumbering ? <EyeOff className="h-4 w-4 mr-2 shrink-0" /> : <Eye className="h-4 w-4 mr-2 shrink-0" />}
  {showNumbering ? 'Hide numbering' : 'Show numbering'}
+ </DropdownMenuItem>
+ <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onUpdate({...section, hideTitle: section.hideTitle ? undefined : true }); setSectionMenuOpen(false); }}>
+ {showTitles ? <EyeOff className="h-4 w-4 mr-2 shrink-0" /> : <Eye className="h-4 w-4 mr-2 shrink-0" />}
+ {showTitles ? 'Hide titles' : 'Show titles'}
  </DropdownMenuItem>
  {showNumbering && <>
  <DropdownMenuSeparator />
@@ -2098,33 +2094,18 @@ export function DocumentSectionBlock({
  </>}
  </DropdownMenuContent>
  </DropdownMenu>
- </div>;
-
- const addCountNum = Math.min(50, Math.max(1, parseInt(addCount, 10) || 1));
-
- return (
- <div
- id={`checklist-section-${section.id}`}
- data-section-id={section.id}
- ref={setNodeRef}
- style={{...style, borderColor: 'var(--dv-separator)', scrollMarginTop: '160px' }}
- className={`dv-section group/section relative rounded-[8px] border-[0.5px] transition-colors ${isGlobalTemplate ? '' : 'focus-within:border-primary'} ${isDragging ? 'z-10' : ''}`}>
-
- {sectionMenu}
-
- {/* Section header — grows with wrapped titles; py-[3px] + border keeps 1–2 line titles at exactly 48px. Not rendered when hidden (preview / inside an engagement) */}
- {!headerHidden &&
- <div data-kebab-zone={!isPreviewMode ? `s:${section.id}` : undefined} className="dv-section-header flex items-center gap-2 pl-[38px] pr-4 py-[3px] relative border-b" style={{ borderColor: 'var(--dv-separator)', minHeight: '48px' }}>
+ </div>
+ }
 
  {/* Section number + separator + Title — aligned with question text */}
- {showNumbering && showHeader && !(isEngagementMode && section.formLayout) && <>
+ {showNumbering && !(isEngagementMode && section.formLayout) && <>
  <span className="text-xs font-medium text-muted-foreground select-none shrink-0 w-8 text-left">
  {numberingFormat === 'alphabet-number' ? `${String.fromCharCode(64 + sectionNumber)}.` : `${sectionNumber}.`}
  </span>
  <div className="shrink-0 w-px self-stretch mx-0 pointer-events-none" style={{ backgroundColor: 'var(--dv-separator)' }} />
  </>}
 
- {/* Title — "Hide title" only makes the text invisible, so the number, kebab and 48px header geometry never shift */}
+ {/* Title — "Hide titles" only makes the text invisible, so the number, kebab and 48px header geometry never shift */}
  {isEditingTitle && showTitles && !isPreviewMode ?
  <Input
  value={draftTitle}
@@ -2149,13 +2130,6 @@ export function DocumentSectionBlock({
  </h3>
  }
 
- {/* Hidden-header marker — edit mode only, so the builder can see the header won't show in preview or the engagement */}
- {!showHeader &&
- <span className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
- <EyeOff className="h-3 w-3" />Header hidden in preview
- </span>
- }
-
  {/* Section info */}
  <div className="dv-section-meta flex items-center gap-2 mr-8">
  {section.formLayout && !isEngagementMode &&
@@ -2165,10 +2139,10 @@ export function DocumentSectionBlock({
  }
  </div>
  </div>
- }
+ </>}
 
- {/* Content: either FormLayout or Questions — a section with a hidden header is always open (nothing to expand it from) */}
- {(section.isExpanded || headerHidden) &&
+ {/* Content: either FormLayout or Questions — a Q/A only row has no header, so it's always open */}
+ {(section.isExpanded || qaOnly) &&
  <>
  {section.formLayout ?
  <FormLayoutEditor
@@ -2236,8 +2210,8 @@ export function DocumentSectionBlock({
  )}
  </SortableContext>
 
- {/* Add item — ghost button with popover */}
- {!isPreviewMode &&
+ {/* Add item — ghost button with popover. Not on a Q/A only row (one question at a time) */}
+ {!isPreviewMode && !qaOnly &&
  <div className="flex justify-center mb-[14px] border-t border-border/40 pt-[14px]">
  <Popover>
  <PopoverTrigger asChild>
@@ -2475,7 +2449,7 @@ export function DocumentView({
  const stamp = Date.now();
  // Q/A only: one question row, header hidden (shown only in the template edit mode, where it's configured)
  const newSection: Section = qaOnly ? {
- id: `section-${stamp}`, title: 'Q/A', isExpanded: true, hideHeader: true,
+ id: `section-${stamp}`, title: 'Q/A', isExpanded: true, qaOnly: true,
  questions: [{ id: `q-${stamp}`, text: '', answerType: 'long-answer', required: false, isUserAdded: isEngagementMode ? true : undefined }],
  isUserAdded: isEngagementMode ? true : undefined
  } : {

@@ -80,7 +80,7 @@ export interface Section {
  isUserAdded?: boolean; // Track if section was added by user in engagement mode (absent = template section)
  hideNumbering?: boolean; // Per-section: hide this section's header number and its rows' numbers (absent = shown)
  hideTitle?: boolean; // Per-section: hide this section's title text (absent = shown)
- hideHeader?: boolean; // Per-section: hide the whole header bar in preview and inside an engagement; still shown in the template edit mode (absent = shown)
+ qaOnly?: boolean; // Q/A only item (Shilpi, Dec 18): a single question row with no section header or add button; its row takes a top-level number
 }
 
 /** Optional column-header / select-option overrides for WorksheetView */
@@ -150,16 +150,15 @@ export const formatQuestionNumber = (
 };
 
 /**
- * Section numbering with hidden headers (CR, Dec 17 2026 - Praveen): a section whose header is hidden takes no number of its
- * own; its questions become top-level numbers that continue the count (section 2 hidden with 3 questions -> 2, 3, 4; the next
- * section is 5). Sub-questions follow (2.1, 2.1.1). Column-layout rows have no number and don't count. A hidden-header section
- * with Hide numbering uses no numbers. Sections with a header take one number each, as before.
+ * Section numbering with Q/A only items (Dec 2026): a Q/A only item has no section header and takes no section number; its
+ * row is a top-level number that continues the count (sections 1, then Q/A only -> 2, next section 3). Its sub-questions
+ * follow (2.1, 2.1.1). Column-layout rows have no number and don't count. Sections take one number each, as before.
  */
 export interface SectionNumbering { sectionNumber: number; flatStart?: number; }
 export const getSectionNumbering = (sections: Section[]): SectionNumbering[] => {
  let next = 1;
  return sections.map((s) => {
- if (s.hideHeader) {
+ if (s.qaOnly) {
  const start = next;
  if (!s.hideNumbering) next += s.questions.filter((q) => q && !q.columnLayout).length;
  return { sectionNumber: start, flatStart: start };
@@ -170,13 +169,13 @@ export const getSectionNumbering = (sections: Section[]): SectionNumbering[] => 
  });
 };
 
-/** Number of a row in a hidden-header section: the question itself is top level (2), its subs 2.1, 2.1.1 */
+/** Number of a row in a Q/A only item: the question itself is top level (2), its subs 2.1, 2.1.1 */
 export const formatFlatQuestionNumber = (format: NumberingFormat, flatNumber: number, subIndex?: number, subSubIndex?: number): string => {
  if (subIndex === undefined) return format === 'alphabet-number' ? (('ABCDEFGHIJKLMNOPQRSTUVWXYZ')[(flatNumber - 1) % 26] || 'A') : `${flatNumber}`;
  return formatQuestionNumber(format, flatNumber, subIndex, subSubIndex);
 };
 
-/** Top-level number for each numbered row (non-column-layout) of a hidden-header section, keyed by question index */
+/** Top-level number for each numbered row (non-column-layout) of a Q/A only item, keyed by question index */
 export const flatNumbersFor = (section: Section, flatStart: number): (number | undefined)[] => {
  let n = flatStart;
  return section.questions.map((q) => (q && !q.columnLayout ? n++ : undefined));

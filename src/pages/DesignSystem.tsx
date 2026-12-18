@@ -8,7 +8,7 @@ import {
  Filter, RefreshCw, Upload, Save, Send, Paperclip, Mic, Image as ImageIcon,
  Lock, Unlock, User, UserCircle, Building2, CreditCard, LogOut, Gift,
  Monitor, Bookmark, Clock, AlertOctagon, HelpCircle, ExternalLink,
- List, PenLine, Heading1, EyeOff, Hash,
+ List, PenLine, EyeOff, Hash,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, InputFilled } from "@/components/ui/input";
@@ -261,10 +261,9 @@ const lucideIcons: { name: string; Component: React.ComponentType<any> }[] = [
  { name: "Star", Component: Star }, { name: "Mail", Component: Mail },
  { name: "Info", Component: Info }, { name: "AlertCircle", Component: AlertCircle },
  { name: "AlertTriangle", Component: AlertTriangle }, { name: "CheckCircle2", Component: CheckCircle2 },
- // Checklist section menus (Dec 2026): Q/A only, Conclusion, Header, Hide header / title, Numbering format
+ // Checklist section menus (Dec 2026): Q/A only, Conclusion, Hide numbering / titles, Numbering format
  { name: "List", Component: List }, { name: "PenLine", Component: PenLine },
- { name: "Heading1", Component: Heading1 }, { name: "EyeOff", Component: EyeOff },
- { name: "Hash", Component: Hash },
+ { name: "EyeOff", Component: EyeOff }, { name: "Hash", Component: Hash },
 ];
 
 function IconCard({ name, children, refKey }: { name: string; children: React.ReactNode; refKey: string }) {

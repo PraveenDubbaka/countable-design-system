@@ -368,7 +368,7 @@ export function ChecklistBuilder({ checklist, onUpdate, onSave, initialPreviewMo
  title: 'Q/A',
  questions: [{ id: `q-${stamp}`, text: '', answerType: 'long-answer', required: false }],
  isExpanded: true,
- hideHeader: true
+ qaOnly: true
  };
  } else if (type === 'empty') {
  newSection = {

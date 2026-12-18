@@ -558,8 +558,8 @@ export function buildEngagementChecklistPdf(checklist: Checklist, meta: Checklis
     const flat = flatStart !== undefined ? flatNumbersFor(section, flatStart) : undefined;
     const showNum = !section.hideNumbering;
     const sTitle = stripHtml(section.title).replace(/^\s*\d+[.)]\s*/, '');
-    // Hidden header (CR Dec 14): no section bar in the export either, as inside the engagement
-    if (!section.hideHeader && !section.hideTitle && sTitle) {
+    // Q/A only: no section bar, as on screen
+    if (!section.qaOnly && !section.hideTitle && sTitle) {
       y += 2;
       y = drawSectionTitle(doc, y, showNum ? `${sectionNo}. ${sTitle}` : sTitle);
     } else {
