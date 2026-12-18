@@ -33,6 +33,18 @@ function splitDocName(full: string) {
 const stem = (f: string) => (f.lastIndexOf('.') > 0 ? f.slice(0, f.lastIndexOf('.')) : f);
 const extOf = (f: string) => (f.lastIndexOf('.') > 0 ? f.slice(f.lastIndexOf('.') + 1).toLowerCase() : '');
 
+/** Document name with the number prefix and file type greyed and locked, since they never change (Atin, 24 Nov: "A-2 and .pdf must be greyed out/ disabled"). */
+function LockedName({ prefix, middle, ext, bold }: { prefix: string; middle: string; ext: string; bold?: boolean }) {
+ const full = `${prefix}${middle}${ext ? `.${ext}` : ''}`;
+ return (
+ <span className="flex items-center flex-1 min-w-0" title={full}>
+ {prefix && <span className="inline-flex items-center gap-0.5 text-muted-foreground flex-shrink-0" title="Document number can't be changed"><Lock className="h-3 w-3" />{prefix}</span>}
+ <span className={`truncate min-w-0 ${bold ? 'font-medium' : ''}`}>{middle}</span>
+ {ext && <span className="inline-flex items-center gap-0.5 text-muted-foreground flex-shrink-0" title="File type can't be changed">.{ext}<Lock className="h-3 w-3" /></span>}
+ </span>
+ );
+}
+
 function ReferenceList({ references }: { references: ReplaceDocRef[] }) {
  if (references.length === 0) return <div className="px-3 py-2 rounded-lg border border-border text-sm text-muted-foreground">No references</div>;
  return (
@@ -58,7 +70,9 @@ export function ReplaceDocumentDialog({ documentName, references, onOpenChange, 
  if (!documentName) return null;
 
  const { prefix, ext } = splitDocName(documentName);
- const newFullName = `${prefix}${name.trim()}${ext ? `.${ext}` : ''}`;
+ // Name comes from the uploaded file; the document number stays (CPT-16121, Shilpi 18 Dec: no name edit)
+ const currentMiddle = stem(documentName).slice(prefix.length);
+ const newFullName = `${prefix}${name}${ext ? `.${ext}` : ''}`;
  const close = () => onOpenChange(false);
 
  const takeFile = (picked: File | undefined) => {
@@ -89,7 +103,7 @@ export function ReplaceDocumentDialog({ documentName, references, onOpenChange, 
  <span className="text-sm font-medium">Current document</span>
  <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-border bg-muted/40 text-sm min-w-0">
  {renderFileIcon(documentName)}
- <span className="truncate flex-1 min-w-0" title={documentName}>{documentName}</span>
+ <LockedName prefix={prefix} middle={currentMiddle} ext={ext} />
  </div>
  </div>
 
@@ -98,7 +112,7 @@ export function ReplaceDocumentDialog({ documentName, references, onOpenChange, 
  {file ? (
  <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-border text-sm min-w-0">
  {renderFileIcon(file.name)}
- <span className="truncate flex-1 min-w-0 font-medium" title={file.name}>{file.name}</span>
+ <LockedName prefix={prefix} middle={name} ext={ext} bold />
  <button aria-label="Remove file" className="text-primary hover:text-destructive flex-shrink-0" onClick={() => { setFile(null); setName(''); }}>
  <Trash2 className="h-4 w-4" />
  </button>
@@ -117,25 +131,6 @@ export function ReplaceDocumentDialog({ documentName, references, onOpenChange, 
  {error && <span className="text-xs text-destructive">{error}</span>}
  </div>
 
- {file && (
- <div className="flex flex-col gap-1.5 min-w-0">
- <label htmlFor="replace-doc-name" className="text-sm font-medium">Document name</label>
- <div className="flex items-stretch h-9 rounded-md border border-input bg-background text-sm overflow-hidden focus-within:ring-1 focus-within:ring-ring min-w-0">
- {prefix && (
- <span className="flex items-center gap-1 px-2.5 bg-muted text-muted-foreground border-r border-input whitespace-nowrap select-none" title="Document number can't be changed">
- <Lock className="h-3 w-3" />{prefix}
- </span>
- )}
- <input id="replace-doc-name" value={name} onChange={e => setName(e.target.value)} className="flex-1 min-w-0 px-2.5 bg-transparent outline-none" autoComplete="off" />
- {ext && (
- <span className="flex items-center gap-1 px-2.5 bg-muted text-muted-foreground border-l border-input whitespace-nowrap select-none" title="File type can't be changed">
- .{ext}<Lock className="h-3 w-3" />
- </span>
- )}
- </div>
- </div>
- )}
-
  <div className="flex flex-col gap-1.5 min-w-0">
  <span className="text-sm font-medium">Existing References</span>
  <ReferenceList references={references} />
@@ -144,7 +139,7 @@ export function ReplaceDocumentDialog({ documentName, references, onOpenChange, 
 
  <div className="grid grid-cols-2 gap-3 pt-1">
  <Button variant="outline" onClick={close}>Cancel</Button>
- <Button disabled={!file || !name.trim()} onClick={() => setStep('confirm')}>Replace</Button>
+ <Button disabled={!file} onClick={() => setStep('confirm')}>Replace</Button>
  </div>
  </DialogContent>
  ) : (
@@ -164,14 +159,14 @@ export function ReplaceDocumentDialog({ documentName, references, onOpenChange, 
  <span className="text-sm font-medium">Current document</span>
  <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-border bg-muted/40 text-sm min-w-0">
  {renderFileIcon(documentName)}
- <span className="truncate flex-1 min-w-0" title={documentName}>{documentName}</span>
+ <LockedName prefix={prefix} middle={currentMiddle} ext={ext} />
  </div>
  </div>
  <div className="flex flex-col gap-1.5 min-w-0">
  <span className="text-sm font-medium">Replace with</span>
  <div className="flex items-center gap-2 px-3 py-2 rounded-lg border border-border text-sm min-w-0">
  {renderFileIcon(newFullName)}
- <span className="truncate flex-1 min-w-0" title={newFullName}>{newFullName}</span>
+ <LockedName prefix={prefix} middle={name} ext={ext} />
  </div>
  </div>
  <div className="flex flex-col gap-1.5 min-w-0">
