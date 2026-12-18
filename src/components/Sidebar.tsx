@@ -24,7 +24,7 @@ const DEFAULT_CA_SO_HIDDEN: Record<string, string[]> = {
 };
 import { createPortal } from "react-dom";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
-import { ChevronDown, ChevronRight, ChevronLeft, Search, Plus, Expand, Trash2, Folder, Check, FileText, FileBarChart, NotebookPen, Table, Copy, Pencil, FolderInput, MoreVertical, GripVertical, X, Save, Files, Send, AlertCircle, MessageSquare, FilePlus2, FolderPlus, ArrowUpDown, Upload, Image, Download, Move, Eye, ListFilter } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronLeft, Search, Plus, Expand, Trash2, Folder, Check, FileText, FileBarChart, NotebookPen, Table, Copy, Pencil, FolderInput, MoreVertical, GripVertical, X, Save, Files, Send, AlertCircle, MessageSquare, FilePlus2, FolderPlus, ArrowUpDown, Upload, Image, Download, Move, Eye, ListFilter, ArrowLeftRight } from "lucide-react";
 import { globalTemplateNavTree, filterNavTreeByCountries, defaultNavExpandedFolderIds, allTemplateViews, type TreeItem, TEMPLATE_CONFIG, TEMPLATE_COUNTRY_BADGE, TEMPLATE_META, getTemplateFileNodes, getNavLeafLabel } from "@/lib/engagementTemplatesData";
 import { readTemplateCountries, type TemplateCountries } from "@/lib/templateCountries";
 import { usePegPactSubscribed, setTemplatesGlobalTabActive } from "@/lib/pegPact";
@@ -51,6 +51,8 @@ import {
 } from "@/lib/globalTemplates";
 import { readJsonFromLocalStorage, removeLocalStorageKey, writeJsonToLocalStorage } from "@/lib/safeJson";
 import { useToast } from "@/hooks/use-toast";
+import { ReplaceDocumentDialog } from "@/components/ReplaceDocumentDialog";
+import { referencesForDoc } from "@/components/ProcedureReferences";
 import { cn } from "@/lib/utils";
 import { SHOW_REGION_LABELS, SHOW_MULTI_OFFICE, activeFirmIdOrMain } from "@/lib/featureFlags";
 import { LetterIcon } from "@/components/icons/LetterIcon";
@@ -1664,6 +1666,8 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  const [collapsedNodeDocs, setCollapsedNodeDocs] = useState<Set<string>>(new Set());
  const [addDocModal, setAddDocModal] = useState<{ nodeId: string; nodeCode?: string; nodeLabel: string } | null>(null);
  const [pendingDocFiles, setPendingDocFiles] = useState<{ name: string }[]>([]);
+ // Replace Document (CR CPT-16121): override an uploaded document in place; same id and number, references kept
+ const [replaceDocModal, setReplaceDocModal] = useState<{ nodeId: string; docId: string; name: string } | null>(null);
  const [addNoteModal, setAddNoteModal] = useState<{ nodeId: string; nodeCode?: string; nodeLabel: string } | null>(null);
  const [addNoteName, setAddNoteName] = useState('');
  const [hiddenChildren, setHiddenChildren] = useState<Record<string, string[]>>({});
@@ -1824,6 +1828,14 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  saveNodeDocs({...nodeDocuments, [addDocModal.nodeId]: [...existing,...newDocs] });
  setAddDocModal(null);
  setPendingDocFiles([]);
+ };
+
+ const handleReplaceDoc = (newName: string) => {
+ if (!replaceDocModal) return;
+ const list = nodeDocuments[replaceDocModal.nodeId] ?? [];
+ saveNodeDocs({...nodeDocuments, [replaceDocModal.nodeId]: list.map(d => d.id === replaceDocModal.docId ? {...d, name: newName } : d) });
+ setReplaceDocModal(null);
+ toast({ title: 'Document replaced successfully' });
  };
 
  const [customSections, setCustomSections] = useState<CustomSection[]>([]);
@@ -3029,6 +3041,9 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  <DropdownMenuItem onClick={e => { e.stopPropagation(); toast({ title: 'Coming soon' }); }}>
  <Pencil className="h-3.5 w-3.5 mr-2" /> Rename
  </DropdownMenuItem>
+ <DropdownMenuItem onClick={e => { e.stopPropagation(); setReplaceDocModal({ nodeId: section.id, docId: doc.id, name: doc.name }); }}>
+ <ArrowLeftRight className="h-3.5 w-3.5 mr-2" /> Replace
+ </DropdownMenuItem>
  <DropdownMenuItem onClick={e => { e.stopPropagation(); toast({ title: 'Coming soon' }); }}>
  <Move className="h-3.5 w-3.5 mr-2" /> Move
  </DropdownMenuItem>
@@ -3459,6 +3474,10 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  <DropdownMenuItem onClick={e => { e.stopPropagation(); toast({ title: 'Coming soon' }); }}>
  <Pencil className="h-3.5 w-3.5 mr-2" />
  Rename
+ </DropdownMenuItem>
+ <DropdownMenuItem onClick={e => { e.stopPropagation(); setReplaceDocModal({ nodeId: node.id, docId: doc.id, name: doc.name }); }}>
+ <ArrowLeftRight className="h-3.5 w-3.5 mr-2" />
+ Replace
  </DropdownMenuItem>
  <DropdownMenuItem onClick={e => { e.stopPropagation(); toast({ title: 'Coming soon' }); }}>
  <Move className="h-3.5 w-3.5 mr-2" />
@@ -4317,6 +4336,15 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  </DialogFooter>
  </DialogContent>
  </Dialog>
+
+ {/* Replace Document Modal (CR CPT-16121) */}
+ <ReplaceDocumentDialog
+ documentName={replaceDocModal?.name ?? null}
+ references={replaceDocModal ? referencesForDoc(location.pathname.split("/engagements/")[1]?.split("/")[0], replaceDocModal.docId) : []}
+ onOpenChange={open => { if (!open) setReplaceDocModal(null); }}
+ onReplace={handleReplaceDoc}
+ renderFileIcon={name => getFileTypeIcon(name)}
+ />
 
  {/* Register New Office Dialog */}
  <Dialog open={registerFirmOpen} onOpenChange={setRegisterFirmOpen}>

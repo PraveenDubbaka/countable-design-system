@@ -3,47 +3,68 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { ChevronDown, FileSpreadsheet, FileText, Info, RefreshCw, Trash2, X } from 'lucide-react';
+import { ChevronDown, FileSpreadsheet, FileText, Info, Trash2, X } from 'lucide-react';
 
 /**
  * Procedures > Actions > Add Reference (matches prod) and the Ref-column attachments.
  * References point at a document id, so replacing a document (same id, same number) keeps every reference.
  */
 
-export interface RefDocument { id: string; name: string; path: string }
-export type RowRefs = Record<string, string[]>; // `${procedureId}:${rowId}` -> document ids
+export interface RefDocument { id: string; name: string; path: string; nodeId: string }
+export type RowRefs = Record<string, string[]>; // `${procedureId}:${rowId}` -> left-section document ids
+export interface RefRowMeta { accNo: string; description: string }
 
-// Sample left-section documents (mirrors prod's DO Documents > AI Preparer Documents)
-const SEED_DOCS: RefDocument[] = [
- { id: 'refdoc-ai-1', name: 'AI -1-Bank Statements to TB.xlsx', path: 'Documents > AI Preparer Documents' },
- { id: 'refdoc-ai-2', name: 'AI -2-Bank Statements to TB_1.xlsx', path: 'Documents > AI Preparer Documents' },
- { id: 'refdoc-a-1', name: 'A-1-Trial Balance Grouping.pdf', path: 'Procedures > Assets > Current assets > A > Cash and cash equivalents' },
-];
+type NodeDocs = Record<string, { id: string; name: string; type?: 'note' }[]>;
 
 const read = <T,>(key: string, fallback: T): T => {
  try { const raw = localStorage.getItem(key); return raw ? (JSON.parse(raw) as T) : fallback; } catch { return fallback; }
 };
 const write = (key: string, value: unknown) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* ignore */ } };
 
-/** Per-engagement documents and row references, kept in localStorage. */
-export function useProcedureRefs(engagementId: string | undefined) {
- const docsKey = `engagement-ref-docs-${engagementId}`;
- const refsKey = `engagement-proc-refs-${engagementId}`;
- const [docs, setDocs] = useState<RefDocument[]>(() => read(docsKey, SEED_DOCS));
- const [refs, setRefs] = useState<RowRefs>(() => read(refsKey, {}));
+/** Storage keys shared with the left panel (Sidebar) so Replace there keeps the lead sheet references. */
+export const refKeys = (engagementId: string | undefined) => ({
+ nodeDocs: `engagement-node-docs-${engagementId}`,
+ refs: `engagement-proc-refs-${engagementId}`,
+ rows: `engagement-proc-ref-rows-${engagementId}`,
+});
 
- useEffect(() => { setDocs(read(docsKey, SEED_DOCS)); setRefs(read(refsKey, {})); }, [docsKey, refsKey]);
+/** Rows (Acc No. + description) that reference a left-section document, for the Replace modal. */
+export function referencesForDoc(engagementId: string | undefined, docId: string): RefRowMeta[] {
+ const k = refKeys(engagementId);
+ const refs = read<RowRefs>(k.refs, {});
+ const rows = read<Record<string, RefRowMeta>>(k.rows, {});
+ return Object.entries(refs).filter(([, ids]) => ids.includes(docId)).map(([key]) => rows[key]).filter((r): r is RefRowMeta => !!r);
+}
 
- const saveRefs = (next: RowRefs) => { setRefs(next); write(refsKey, next); };
+/**
+ * Left-section documents (from the left panel) and lead sheet row references.
+ * References point at the document id, so a replaced document (same id and number) keeps every reference.
+ */
+export function useProcedureRefs(engagementId: string | undefined, currentNodeId?: string, currentPath?: string) {
+ const k = refKeys(engagementId);
+ const toDocs = (nd: NodeDocs): RefDocument[] => Object.entries(nd).flatMap(([nodeId, list]) => (list ?? [])
+ .filter(d => d.type !== 'note')
+ .map(d => ({ id: d.id, name: d.name, nodeId, path: nodeId === currentNodeId && currentPath ? currentPath : 'Left section documents' })));
+ const [docs, setDocs] = useState<RefDocument[]>(() => toDocs(read<NodeDocs>(k.nodeDocs, {})));
+ const [refs, setRefs] = useState<RowRefs>(() => read(k.refs, {}));
+
+ useEffect(() => {
+ const load = () => { setDocs(toDocs(read<NodeDocs>(k.nodeDocs, {}))); setRefs(read(k.refs, {})); };
+ load();
+ window.addEventListener('node-docs-updated', load);
+ return () => window.removeEventListener('node-docs-updated', load);
+ }, [k.nodeDocs, k.refs, currentNodeId, currentPath]); // eslint-disable-line react-hooks/exhaustive-deps
+
+ const saveRefs = (next: RowRefs) => { setRefs(next); write(k.refs, next); };
 
  return {
  docs,
  refsFor: (rowKey: string) => (refs[rowKey] ?? []).map(id => docs.find(d => d.id === id)).filter((d): d is RefDocument => !!d),
- rowsReferencing: (docId: string) => Object.entries(refs).filter(([, ids]) => ids.includes(docId)).map(([k]) => k),
- setRowRefs: (rowKey: string, ids: string[]) => saveRefs({ ...refs, [rowKey]: ids }),
+ setRowRefs: (rowKey: string, ids: string[], meta: RefRowMeta) => {
+ saveRefs({ ...refs, [rowKey]: ids });
+ write(k.rows, { ...read<Record<string, RefRowMeta>>(k.rows, {}), [rowKey]: meta });
+ },
  removeRef: (rowKey: string, docId: string) => saveRefs({ ...refs, [rowKey]: (refs[rowKey] ?? []).filter(id => id !== docId) }),
- /** Every row that referenced oldId now references newId instead (no duplicates); references are kept. */
- replaceDocInRefs: (oldId: string, newId: string) => saveRefs(Object.fromEntries(Object.entries(refs).map(([k, ids]) => [k, ids.includes(oldId) ? Array.from(new Set(ids.map(id => (id === oldId ? newId : id)))) : ids]))),
  };
 }
 
@@ -57,10 +78,9 @@ export function fileIcon(name: string) {
  return <FileText className="h-4 w-4 flex-shrink-0 text-muted-foreground" />;
 }
 
-/* ---------- Ref column: code link(s) -> popover with the attachment, Replace and remove ---------- */
-export function RefCell({ docs, onReplace, onRemove }: {
+/* ---------- Ref column: code link(s) -> popover with the attachment and remove (as prod) ---------- */
+export function RefCell({ docs, onRemove }: {
  docs: RefDocument[];
- onReplace: (docId: string) => void;
  onRemove: (docId: string) => void;
 }) {
  if (docs.length === 0) return <span className="text-muted-foreground">-</span>;
@@ -75,9 +95,6 @@ export function RefCell({ docs, onReplace, onRemove }: {
  {docs.map(d => (
  <div key={d.id} className="flex items-center gap-2 px-2.5 py-2 rounded-lg hover:bg-muted/50 text-sm min-w-0">
  <span className="truncate flex-1 min-w-0 text-foreground" title={d.name}>{d.name}</span>
- <button title="Replace document" aria-label={`Replace ${d.name}`} onClick={() => onReplace(d.id)} className="p-1 rounded text-primary hover:bg-primary/10 flex-shrink-0">
- <RefreshCw className="h-4 w-4" />
- </button>
  <button title="Remove reference" aria-label={`Remove reference ${d.name}`} onClick={() => onRemove(d.id)} className="p-1 rounded text-primary hover:bg-primary/10 flex-shrink-0">
  <Trash2 className="h-4 w-4" />
  </button>

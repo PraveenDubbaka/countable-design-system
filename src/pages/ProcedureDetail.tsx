@@ -38,8 +38,7 @@ import quickbooksLogo from "@/assets/quickbooks-intuit-logo.png";
 import { getAccountsForProcedure } from "@/lib/tbGroups";
 import { entityNameFor, HEADER_BAR_LINE2 } from "@/lib/entityName";
 import { useToast } from "@/hooks/use-toast";
-import { AddReferencesDialog, RefCell, fileIcon, useProcedureRefs, type RefRowSummary } from "@/components/ProcedureReferences";
-import { ReplaceDocumentDialog } from "@/components/ReplaceDocumentDialog";
+import { AddReferencesDialog, RefCell, useProcedureRefs, type RefRowSummary } from "@/components/ProcedureReferences";
 
 
 // Custom TB Check icon
@@ -121,20 +120,11 @@ export default function ProcedureDetail() {
  { original: 0, adj: 0, final: 0, py1: 0 }
  );
 
- // Add Reference (Actions) + Replace Document on a referenced attachment (CR)
+ // Add Reference (Actions): references point at left-section documents, so Replace in the left panel keeps them (CR CPT-16121)
  const { toast } = useToast();
- const procRefs = useProcedureRefs(engagementId);
+ const procRefs = useProcedureRefs(engagementId, procedureId, ['Procedures', ...(procedureInfo?.breadcrumb ?? [])].join(' > '));
  const rowKey = (rowId: string) => `${procedureId}:${rowId}`;
  const [addRefRow, setAddRefRow] = useState<(typeof accounts)[number] | null>(null);
- const [replaceDocId, setReplaceDocId] = useState<string | null>(null);
- const replaceDoc = procRefs.docs.find(d => d.id === replaceDocId) ?? null;
- const replaceDocRefs = replaceDocId
- ? procRefs.rowsReferencing(replaceDocId)
- .filter(k => k.startsWith(`${procedureId}:`))
- .map(k => accounts.find(a => rowKey(a.id) === k))
- .filter((a): a is (typeof accounts)[number] => !!a)
- .map(a => ({ accNo: a.accNo ?? '', description: a.description }))
- : [];
  const addRefSummary: RefRowSummary | null = addRefRow ? {
  accNo: addRefRow.accNo ?? '', description: addRefRow.description,
  original: formatNumber(addRefRow.original), adj: formatNumber(addRefRow.adj), final: formatNumber(addRefRow.final),
@@ -289,7 +279,7 @@ export default function ProcedureDetail() {
  {accounts.map((row) => (
  <div
  key={row.id}
- className="grid grid-cols-[40px_100px_minmax(120px,1fr)_110px_80px_110px_110px_90px_60px_80px_160px] border-b border-border hover:bg-muted/30 transition-colors text-sm"
+ className="grid grid-cols-[40px_100px_minmax(120px,1fr)_110px_80px_110px_110px_90px_60px_80px_160px] border-b border-border hover:bg-muted/30 transition-colors text-sm items-center"
  >
  <div className="flex items-center justify-center py-2.5">
  <Checkbox className="h-4 w-4" />
@@ -304,7 +294,6 @@ export default function ProcedureDetail() {
  <div className="py-2.5 px-2 text-center min-w-0">
  <RefCell
  docs={procRefs.refsFor(rowKey(row.id))}
- onReplace={id => setReplaceDocId(id)}
  onRemove={id => procRefs.removeRef(rowKey(row.id), id)}
  />
  </div>
@@ -333,7 +322,7 @@ export default function ProcedureDetail() {
  ))}
 
  {/* Total Row */}
- <div className="grid grid-cols-[40px_100px_minmax(120px,1fr)_110px_80px_110px_110px_90px_60px_80px_160px] bg-muted/50 text-sm font-bold">
+ <div className="grid grid-cols-[40px_100px_minmax(120px,1fr)_110px_80px_110px_110px_90px_60px_80px_160px] bg-muted/50 text-sm font-bold items-center">
  <div className="py-2.5" />
  <div className="py-2.5" />
  <div className="py-2.5 px-2 text-foreground">Total</div>
@@ -383,15 +372,7 @@ export default function ProcedureDetail() {
  docs={procRefs.docs}
  initialIds={addRefRow ? procRefs.refsFor(rowKey(addRefRow.id)).map(d => d.id) : []}
  onClose={() => setAddRefRow(null)}
- onAdd={ids => { if (addRefRow) { procRefs.setRowRefs(rowKey(addRefRow.id), ids); toast({ title: "References added successfully" }); } }}
- />
- <ReplaceDocumentDialog
- current={replaceDoc}
- options={procRefs.docs.filter(d => d.id !== replaceDocId)}
- references={replaceDocRefs}
- onOpenChange={open => { if (!open) setReplaceDocId(null); }}
- onReplace={newId => { if (replaceDocId) { procRefs.replaceDocInRefs(replaceDocId, newId); toast({ title: "Document replaced successfully" }); } }}
- renderFileIcon={fileIcon}
+ onAdd={ids => { if (addRefRow) { procRefs.setRowRefs(rowKey(addRefRow.id), ids, { accNo: addRefRow.accNo ?? '', description: addRefRow.description }); toast({ title: "References added successfully" }); } }}
  />
  </div>
  </Layout>
