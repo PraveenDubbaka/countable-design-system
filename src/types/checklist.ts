@@ -99,6 +99,7 @@ export interface Checklist {
  objective?: string;
  note?: string;
  conclusionTitle?: string; // HTML for the sign-off section header
+ hideConclusion?: boolean; // The Conclusion (sign-off) section was deleted in the template builder; Add section > Conclusion brings it back (absent = shown, one per checklist)
  letterEdited?: boolean; // The letter's text was edited and saved in an engagement: the stored copy is kept on load, not replaced by the seeded letter
  sections: Section[];
  createdAt: Date;

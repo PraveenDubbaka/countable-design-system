@@ -2354,8 +2354,10 @@ function LayoutIcon({ columns, isActive }: {columns: number;isActive?: boolean;}
 // ─── Between-Section Toolbar (Gamma-style) ──────────────────────────────────
 
 function BetweenSectionToolbar({
- onAddSection
-}: {onAddSection: (qaOnly: boolean) => void;}) {
+ onAddSection, conclusion = 'unavailable', onAddConclusion
+}: {onAddSection: (qaOnly: boolean) => void;
+ /** 'added': shown but disabled (one per checklist); 'deleted': enabled to add it back; 'unavailable': not offered (inside an engagement) */
+ conclusion?: 'added' | 'deleted' | 'unavailable';onAddConclusion?: () => void;}) {
  // CR (Dec 17): Add section opens a menu — a full Section, or Q/A only (a question row with no section header)
  return (
  <div className="flex items-center justify-center">
@@ -2380,6 +2382,14 @@ function BetweenSectionToolbar({
  <List className="h-4 w-4 mr-2 shrink-0" />
  <div><p className="text-sm">Q/A only</p><p className="text-xs text-muted-foreground">Question row, no section header</p></div>
  </DropdownMenuItem>
+ {conclusion !== 'unavailable' && <>
+ <DropdownMenuSeparator />
+ {/* One Conclusion per checklist — enabled only after it has been deleted */}
+ <DropdownMenuItem disabled={conclusion === 'added'} onClick={() => onAddConclusion?.()}>
+ <PenLine className="h-4 w-4 mr-2 shrink-0" />
+ <div><p className="text-sm">Conclusion</p><p className="text-xs text-muted-foreground">{conclusion === 'added' ? 'Already added — one per checklist' : 'Sign-off section, added at the end'}</p></div>
+ </DropdownMenuItem>
+ </>}
  </DropdownMenuContent>
  </DropdownMenu>
  </div>
@@ -2701,11 +2711,19 @@ export function DocumentView({
  {/* Add section — bottom of checklist, edit mode only */}
  {!isPreviewMode && (
  <BetweenSectionToolbar
- onAddSection={(qaOnly) => handleAddCategoryAtPosition(checklist.sections.length - 1, 'below', qaOnly)} />
+ onAddSection={(qaOnly) => handleAddCategoryAtPosition(checklist.sections.length - 1, 'below', qaOnly)}
+ conclusion={isEngagementMode ? 'unavailable' : checklist.hideConclusion ? 'deleted' : 'added'}
+ onAddConclusion={() => onUpdate({...checklist, hideConclusion: undefined })} />
  )}
 
- {/* Sign Off — appears at the bottom of every checklist */}
- <ChecklistSignOff checklist={checklist} isPreviewMode={isPreviewMode} isEngagementMode={isEngagementMode} />
+ {/* Conclusion (sign-off) — at the bottom of the checklist unless deleted in the template builder; deletable there only */}
+ {!checklist.hideConclusion &&
+ <ChecklistSignOff
+ checklist={checklist}
+ isPreviewMode={isPreviewMode}
+ isEngagementMode={isEngagementMode}
+ onDelete={isEngagementMode ? undefined : () => onUpdate({...checklist, hideConclusion: true })} />
+ }
  </div>
 
  {/* Drag overlay */}

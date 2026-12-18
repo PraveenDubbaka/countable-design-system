@@ -644,7 +644,7 @@ export function buildEngagementChecklistPdf(checklist: Checklist, meta: Checklis
     doc.line(MARGIN, y, MARGIN + CONTENT_W, y);
   });
 
-  drawSignOff(doc, y, checklist);
+  if (!checklist.hideConclusion) drawSignOff(doc, y, checklist);
 
   const total = doc.getNumberOfPages();
   for (let p = 1; p <= total; p++) {

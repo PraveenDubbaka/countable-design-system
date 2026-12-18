@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
- CheckCircle2, ChevronDown, ChevronRight, Clock, PenLine, Trash2,
+ CheckCircle2, ChevronDown, ChevronRight, Clock, MoreVertical, PenLine, Trash2,
 } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { RichTextToolbar } from "@/components/RichTextToolbar";
 import { cn } from "@/lib/utils";
@@ -122,10 +123,13 @@ export function ChecklistSignOff({
  checklist,
  isPreviewMode = false,
  isEngagementMode = false,
+ onDelete,
 }: {
  checklist: Checklist;
  isPreviewMode?: boolean;
  isEngagementMode?: boolean;
+ /** Template builder only: removes the Conclusion; Add section > Conclusion adds it back */
+ onDelete?: () => void;
  numberingFormat?: string;
  showNumbering?: boolean;
 }) {
@@ -323,6 +327,30 @@ export function ChecklistSignOff({
  onFormatAction={handleFormatAction}
  toolbarRef={toolbarRef}
  />
+ )}
+
+ {/* Section menu — edit mode in the template builder only; sits outside the box in the left gutter, like the other sections */}
+ {onDelete && !isPreviewMode && (
+ <div className="absolute -left-6 top-0 h-12 w-6 flex items-center justify-center z-20 opacity-0 group-hover/section:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 transition-opacity duration-100">
+ <DropdownMenu>
+ <DropdownMenuTrigger asChild>
+ <button
+ className="flex items-center justify-center w-5 h-5 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+ aria-label="Conclusion actions"
+ >
+ <MoreVertical className="h-3.5 w-3.5" />
+ </button>
+ </DropdownMenuTrigger>
+ <DropdownMenuContent side="bottom" align="start" sideOffset={4} className="min-w-[200px] p-1">
+ <DropdownMenuItem
+ onClick={onDelete}
+ className="text-destructive focus:text-destructive focus:bg-destructive/10"
+ >
+ <Trash2 className="h-4 w-4 mr-2 shrink-0" />Delete section
+ </DropdownMenuItem>
+ </DropdownMenuContent>
+ </DropdownMenu>
+ </div>
  )}
 
  {/* Section header — at least 48px; taller (py-3) only for a checklist-defined multi-line conclusionTitle */}
