@@ -2387,7 +2387,7 @@ function BetweenSectionToolbar({
  {/* One Conclusion per checklist — enabled only after it has been deleted */}
  <DropdownMenuItem disabled={conclusion === 'added'} onClick={() => onAddConclusion?.()}>
  <PenLine className="h-4 w-4 mr-2 shrink-0" />
- <div><p className="text-sm">Conclusion</p><p className="text-xs text-muted-foreground">{conclusion === 'added' ? 'Already added — one per checklist' : 'Sign-off section, added at the end'}</p></div>
+ <div><p className="text-sm">Conclusion</p><p className="text-xs text-muted-foreground">Sign-off section, added at the end</p></div>
  </DropdownMenuItem>
  </>}
  </DropdownMenuContent>
