@@ -63,7 +63,12 @@ export function useTemplatesGlobalTabActive(): boolean {
   return active;
 }
 
-// Opens Settings › My Account › Firm Info (handled in GlobalHeader).
-export function openPegPactSettings() {
+// Opens Settings › My Account › Firm Info (handled in GlobalHeader). Pages outside the app shell, like the Workbook
+// window, open the app in a new tab with ?settings=firm-info instead.
+export function openPegPactSettings(inNewWindow = false) {
+  if (inNewWindow) {
+    window.open(`${import.meta.env.BASE_URL}dashboard?settings=firm-info`, "_blank");
+    return;
+  }
   window.dispatchEvent(new CustomEvent("open-settings-firm-info"));
 }

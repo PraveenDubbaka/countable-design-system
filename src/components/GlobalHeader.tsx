@@ -68,6 +68,15 @@ export function GlobalHeader({ title, headerContent }: { title?: string; headerC
    setSettingsOpen(true);
   };
   window.addEventListener("open-settings-firm-info", handler);
+  // Opened from a page outside the app shell (e.g. the Workbook window's PEG/PACT link): ?settings=firm-info
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("settings") === "firm-info") {
+   params.delete("settings");
+   const qs = params.toString();
+   window.history.replaceState(window.history.state, "", window.location.pathname + (qs ? `?${qs}` : "") + window.location.hash);
+   setSettingsFirmNav({ tab: "firm-info", addOffice: false });
+   setSettingsOpen(true);
+  }
   return () => window.removeEventListener("open-settings-firm-info", handler);
  }, []);
 

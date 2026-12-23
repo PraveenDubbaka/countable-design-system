@@ -22,6 +22,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Row, Group, GROUPS } from "@/lib/tbGroups";
 import { entityNameFor } from "@/lib/entityName";
+import { WorkbookNotes } from "@/components/WorkbookNotes";
 
 export type { Row, Group };
 
@@ -181,6 +182,18 @@ export default function Workbook() {
 
  {/* Main */}
  <main className="flex-1 min-w-0 overflow-auto bg-background">
+ {active === "notes" ? (
+ <WorkbookNotes
+ engagementId={engagement.id}
+ clientName={entityNameFor(engagement.client, engagement.id, "stacked")}
+ yearEndLabel={engagement.yearEnd.replace(/^([A-Z][a-z]{2}) (\d+),/, (_m, mon: string, d: string) => `${({ Jan: "January", Feb: "February", Mar: "March", Apr: "April", May: "May", Jun: "June", Jul: "July", Aug: "August", Sep: "September", Oct: "October", Nov: "November", Dec: "December" } as Record<string, string>)[mon] ?? mon} ${d},`)}
+ sidebarToggle={!sidebarOpen ? (
+ <button onClick={() => setSidebarOpen(true)} className="h-9 w-9 rounded-md flex items-center justify-center border border-border bg-card hover:bg-muted text-foreground" aria-label="Open sidebar">
+ <ChevronRight className="h-4 w-4" />
+ </button>
+ ) : undefined}
+ />
+ ) : (
  <div className="px-8 py-6">
  {/* Toolbar (collapse / refresh) */}
  <div className="flex items-center gap-2 mb-4">
@@ -346,6 +359,7 @@ export default function Workbook() {
  </table>
  </div>
  </div>
+ )}
  </main>
  </div>
  </div>

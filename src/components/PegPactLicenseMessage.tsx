@@ -10,6 +10,8 @@ interface PegPactLicenseMessageProps {
   className?: string;
   // Called before Settings opens, so a side panel or sheet can close itself first.
   onBeforeOpenSettings?: () => void;
+  // For pages outside the app shell (no Settings panel), e.g. the Workbook window: open Settings in a new tab.
+  openSettingsInNewWindow?: boolean;
 }
 
 function Illustration({ size }: { size: "page" | "panel" }) {
@@ -42,7 +44,7 @@ function Illustration({ size }: { size: "page" | "panel" }) {
   );
 }
 
-export function PegPactLicenseMessage({ size = "page", hasDarkSecondary = false, className, onBeforeOpenSettings }: PegPactLicenseMessageProps) {
+export function PegPactLicenseMessage({ size = "page", hasDarkSecondary = false, className, onBeforeOpenSettings, openSettingsInNewWindow = false }: PegPactLicenseMessageProps) {
   return (
     <div
       className={cn(
@@ -56,7 +58,7 @@ export function PegPactLicenseMessage({ size = "page", hasDarkSecondary = false,
       <div className={cn("flex flex-col items-center", size === "page" ? "gap-2 max-w-md" : "gap-1.5 max-w-[300px]")}>
         <button
           type="button"
-          onClick={() => { onBeforeOpenSettings?.(); openPegPactSettings(); }}
+          onClick={() => { onBeforeOpenSettings?.(); openPegPactSettings(openSettingsInNewWindow); }}
           className={cn(
             "whitespace-nowrap font-semibold hover:underline focus:outline-none focus-visible:underline",
             size === "page" ? "text-base" : "text-[13px]",
