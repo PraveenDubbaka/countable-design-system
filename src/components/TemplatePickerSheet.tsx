@@ -32,7 +32,7 @@ export function TemplatePickerSheet({
         <DialogPrimitive.Content
           onOpenAutoFocus={e => e.preventDefault()}
           aria-describedby={undefined}
-          className="fixed inset-y-0 right-0 z-50 flex h-full w-[360px] max-w-[90vw] flex-col bg-card shadow-2xl outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right data-[state=closed]:duration-200 data-[state=open]:duration-300"
+          className="fixed inset-y-0 right-0 z-50 flex h-full w-[360px] max-w-[90vw] flex-col overflow-hidden rounded-l-2xl bg-card shadow-2xl outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right data-[state=closed]:duration-200 data-[state=open]:duration-300"
         >
           <div className="flex items-center justify-between px-5 pt-4 pb-2">
             <DialogPrimitive.Title className="text-lg font-semibold text-foreground">{title}</DialogPrimitive.Title>
