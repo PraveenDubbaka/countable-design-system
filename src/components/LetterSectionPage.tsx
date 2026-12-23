@@ -1,7 +1,7 @@
 import { forwardRef, useImperativeHandle, useState, useEffect, useRef } from "react";
 import { ChevronRight, Search, Upload } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { TemplatePickerSheet } from "@/components/TemplatePickerSheet";
 import { cn } from "@/lib/utils";
 import { LetterIcon } from "@/components/icons/LetterIcon";
 import { readJsonFromLocalStorage, writeJsonToLocalStorage } from "@/lib/safeJson";
@@ -271,23 +271,17 @@ export const LetterSectionPage = forwardRef<LetterSectionPageHandle, LetterSecti
 
  <input ref={uploadRef} type="file" accept=".pdf,.doc,.docx" className="hidden" onChange={handleUpload} />
 
- {/* Template selector panel */}
- <Sheet open={showTemplatePanel} onOpenChange={setShowTemplatePanel}>
- <SheetContent side="right" className="w-[420px] sm:w-[480px] p-0 flex flex-col">
- <SheetHeader className="px-5 pt-5 pb-3 border-b border-border/60">
- <SheetTitle className="text-base">Select letter template</SheetTitle>
- </SheetHeader>
- <div className="flex border-b border-border/60">
- <button onClick={() => setTemplateTab('my')} className={cn("flex-1 py-2.5 text-sm font-medium border-b-2 transition-colors", templateTab === 'my' ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>My Templates</button>
- <button onClick={() => setTemplateTab('global')} className={cn("flex-1 py-2.5 text-sm font-medium border-b-2 transition-colors", templateTab === 'global' ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>Global Templates</button>
- </div>
- <div className="px-4 py-3 border-b border-border/40">
- <div className="relative">
- <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
- <Input placeholder="Search" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="pl-8 h-8 text-sm" />
- </div>
- </div>
- <div className="flex-1 overflow-y-auto px-2 py-2">
+ {/* Template selector panel (right-side overlay, as in prod) */}
+ <TemplatePickerSheet
+ open={showTemplatePanel}
+ onOpenChange={setShowTemplatePanel}
+ title="Select letter template"
+ tab={templateTab}
+ onTabChange={setTemplateTab}
+ search={searchQuery}
+ onSearchChange={setSearchQuery}
+ >
+ <>
  {templateTab === 'global' && !pegPactSubscribed ? (
  <PegPactLicenseMessage size="panel" onBeforeOpenSettings={() => setShowTemplatePanel(false)} />
  ) : templateTab === 'global' ? (
@@ -304,9 +298,8 @@ export const LetterSectionPage = forwardRef<LetterSectionPageHandle, LetterSecti
  <p className="text-sm text-muted-foreground">No personal templates yet</p>
  </div>
  )}
- </div>
- </SheetContent>
- </Sheet>
+ </>
+ </TemplatePickerSheet>
  </>
  );
  }

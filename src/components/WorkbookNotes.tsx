@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, Minimize2, RefreshCw, Search, Trash2, X, FileText } from "lucide-react";
+import { ChevronDown, ChevronRight, Minimize2, RefreshCw, Search, Trash2, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -9,7 +9,7 @@ import { PegPactLicenseMessage } from "@/components/PegPactLicenseMessage";
 import { usePegPactSubscribed } from "@/lib/pegPact";
 import { GLOBAL_NOTE_TEMPLATES, MY_NOTE_TEMPLATES, type NoteTemplate } from "@/lib/globalNotes";
 import { readJsonFromLocalStorage } from "@/lib/safeJson";
-import { cn } from "@/lib/utils";
+import { TemplatePickerSheet } from "@/components/TemplatePickerSheet";
 
 // Workbook › Notes to Financial Information (prod: platform.countable.co/trial-balance-working-sheet/<id>/fs-notes).
 // Add notes › From My Templates / From Global Templates / Create new category. Global Templates need a PEG/PACT licence;
@@ -148,53 +148,32 @@ export function WorkbookNotes({ engagementId, clientName, yearEndLabel, sidebarT
         </div>
       </div>
 
-      {/* Add notes panel */}
-      {panelTab && (
-        <>
-          <div className="absolute inset-0 bg-black/20 z-10" onClick={closePanel} />
-          <aside className="absolute right-0 top-0 bottom-0 w-[350px] bg-card border-l border-border shadow-xl z-20 flex flex-col animate-in slide-in-from-right-5 duration-200">
-            <div className="flex items-center justify-between px-5 py-3">
-              <h3 className="font-semibold text-base text-foreground">Add notes</h3>
-              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={closePanel} aria-label="Close"><X className="h-4 w-4" /></Button>
-            </div>
-            <div className="flex border-b border-border">
-              {(["my", "global"] as const).map(t => (
-                <button
-                  key={t}
-                  onClick={() => { setPanelTab(t); setPanelPicked(new Set()); }}
-                  className={cn("flex-1 py-2.5 text-sm font-medium text-center border-b-2 -mb-px transition-colors",
-                    panelTab === t ? "text-primary border-primary" : "text-muted-foreground border-transparent hover:text-foreground")}
-                >
-                  {t === "my" ? "My Templates" : "Global Templates"}
-                </button>
-              ))}
-            </div>
-            <div className="flex-1 overflow-y-auto">
-              {panelBlocked ? (
-                <PegPactLicenseMessage size="panel" className="h-full" openSettingsInNewWindow />
-              ) : (
-                <div className="p-2">
-                  {panelTemplates.map(t => (
-                    <label key={t.id} className="flex items-center gap-2 px-2 py-2 rounded-md hover:bg-muted text-sm cursor-pointer">
-                      <Checkbox checked={panelPicked.has(t.id)} onCheckedChange={() => setPanelPicked(s => toggle(s, t.id))} />
-                      <FileText className="h-4 w-4 text-emerald-600 shrink-0" />
-                      <span className="truncate">{t.name}</span>
-                    </label>
-                  ))}
-                </div>
-              )}
-            </div>
-            {!panelBlocked && (
-              <div className="flex gap-3 p-4 border-t border-border">
-                <Button variant="outline" className="flex-1" onClick={closePanel}>Cancel</Button>
-                <Button className="flex-1" disabled={panelPicked.size === 0} onClick={addFromTemplates}>Add notes</Button>
-              </div>
-            )}
-          </aside>
-        </>
-      )}
+      {/* Add notes panel (right-side overlay, as in prod) */}
+ <TemplatePickerSheet
+ open={panelTab !== null}
+ onOpenChange={v => { if (!v) closePanel(); }}
+ title="Add notes"
+ tab={panelTab ?? "my"}
+ onTabChange={t => { setPanelTab(t); setPanelPicked(new Set()); }}
+ footer={panelBlocked ? undefined : (
+ <>
+ <Button variant="outline" className="flex-1" onClick={closePanel}>Cancel</Button>
+ <Button className="flex-1" disabled={panelPicked.size === 0} onClick={addFromTemplates}>Add notes</Button>
+ </>
+ )}
+ >
+ {panelBlocked ? (
+ <PegPactLicenseMessage size="panel" className="h-full" openSettingsInNewWindow />
+ ) : panelTemplates.map(t => (
+ <label key={t.id} className="flex items-center gap-2 px-2 py-2 rounded-md hover:bg-muted text-sm cursor-pointer">
+ <Checkbox checked={panelPicked.has(t.id)} onCheckedChange={() => setPanelPicked(s => toggle(s, t.id))} />
+ <FileText className="h-4 w-4 text-emerald-600 shrink-0" />
+ <span className="truncate">{t.name}</span>
+ </label>
+ ))}
+ </TemplatePickerSheet>
 
-      {/* Create new category */}
+ {/* Create new category */}
       <Dialog open={categoryOpen} onOpenChange={setCategoryOpen}>
         <DialogContent className="sm:max-w-[400px]">
           <DialogHeader><DialogTitle>Create new category</DialogTitle></DialogHeader>

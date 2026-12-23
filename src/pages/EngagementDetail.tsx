@@ -3593,17 +3593,14 @@ export default function EngagementDetail() {
  </div>
 
  {/* Right Panel or Add Checklist Sheet */}
- {showAddChecklistSheet ? (
+ <EngagementRightPanel />
+ {/* Template pickers: right-side overlay panels, as in prod */}
  <AddChecklistSheet open={showAddChecklistSheet} onClose={() => setShowAddChecklistSheet(false)} onSelect={handleAddChecklist} />
- ) : showReportTemplatePanel ? (
  <SelectReportTemplatePanel
  open={showReportTemplatePanel}
  onClose={() => setShowReportTemplatePanel(false)}
  onAdd={(r) => { setShowReportTemplatePanel(false); toast.success(`${r.name} added`); }}
  />
- ) : (
- <EngagementRightPanel />
- )}
 
  {/* Document Request Panel */}
  <Sheet open={showRequestPanel} onOpenChange={(v) => { setShowRequestPanel(v); if (!v) setRequestPanelFullscreen(false); }}>

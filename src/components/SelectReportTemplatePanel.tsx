@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, ChevronRight, Folder, Search, X, FileText } from 'lucide-react';
+import { ChevronDown, ChevronRight, Folder, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { PegPactLicenseMessage } from '@/components/PegPactLicenseMessage';
 import { usePegPactSubscribed } from '@/lib/pegPact';
-import { cn } from '@/lib/utils';
+import { TemplatePickerSheet } from '@/components/TemplatePickerSheet';
 
 // Financial Statements › Reports › "Select report template" (prod). Global Templates need a PEG/PACT licence; without one
 // the Global tab shows the licence message (prod currently hides the tab; unified per the Dec 2026 PEG/PACT CR).
@@ -35,7 +34,6 @@ export function SelectReportTemplatePanel({ open, onClose, onAdd }: SelectReport
  const pegPactSubscribed = usePegPactSubscribed();
 
  useEffect(() => { if (open) { setTab('my'); setSearch(''); setPicked(null); } }, [open]);
- if (!open) return null;
 
  const q = search.trim().toLowerCase();
  const folders = (tab === 'my' ? MY_REPORT_FOLDERS : GLOBAL_REPORT_FOLDERS)
@@ -45,30 +43,22 @@ export function SelectReportTemplatePanel({ open, onClose, onAdd }: SelectReport
  const pickedReport = (tab === 'my' ? MY_REPORT_FOLDERS : GLOBAL_REPORT_FOLDERS).flatMap(f => f.reports).find(r => r.id === picked);
 
  return (
- <div className="w-80 shrink-0 overflow-hidden border-l border-border bg-card h-full flex flex-col animate-in slide-in-from-right-5 duration-200">
- <div className="flex items-center justify-between px-4 py-3 border-b border-border">
- <h3 className="font-semibold text-base text-foreground">Select report template</h3>
- <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onClose} aria-label="Close"><X className="h-4 w-4" /></Button>
- </div>
- <div className="flex border-b border-border">
- {(['my', 'global'] as const).map(t => (
- <button
- key={t}
- onClick={() => { setTab(t); setPicked(null); }}
- className={cn('flex-1 min-w-0 py-2.5 text-sm font-medium text-center whitespace-nowrap border-b-2 -mb-px transition-colors',
- tab === t ? 'text-primary border-primary' : 'text-muted-foreground border-transparent hover:text-foreground')}
+ <TemplatePickerSheet
+ open={open}
+ onOpenChange={v => { if (!v) onClose(); }}
+ title="Select report template"
+ tab={tab}
+ onTabChange={t => { setTab(t); setPicked(null); }}
+ search={search}
+ onSearchChange={setSearch}
+ footer={blocked ? undefined : (
+ <>
+ <Button variant="outline" className="flex-1" onClick={onClose}>Cancel</Button>
+ <Button className="flex-1" disabled={!pickedReport} onClick={() => pickedReport && onAdd({ ...pickedReport, source: tab })}>Add Report</Button>
+ </>
+ )}
  >
- {t === 'my' ? 'My Templates' : 'Global Templates'}
- </button>
- ))}
- </div>
- <div className="px-4 py-2">
- <div className="relative">
- <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
- <Input placeholder="Search" value={search} onChange={e => setSearch(e.target.value)} className="h-9 pl-9" />
- </div>
- </div>
- <div className="flex-1 overflow-y-auto px-2 pb-4">
+ <>
  {blocked ? (
  <PegPactLicenseMessage size="panel" onBeforeOpenSettings={onClose} />
  ) : folders.length === 0 ? (
@@ -96,13 +86,7 @@ export function SelectReportTemplatePanel({ open, onClose, onAdd }: SelectReport
  </div>
  );
  })}
- </div>
- {!blocked && (
- <div className="flex gap-3 p-4 border-t border-border">
- <Button variant="outline" className="flex-1" onClick={onClose}>Cancel</Button>
- <Button className="flex-1" disabled={!pickedReport} onClick={() => pickedReport && onAdd({ ...pickedReport, source: tab })}>Add Report</Button>
- </div>
- )}
- </div>
+ </>
+ </TemplatePickerSheet>
  );
 }

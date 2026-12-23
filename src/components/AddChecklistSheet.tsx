@@ -1,13 +1,12 @@
 import { useState, useEffect } from 'react';
-import { X, Search, ChevronRight, ChevronDown, Folder } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { ChevronRight, ChevronDown, Folder } from 'lucide-react';
 import { ChecklistIcon } from '@/components/icons/ChecklistIcon';
 import { readJsonFromLocalStorage } from '@/lib/safeJson';
 import { cn } from '@/lib/utils';
 import { getGlobalTemplateChecklist } from '@/lib/globalTemplates';
 import { PegPactLicenseMessage } from '@/components/PegPactLicenseMessage';
 import { usePegPactSubscribed } from '@/lib/pegPact';
+import { TemplatePickerSheet } from '@/components/TemplatePickerSheet';
 
 // Global Templates offered here (same templates as Templates › Checklists › Global Templates). Needs a PEG/PACT licence.
 const GLOBAL_CHECKLIST_OPTIONS: { id: string; name: string }[] = [
@@ -85,49 +84,19 @@ export function AddChecklistSheet({ open, onClose, onSelect }: AddChecklistSheet
  const q = searchQuery.trim().toLowerCase();
  const globalOptions = GLOBAL_CHECKLIST_OPTIONS.filter(o => !q || o.name.toLowerCase().includes(q));
 
- if (!open) return null;
 
  return (
- <div className="w-80 border-l border-border bg-card h-full flex flex-col animate-in slide-in-from-right-5 duration-200">
- {/* Header */}
- <div className="flex items-center justify-between px-4 py-3 border-b border-border">
- <h3 className="font-semibold text-base text-foreground">Select a checklist</h3>
- <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onClose}>
- <X className="h-4 w-4" />
- </Button>
- </div>
-
- {/* Tabs */}
- <div className="flex border-b border-border">
- {(['my', 'global'] as const).map(t => (
- <button
- key={t}
- onClick={() => setTab(t)}
- className={cn(
- 'flex-1 py-2.5 text-sm font-medium text-center border-b-2 -mb-px transition-colors',
- tab === t ? 'text-primary border-primary' : 'text-muted-foreground border-transparent hover:text-foreground',
- )}
+ <TemplatePickerSheet
+ open={open}
+ onOpenChange={v => { if (!v) onClose(); }}
+ title="Select a checklist"
+ tab={tab}
+ onTabChange={setTab}
+ search={searchQuery}
+ onSearchChange={setSearchQuery}
  >
- {t === 'my' ? 'My Templates' : 'Global Templates'}
- </button>
- ))}
- </div>
-
- {/* Search */}
- <div className="px-4 py-2">
- <div className="relative">
- <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
- <Input
- placeholder=""
- value={searchQuery}
- onChange={e => setSearchQuery(e.target.value)}
- className="h-9 pl-9"
- />
- </div>
- </div>
-
  {/* Folder list */}
- <div className="flex-1 overflow-y-auto px-2 pb-4">
+ <div>
  {tab === 'global' && !pegPactSubscribed ? (
  <PegPactLicenseMessage size="panel" onBeforeOpenSettings={onClose} />
  ) : tab === 'global' ? (
@@ -200,6 +169,6 @@ export function AddChecklistSheet({ open, onClose, onSelect }: AddChecklistSheet
  ))
  )}
  </div>
- </div>
+ </TemplatePickerSheet>
  );
 }
