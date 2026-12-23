@@ -1306,6 +1306,52 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
 
  // Render global template item with checkbox.
  // onToggle overrides the default toggleGlobalFolder — pass toggleGlobalWorksheet for the worksheets panel.
+ // Search + expand + add/copy row under the My / Global tabs on the Templates page (prod shows it for every type)
+ const renderTemplatesSearchRow = () => (
+ <div className={`p-3 pt-1 ${isTemplatesPanelCollapsed ? "hidden" : ""}`}>
+ <div className="flex gap-2">
+ <div className="relative flex-1">
+ <Search className={cn("absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4", hasDarkSecondary ? "text-white/50" : "text-muted-foreground")} />
+ <Input placeholder="Search" className={cn("pl-8 h-8 text-sm border-0 shadow-sm", hasDarkSecondary ? "bg-white/10 text-white placeholder:text-white/40" : "bg-card/80")} value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
+ </div>
+ <button className={cn("h-9 w-9 rounded-md flex items-center justify-center transition-colors", hasDarkSecondary ? "bg-white/10 hover:bg-white/20" : "bg-primary/10 hover:bg-primary/20")}>
+ <svg width="17" height="17" viewBox="0 0 17 17" fill="none" xmlns="http://www.w3.org/2000/svg">
+ <path d="M9.72214 6.94412L14.5833 2.08301M14.5833 2.08301H10.4166M14.5833 2.08301V6.24967M6.94436 9.7219L2.08325 14.583M2.08325 14.583H6.24992M2.08325 14.583L2.08325 10.4163" stroke={hasDarkSecondary ? "white" : "#074075"} strokeWidth="1.38889" strokeLinecap="round" strokeLinejoin="round" />
+ </svg>
+ </button>
+ {activeTab === "firm" && (
+ <>
+ <Button size="icon" className="h-9 w-9 bg-[#1C63A6] hover:bg-[#1a5a9e] shadow-sm">
+ <Plus className="h-4 w-4 text-primary-foreground icon-plus" />
+ </Button>
+ <Button size="icon" variant="secondary" className="h-9 w-9 text-destructive hover:text-destructive focus-visible:text-destructive">
+ <Trash2 className="h-4 w-4" />
+ </Button>
+ </>
+ )}
+ {activeTab === "master" && (
+ <Tooltip>
+ <TooltipTrigger asChild>
+ <Button
+ size="icon"
+ className="h-9 w-9 bg-[#1C63A6] hover:bg-[#1a5a9e] shadow-sm"
+ disabled={selectedTemplates.size === 0}
+ onClick={() => setBulkAddDialogOpen(true)}
+ >
+ <Files className="h-4 w-4 text-primary-foreground" />
+ </Button>
+ </TooltipTrigger>
+ <TooltipContent>
+ {selectedTemplates.size > 0
+ ? `Add ${selectedTemplates.size} selected to My Templates`
+ : "Select templates to add"}
+ </TooltipContent>
+ </Tooltip>
+ )}
+ </div>
+ </div>
+ );
+
  const renderGlobalTemplate = (template: GlobalTemplate, depth = 0, onToggle?: (id: string) => void) => {
  const q = searchQuery.trim().toLowerCase();
  const globalTemplateMatches = (t: GlobalTemplate): boolean => {
@@ -3844,48 +3890,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  </button>
  </div>
 
- <div className={`p-3 pt-1 ${isTemplatesPanelCollapsed ? "hidden" : ""}`}>
- <div className="flex gap-2">
- <div className="relative flex-1">
- <Search className={cn("absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4", hasDarkSecondary ? "text-white/50" : "text-muted-foreground")} />
- <Input placeholder="Search" className={cn("pl-8 h-8 text-sm border-0 shadow-sm", hasDarkSecondary ? "bg-white/10 text-white placeholder:text-white/40" : "bg-card/80")} value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
- </div>
- <button className={cn("h-9 w-9 rounded-md flex items-center justify-center transition-colors", hasDarkSecondary ? "bg-white/10 hover:bg-white/20" : "bg-primary/10 hover:bg-primary/20")}>
- <svg width="17" height="17" viewBox="0 0 17 17" fill="none" xmlns="http://www.w3.org/2000/svg">
- <path d="M9.72214 6.94412L14.5833 2.08301M14.5833 2.08301H10.4166M14.5833 2.08301V6.24967M6.94436 9.7219L2.08325 14.583M2.08325 14.583H6.24992M2.08325 14.583L2.08325 10.4163" stroke={hasDarkSecondary ? "white" : "#074075"} strokeWidth="1.38889" strokeLinecap="round" strokeLinejoin="round" />
- </svg>
- </button>
- {activeTab === "firm" && (
- <>
- <Button size="icon" className="h-9 w-9 bg-[#1C63A6] hover:bg-[#1a5a9e] shadow-sm">
- <Plus className="h-4 w-4 text-primary-foreground icon-plus" />
- </Button>
- <Button size="icon" variant="secondary" className="h-9 w-9 text-destructive hover:text-destructive focus-visible:text-destructive">
- <Trash2 className="h-4 w-4" />
- </Button>
- </>
- )}
- {activeTab === "master" && (
- <Tooltip>
- <TooltipTrigger asChild>
- <Button
- size="icon"
- className="h-9 w-9 bg-[#1C63A6] hover:bg-[#1a5a9e] shadow-sm"
- disabled={selectedTemplates.size === 0}
- onClick={() => setBulkAddDialogOpen(true)}
- >
- <Files className="h-4 w-4 text-primary-foreground" />
- </Button>
- </TooltipTrigger>
- <TooltipContent>
- {selectedTemplates.size > 0
- ? `Add ${selectedTemplates.size} selected to My Templates`
- : "Select templates to add"}
- </TooltipContent>
- </Tooltip>
- )}
- </div>
- </div>
+ {renderTemplatesSearchRow()}
 
  <div className={`flex-1 overflow-y-auto p-2 pt-0 ${isTemplatesPanelCollapsed ? "hidden" : ""}`}>
  {(activeTab === "firm" || pegPactSubscribed) && (() => {
@@ -3983,6 +3988,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  Global Templates
  </button>
  </div>
+ {renderTemplatesSearchRow()}
  <div className={`flex-1 overflow-y-auto p-2 pt-0 ${isTemplatesPanelCollapsed ? "hidden" : ""}`}>
  {activeTab === "firm" ? (
  <div className="flex flex-col items-center justify-center h-32 gap-2 text-center px-4">
@@ -4007,6 +4013,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  Global Templates
  </button>
  </div>
+ {renderTemplatesSearchRow()}
  <div className={`flex-1 overflow-y-auto p-2 pt-0 ${isTemplatesPanelCollapsed ? "hidden" : ""}`}>
  {activeTab === "firm" ? (
  <div className="flex flex-col items-center justify-center h-32 gap-2 text-center px-4">
@@ -4035,6 +4042,7 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  Global Templates
  </button>
  </div>
+ {renderTemplatesSearchRow()}
  {activeTab === "firm" ? (
  /* My Templates: empty state */
  <div className={`flex-1 flex flex-col items-center justify-center gap-3 px-4 py-8 text-center ${isTemplatesPanelCollapsed ? "hidden" : ""}`}>
@@ -4067,6 +4075,10 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  </div>
  ) : (
  <div className={`flex-1 overflow-y-auto p-2 pt-0 ${isTemplatesPanelCollapsed ? "hidden" : ""}`}>
+ <label className={cn("flex items-center gap-2 px-2 py-1.5 text-sm cursor-pointer", hasDarkSecondary ? "text-white/80" : "text-foreground")}>
+ <input type="checkbox" className="h-4 w-4 rounded border-border accent-primary" />
+ Select all
+ </label>
  {pegPactSubscribed && GLOBAL_NOTE_TEMPLATES.map(note => (
  <div key={note.id} className={cn("flex items-center gap-2 py-1.5 px-2 rounded-md text-sm font-medium select-none", hasDarkSecondary ? "text-white/80 hover:bg-white/10" : "text-foreground hover:bg-muted/50")}>
  <NotebookPen className="h-4 w-4 flex-shrink-0 text-yellow-500" />

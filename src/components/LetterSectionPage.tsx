@@ -1,8 +1,8 @@
 import { forwardRef, useImperativeHandle, useState, useEffect, useRef } from "react";
-import { ChevronRight, Search, Upload } from "lucide-react";
+import { Search, Upload } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { TemplatePickerSheet } from "@/components/TemplatePickerSheet";
-import { cn } from "@/lib/utils";
+import { FolderSolidIcon } from "@/components/icons/FolderIcons";
 import { LetterIcon } from "@/components/icons/LetterIcon";
 import { readJsonFromLocalStorage, writeJsonToLocalStorage } from "@/lib/safeJson";
 import { LetterView } from "@/components/LetterView";
@@ -79,8 +79,8 @@ function TemplateTreeNode({ node, depth, expanded, onToggle, onSelect }: {
  style={{ paddingLeft: `${depth * 16 + 8}px` }}
  onClick={() => onToggle(node.id)}
  >
- <ChevronRight className={cn("h-3.5 w-3.5 text-muted-foreground flex-shrink-0 transition-transform", isOpen && "rotate-90")} />
- <span className="font-medium text-foreground">{node.name}</span>
+ <FolderSolidIcon className="h-4 w-4 text-[#0F2A4A] dark:text-white flex-shrink-0" />
+ <span className="font-semibold text-[15px] text-foreground">{node.name}</span>
  </div>
  {isOpen && node.children?.map(child => (
  <TemplateTreeNode key={child.id} node={child} depth={depth + 1} expanded={expanded} onToggle={onToggle} onSelect={onSelect} />

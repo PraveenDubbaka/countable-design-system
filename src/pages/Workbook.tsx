@@ -6,7 +6,7 @@ import {
  Search,
  Download,
  Plus,
- Minimize2,
+ Maximize2,
  RefreshCw,
  FileText,
 } from "lucide-react";
@@ -23,6 +23,8 @@ import { cn } from "@/lib/utils";
 import { Row, Group, GROUPS } from "@/lib/tbGroups";
 import { entityNameFor } from "@/lib/entityName";
 import { WorkbookNotes } from "@/components/WorkbookNotes";
+import { PanelToggleIcon } from "@/components/icons/PanelToggleIcon";
+import { FolderSolidIcon } from "@/components/icons/FolderIcons";
 
 export type { Row, Group };
 
@@ -51,7 +53,7 @@ type NavKey =
 const NAV_ITEMS: { id: NavKey; label: string }[] = [
  { id: "tb-grouping", label: "Trial Balance Grouping" },
  { id: "balance-sheet", label: "Balance Sheet" },
- { id: "income", label: "Statement of Income and R..." },
+ { id: "income", label: "Statement of Income and Retained Earnings" },
  { id: "cash-flows", label: "Statement of Cash Flows" },
  { id: "notes", label: "Notes to Financial Information" },
  { id: "schedules", label: "Schedules" },
@@ -119,61 +121,63 @@ export default function Workbook() {
  { original: 0, adj: 0, final: 0, py1: 0 },
  );
 
+ const typeCode = engagement.type.startsWith("Audit") ? "AUD" : engagement.type.startsWith("Review") ? "REV" : "COM";
+ const sidebarToggleButton = (
+ <button
+ onClick={() => setSidebarOpen(v => !v)}
+ className="h-8 w-8 rounded-md flex items-center justify-center text-[#1C63A6] hover:bg-primary/10 transition-colors"
+ aria-label={sidebarOpen ? "Collapse sidebar" : "Open sidebar"}
+ >
+ <PanelToggleIcon className="h-[18px] w-[18px]" />
+ </button>
+ );
+
  return (
- <div className="flex flex-col h-screen w-screen bg-background text-foreground overflow-hidden">
- {/* Top navy bar */}
- <header className="shrink-0 bg-[hsl(213,68%,28%)] text-white">
- <div className="flex items-center justify-between px-6 py-3 text-sm">
- <div className="flex items-center gap-3">
- <div className="flex items-center gap-2 px-2 py-0.5 rounded-md bg-white/10 font-semibold text-xs tracking-wide">
- <span className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-white/15 text-[10px]">
- {engagement.type.startsWith("Audit") ? "AUD" : engagement.type.startsWith("Review") ? "REV" : "COM"}
- </span>
- </div>
- <span className="opacity-80">Engagement Name:</span>
- <span className="font-semibold">{engagement.id}</span>
- </div>
+ <div
+ className="flex flex-col h-screen w-screen text-foreground overflow-hidden"
+ style={{ backgroundImage: `url(${import.meta.env.BASE_URL}portal-bg.svg)`, backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" }}
+ >
+ {/* Top bar (prod: navy, white text; cards float on the portal background below) */}
+ <header className="shrink-0 text-white">
+ <div className="flex items-center justify-between px-5 h-14 text-[15px]">
  <div className="flex items-center gap-2">
- <span className="opacity-80">Client Name:</span>
- <span className="font-semibold leading-4">{entityNameFor(engagement.client, engagement.id, "stacked", undefined, "block text-[11px] leading-[14px] font-normal text-white/70")}</span>
+ <span className="inline-flex items-center justify-center h-6 w-6 rounded-[3px] bg-white text-primary text-[11px] font-bold">{typeCode[0]}</span>
+ <span className="font-bold">{typeCode}</span>
+ <span className="font-semibold">Engagement Name:</span>
+ <span className="font-bold">{engagement.id}</span>
  </div>
- <div className="flex items-center gap-2">
- <span className="opacity-80">Year End Date:</span>
- <span className="font-semibold">{engagement.yearEnd}</span>
+ <div className="flex items-center gap-1.5">
+ <span className="font-semibold">Client Name:</span>
+ <span className="font-bold leading-4">{entityNameFor(engagement.client, engagement.id, "stacked", undefined, "block text-[11px] leading-[14px] font-normal text-white/70")}</span>
+ </div>
+ <div className="flex items-center gap-1.5">
+ <span className="font-semibold">Year End Date:</span>
+ <span className="font-bold">{engagement.yearEnd}</span>
  </div>
  </div>
  </header>
 
  {/* Body */}
- <div className="flex flex-1 min-h-0">
- {/* LHS menu */}
+ <div className="flex flex-1 min-h-0 gap-1.5 px-1.5 pb-1.5">
+ {/* LHS menu (white card) */}
  {sidebarOpen && (
- <aside className="w-64 shrink-0 border-r border-border bg-card flex flex-col">
- <div className="flex items-center justify-end px-3 py-2 border-b border-border">
- <button
- onClick={() => setSidebarOpen(false)}
- className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
- aria-label="Collapse sidebar"
- >
- <ChevronRight className="h-4 w-4 rotate-180" />
- </button>
- </div>
- <nav className="flex-1 overflow-y-auto px-2 py-3 space-y-0.5">
+ <aside className="w-[340px] shrink-0 rounded-xl bg-card shadow-[0_4px_24px_rgba(0,0,0,0.25)] flex flex-col overflow-hidden">
+ <nav className="flex-1 overflow-y-auto p-2 space-y-0.5">
  {NAV_ITEMS.map((item) => (
  <button
  key={item.id}
  onClick={() => setActive(item.id)}
  className={cn(
- "w-full text-left px-3 py-2 rounded-md text-sm transition-colors flex items-center justify-between group",
- active === item.id
- ? "bg-primary/10 text-primary font-semibold"
- : "text-foreground hover:bg-muted",
+ "w-full text-left px-4 py-2 rounded-md text-[15px] transition-colors flex items-center justify-between gap-2",
+ active === item.id ? "bg-muted text-foreground" : "text-foreground hover:bg-muted/60",
+ item.id === "schedules" && "font-semibold",
  )}
  >
+ <span className="flex items-center gap-2 min-w-0">
+ {item.id === "schedules" && <FolderSolidIcon className="h-4 w-4 shrink-0 text-foreground" />}
  <span className="truncate">{item.label}</span>
- {item.id === "schedules" && (
- <Plus className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100" />
- )}
+ </span>
+ {item.id === "schedules" && <Plus className="h-5 w-5 shrink-0 text-foreground" />}
  </button>
  ))}
  </nav>
@@ -181,33 +185,21 @@ export default function Workbook() {
  )}
 
  {/* Main */}
- <main className="flex-1 min-w-0 overflow-auto bg-background">
+ <main className="flex-1 min-w-0 overflow-auto rounded-xl bg-card shadow-[0_4px_24px_rgba(0,0,0,0.25)]">
  {active === "notes" ? (
  <WorkbookNotes
  engagementId={engagement.id}
  clientName={entityNameFor(engagement.client, engagement.id, "stacked")}
  yearEndLabel={engagement.yearEnd.replace(/^([A-Z][a-z]{2}) (\d+),/, (_m, mon: string, d: string) => `${({ Jan: "January", Feb: "February", Mar: "March", Apr: "April", May: "May", Jun: "June", Jul: "July", Aug: "August", Sep: "September", Oct: "October", Nov: "November", Dec: "December" } as Record<string, string>)[mon] ?? mon} ${d},`)}
- sidebarToggle={!sidebarOpen ? (
- <button onClick={() => setSidebarOpen(true)} className="h-9 w-9 rounded-md flex items-center justify-center border border-border bg-card hover:bg-muted text-foreground" aria-label="Open sidebar">
- <ChevronRight className="h-4 w-4" />
- </button>
- ) : undefined}
+ sidebarToggle={sidebarToggleButton}
  />
  ) : (
  <div className="px-8 py-6">
  {/* Toolbar (collapse / refresh) */}
  <div className="flex items-center gap-2 mb-4">
- {!sidebarOpen && (
- <button
- onClick={() => setSidebarOpen(true)}
- className="h-9 w-9 rounded-md flex items-center justify-center border border-border bg-card hover:bg-muted text-foreground"
- aria-label="Open sidebar"
- >
- <ChevronRight className="h-4 w-4" />
- </button>
- )}
- <button className="h-9 w-9 rounded-md flex items-center justify-center border border-border bg-card hover:bg-muted text-foreground">
- <Minimize2 className="h-4 w-4" />
+ {sidebarToggleButton}
+ <button className="h-9 w-9 rounded-md flex items-center justify-center border border-border bg-card hover:bg-muted text-foreground" aria-label="Expand">
+ <Maximize2 className="h-4 w-4" />
  </button>
  <button className="h-9 w-9 rounded-md flex items-center justify-center border border-border bg-card hover:bg-muted text-foreground">
  <RefreshCw className="h-4 w-4" />

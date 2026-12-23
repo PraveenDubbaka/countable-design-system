@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { ChevronRight, ChevronDown, Folder } from 'lucide-react';
+import { FolderSolidIcon } from '@/components/icons/FolderIcons';
 import { ChecklistIcon } from '@/components/icons/ChecklistIcon';
 import { readJsonFromLocalStorage } from '@/lib/safeJson';
 import { cn } from '@/lib/utils';
@@ -108,9 +108,8 @@ export function AddChecklistSheet({ open, onClose, onSelect }: AddChecklistSheet
  className="flex items-center gap-2 w-full px-2 py-1.5 rounded-md hover:bg-muted text-sm transition-colors"
  onClick={() => setGlobalExpanded(v => !v)}
  >
- {globalExpanded || q ? <ChevronDown className="h-4 w-4 text-muted-foreground flex-shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />}
- <Folder className="h-4 w-4 text-primary flex-shrink-0" />
- <span className="truncate flex-1 text-left">Compilation ({globalOptions.length} checklists)</span>
+ <FolderSolidIcon className="h-4 w-4 text-[#0F2A4A] dark:text-white flex-shrink-0" />
+ <span className="truncate flex-1 text-left font-semibold text-[15px]">Compilation ({globalOptions.length} checklists)</span>
  </button>
  {(globalExpanded || q) && (
  <div className="ml-5">
@@ -138,13 +137,8 @@ export function AddChecklistSheet({ open, onClose, onSelect }: AddChecklistSheet
  className="flex items-center gap-2 w-full px-2 py-1.5 rounded-md hover:bg-muted text-sm transition-colors"
  onClick={() => toggleFolder(folder.id)}
  >
- {folder.isExpanded ? (
- <ChevronDown className="h-4 w-4 text-muted-foreground flex-shrink-0" />
- ) : (
- <ChevronRight className="h-4 w-4 text-muted-foreground flex-shrink-0" />
- )}
- <Folder className="h-4 w-4 text-primary flex-shrink-0" />
- <span className="truncate flex-1 text-left">
+ <FolderSolidIcon className="h-4 w-4 text-[#0F2A4A] dark:text-white flex-shrink-0" />
+ <span className="truncate flex-1 text-left font-semibold text-[15px]">
  {folder.name} ({folder.checklists.length} checklists)
  </span>
  </button>

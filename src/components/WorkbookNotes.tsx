@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, Minimize2, RefreshCw, Search, Trash2, FileText } from "lucide-react";
+import { ChevronDown, ChevronRight, Maximize2, RefreshCw, Search, Trash2, FileText, File } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -10,6 +10,7 @@ import { usePegPactSubscribed } from "@/lib/pegPact";
 import { GLOBAL_NOTE_TEMPLATES, MY_NOTE_TEMPLATES, type NoteTemplate } from "@/lib/globalNotes";
 import { readJsonFromLocalStorage } from "@/lib/safeJson";
 import { TemplatePickerSheet } from "@/components/TemplatePickerSheet";
+import { PanelToggleIcon } from "@/components/icons/PanelToggleIcon";
 
 // Workbook › Notes to Financial Information (prod: platform.countable.co/trial-balance-working-sheet/<id>/fs-notes).
 // Add notes › From My Templates / From Global Templates / Create new category. Global Templates need a PEG/PACT licence;
@@ -76,79 +77,95 @@ export function WorkbookNotes({ engagementId, clientName, yearEndLabel, sidebarT
 
   return (
     <div className="relative h-full flex flex-col">
-      <div className="px-8 pt-6 pb-4 border-b border-border">
-        <div className="flex items-center gap-2">
-          {sidebarToggle}
-          <button className="h-9 w-9 rounded-md flex items-center justify-center border border-border bg-card hover:bg-muted text-foreground" aria-label="Minimize">
-            <Minimize2 className="h-4 w-4" />
-          </button>
-          <button className="h-9 w-9 rounded-md flex items-center justify-center border border-border bg-card hover:bg-muted text-foreground" aria-label="Refresh">
-            <RefreshCw className="h-4 w-4" />
-          </button>
-        </div>
-        <div className="text-center -mt-6">
-          <div className="text-2xl font-bold text-foreground">{clientName}</div>
-          <h1 className="text-2xl font-bold text-foreground">Notes to Financial Information</h1>
-          <p className="text-sm text-foreground mt-1">For the year ended {yearEndLabel}</p>
-        </div>
-      </div>
+ {/* Header (prod: tools left, centred title block, panel icon right) */}
+ <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-4 px-4 pt-3 pb-3 border-b border-border">
+ <div className="flex items-center gap-2">
+ {sidebarToggle}
+ <button className="h-9 w-9 rounded-md flex items-center justify-center border border-border bg-card hover:bg-muted text-foreground" aria-label="Expand">
+ <Maximize2 className="h-4 w-4" />
+ </button>
+ <button className="h-9 w-9 rounded-md flex items-center justify-center border border-border bg-card hover:bg-muted text-foreground" aria-label="Refresh">
+ <RefreshCw className="h-4 w-4" />
+ </button>
+ </div>
+ <div className="text-center pt-1">
+ <div className="text-2xl font-semibold text-foreground leading-tight">{clientName}</div>
+ <h1 className="text-2xl font-semibold text-foreground leading-tight mt-0.5">Notes to Financial Information</h1>
+ <p className="text-base font-medium text-foreground mt-2">For the year ended {yearEndLabel}</p>
+ </div>
+ <div className="flex justify-end">
+ <span className="h-8 w-8 rounded-md flex items-center justify-center text-[#1C63A6]" aria-hidden="true">
+ <PanelToggleIcon className="h-[18px] w-[18px] -scale-x-100" />
+ </span>
+ </div>
+ </div>
 
-      {/* Toolbar */}
-      <div className="flex items-center justify-between gap-3 px-6 py-3">
-        <div className="flex items-center gap-3">
-          <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
-            <Checkbox
-              checked={allSelected}
-              onCheckedChange={v => setSelected(v ? new Set(visible.map(n => n.id)) : new Set())}
-            />
-            Select all
-          </label>
-          <Button variant="outline" size="sm" disabled={selected.size === 0} onClick={deleteSelected} className="gap-1.5 text-destructive hover:text-destructive">
-            <Trash2 className="h-4 w-4" /> Delete
-          </Button>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="relative w-56">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input placeholder="Search" value={search} onChange={e => setSearch(e.target.value)} className="h-9 pl-9" />
-          </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="sm" className="gap-1.5 h-9">Add notes <ChevronDown className="h-4 w-4" /></Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuItem onClick={() => openPanel("my")}>From My Templates</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => openPanel("global")}>From Global Templates</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => { setCategoryName(""); setCategoryOpen(true); }}>Create new category</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
+ {/* Toolbar */}
+ <div className="flex items-center justify-between gap-3 px-6 pt-3 pb-3">
+ <div className="flex items-center gap-3">
+ <label className="flex items-center gap-2 text-[15px] text-foreground cursor-pointer">
+ <Checkbox
+ className="h-4 w-4"
+ checked={allSelected}
+ onCheckedChange={v => setSelected(v ? new Set(visible.map(n => n.id)) : new Set())}
+ />
+ Select all
+ </label>
+ <button
+ type="button"
+ disabled={selected.size === 0}
+ onClick={deleteSelected}
+ className="h-9 px-3 rounded-md border border-border bg-muted/40 flex items-center gap-1.5 text-sm font-medium text-destructive disabled:text-destructive/50 disabled:cursor-not-allowed hover:bg-destructive/5"
+ >
+ <Trash2 className="h-4 w-4" /> Delete
+ </button>
+ </div>
+ <div className="flex items-center gap-2">
+ <div className="relative w-[240px]">
+ <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-foreground" />
+ <Input placeholder="Search" value={search} onChange={e => setSearch(e.target.value)} className="h-10 pl-9 rounded-lg text-[15px]" />
+ </div>
+ <DropdownMenu>
+ <DropdownMenuTrigger asChild>
+ <Button className="gap-1.5 h-10 px-3 font-semibold">Add notes <ChevronDown className="h-4 w-4" /></Button>
+ </DropdownMenuTrigger>
+ <DropdownMenuContent align="end" className="w-52 p-1.5">
+ <DropdownMenuItem className="py-2 text-[15px]" onClick={() => openPanel("my")}>From My Templates</DropdownMenuItem>
+ <DropdownMenuItem className="py-2 text-[15px]" onClick={() => openPanel("global")}>From Global Templates</DropdownMenuItem>
+ <DropdownMenuItem className="py-2 text-[15px]" onClick={() => { setCategoryName(""); setCategoryOpen(true); }}>Create new category</DropdownMenuItem>
+ </DropdownMenuContent>
+ </DropdownMenu>
+ </div>
+ </div>
 
-      {/* Notes list */}
-      <div className="flex-1 min-h-0 overflow-auto px-6 pb-6">
-        <div className="rounded-lg border border-border min-h-full">
-          {visible.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-10">No notes added yet. Use Add notes to add one.</p>
-          ) : visible.map((n, i) => (
-            <div key={n.id} className="border-b border-border last:border-b-0">
-              <div className="flex items-center gap-3 px-4 py-2.5">
-                <Checkbox checked={selected.has(n.id)} onCheckedChange={() => setSelected(s => toggle(s, n.id))} />
-                <button className="flex items-center gap-2 flex-1 min-w-0 text-left" onClick={() => setExpanded(s => toggle(s, n.id))}>
-                  {expanded.has(n.id) ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />}
-                  <FileText className="h-4 w-4 text-emerald-600 shrink-0" />
-                  <span className="font-semibold text-sm text-foreground truncate">{i + 1}.{n.name}</span>
-                </button>
-              </div>
-              {expanded.has(n.id) && (
-                <p className="px-14 pb-3 text-sm text-muted-foreground">{n.body || "No content yet."}</p>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
+ {/* Notes list */}
+ <div className="flex-1 min-h-0 overflow-auto px-6 pb-6">
+ <div className="rounded-lg border border-border min-h-full">
+ {visible.length === 0 ? (
+ <p className="text-sm text-muted-foreground text-center py-10">No notes added yet. Use Add notes to add one.</p>
+ ) : (
+ <div className="rounded-lg border-b border-border overflow-hidden">
+ {visible.map((n, i) => (
+ <div key={n.id} className="border-b border-border last:border-b-0">
+ <div className="flex items-center gap-3 px-8 py-2">
+ <Checkbox checked={selected.has(n.id)} onCheckedChange={() => setSelected(s => toggle(s, n.id))} />
+ <button className="flex items-center gap-2 flex-1 min-w-0 text-left" onClick={() => setExpanded(s => toggle(s, n.id))}>
+ {expanded.has(n.id) ? <ChevronDown className="h-4 w-4 text-foreground shrink-0" /> : <ChevronRight className="h-4 w-4 text-foreground shrink-0" />}
+ <File className="h-4 w-4 text-emerald-600 shrink-0" />
+ <span className="font-semibold text-[15px] text-foreground truncate">{i + 1}.{n.name}</span>
+ </button>
+ </div>
+ {expanded.has(n.id) && (
+ <p className="pl-[100px] pr-8 pb-3 text-sm text-muted-foreground">{n.body || "No content yet."}</p>
+ )}
+ </div>
+ ))}
+ </div>
+ )}
+ </div>
+ </div>
 
-      {/* Add notes panel (right-side overlay, as in prod) */}
+ {/* Add notes panel (right-side overlay, as in prod) */}
  <TemplatePickerSheet
  open={panelTab !== null}
  onOpenChange={v => { if (!v) closePanel(); }}

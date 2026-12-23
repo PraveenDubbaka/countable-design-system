@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ChevronDown, ChevronRight, Folder, FileText } from 'lucide-react';
+import { FileText } from 'lucide-react';
+import { FolderSolidIcon } from '@/components/icons/FolderIcons';
 import { Button } from '@/components/ui/button';
 import { PegPactLicenseMessage } from '@/components/PegPactLicenseMessage';
 import { usePegPactSubscribed } from '@/lib/pegPact';
@@ -68,11 +69,10 @@ export function SelectReportTemplatePanel({ open, onClose, onAdd }: SelectReport
  return (
  <div key={f.id}>
  <button
- className="flex items-center gap-2 w-full px-2 py-1.5 rounded-md hover:bg-muted text-sm font-semibold transition-colors"
+ className="flex items-center gap-2 w-full px-2 py-1.5 rounded-md hover:bg-muted text-[15px] font-semibold transition-colors"
  onClick={() => setExpanded(s => { const n = new Set(s); n.has(f.id) ? n.delete(f.id) : n.add(f.id); return n; })}
  >
- {isOpen ? <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" /> : <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />}
- <Folder className="h-4 w-4 text-primary shrink-0" />
+ <FolderSolidIcon className="h-4 w-4 text-[#0F2A4A] dark:text-white flex-shrink-0" />
  <span className="truncate flex-1 text-left">{f.name}</span>
  <span className="text-xs font-normal text-muted-foreground shrink-0">({f.reports.length} reports)</span>
  </button>
