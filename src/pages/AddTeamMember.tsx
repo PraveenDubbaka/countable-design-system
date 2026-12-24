@@ -25,7 +25,6 @@ const InlineField = ({
     </label>
     <div className={invalid ? "[&_input]:!border-destructive [&_button]:!border-destructive" : ""}>
       {children}
-      {invalid && <p className="text-xs text-destructive mt-1">Required</p>}
     </div>
   </div>
 );

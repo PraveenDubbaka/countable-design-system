@@ -12,7 +12,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 // ── Client Team ──────────────────────────────────────────────────────────────
 // The Client Team card of Add New Client (people table, search and filters, add / edit row, delete confirmation),
 // shared with the Client Team tab of a client. The people live in the parent (people / onChange); everything else is local.
-// Columns, in order: checkbox, First name*, Last name*, Title, Email*, Business Phone, Team type, Access type, Actions (* = needed to confirm a row).
+// Columns, in order (required first, Atin Dec 22): checkbox, First name*, Last name*, Email*, Team type, Access type, Title, Business Phone, Actions (* = needed to confirm a row).
 // No roles: the client app's Invite & Assign Team flow only has Team type, Access type, name, email and title.
 
 // Team type and Access type mirror the client portal / client app (Atin, Nov 30)
@@ -50,32 +50,32 @@ const PersonEditRow = ({
   draft, emailError, onChange, onConfirm, onCancel,
 }: { draft: Person; emailError?: string; onChange: (p: Person) => void; onConfirm: () => void; onCancel: () => void }) => (
   <tr className="bg-primary/[0.03] dark:bg-primary/[0.05] border-b border-border/40">
-    <td className="px-4 py-2 w-10"><Checkbox disabled /></td>
-    <td className="px-4 py-2 min-w-[120px]"><Input className="h-8 text-sm" placeholder="First name" value={draft.firstName} onChange={e => onChange({ ...draft, firstName: e.target.value })} /></td>
-    <td className="px-4 py-2 min-w-[120px]"><Input className="h-8 text-sm" placeholder="Last name" value={draft.lastName} onChange={e => onChange({ ...draft, lastName: e.target.value })} /></td>
-    <td className="px-4 py-2 min-w-[140px]"><Input className="h-8 text-sm" placeholder="Title" value={draft.title} onChange={e => onChange({ ...draft, title: e.target.value })} /></td>
-    <td className="px-4 py-2 min-w-[200px]">
-      <Input className="h-8 text-sm" type="email" placeholder="name@company.com" value={draft.email} onChange={e => onChange({ ...draft, email: e.target.value })} />
+    <td className="px-3 py-2 w-10"><Checkbox disabled /></td>
+    <td className="px-3 py-2 min-w-[120px]"><Input className="h-8 text-sm min-w-[100px]" placeholder="First name" value={draft.firstName} onChange={e => onChange({ ...draft, firstName: e.target.value })} /></td>
+    <td className="px-3 py-2 min-w-[120px]"><Input className="h-8 text-sm min-w-[100px]" placeholder="Last name" value={draft.lastName} onChange={e => onChange({ ...draft, lastName: e.target.value })} /></td>
+    <td className="px-3 py-2 min-w-[200px]">
+      <Input className="h-8 text-sm min-w-[200px]" type="email" placeholder="name@company.com" value={draft.email} onChange={e => onChange({ ...draft, email: e.target.value })} />
       {emailError && <p className="text-xs text-destructive mt-1">{emailError}</p>}
     </td>
-    <td className="px-4 py-2 min-w-[160px]"><Input className="h-8 text-sm" placeholder="(000) 000-0000" value={draft.phone} onChange={e => onChange({ ...draft, phone: formatNational(e.target.value) })} /></td>
-    <td className="px-4 py-2 min-w-[120px]">
+    <td className="px-3 py-2 min-w-[120px]">
       <Select value={draft.userType} onValueChange={v => onChange({ ...draft, userType: v as Person["userType"] })}>
-        <SelectTrigger className="h-8 text-sm data-[placeholder]:text-muted-foreground/70"><SelectValue /></SelectTrigger>
+        <SelectTrigger className="h-8 text-sm min-w-[110px] data-[placeholder]:text-muted-foreground/70"><SelectValue /></SelectTrigger>
         <SelectContent>
           {USER_TYPES.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
         </SelectContent>
       </Select>
     </td>
-    <td className="px-4 py-2 min-w-[120px]">
+    <td className="px-3 py-2 min-w-[120px]">
       <Select value={draft.access} onValueChange={v => onChange({ ...draft, access: v as Person["access"] })}>
-        <SelectTrigger className="h-8 text-sm data-[placeholder]:text-muted-foreground/70"><SelectValue /></SelectTrigger>
+        <SelectTrigger className="h-8 text-sm min-w-[125px] data-[placeholder]:text-muted-foreground/70"><SelectValue /></SelectTrigger>
         <SelectContent>
           {ACCESS_TYPES.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
         </SelectContent>
       </Select>
     </td>
-    <td className="sticky right-0 z-10 bg-card bg-[linear-gradient(hsl(var(--primary)/0.03),hsl(var(--primary)/0.03))] dark:bg-[linear-gradient(hsl(var(--primary)/0.05),hsl(var(--primary)/0.05))] shadow-[inset_1px_0_0_hsl(var(--border)/0.4)] px-4 py-2">
+    <td className="px-3 py-2 min-w-[140px]"><Input className="h-8 text-sm min-w-[120px]" placeholder="Title" value={draft.title} onChange={e => onChange({ ...draft, title: e.target.value })} /></td>
+    <td className="px-3 py-2 min-w-[160px]"><Input className="h-8 text-sm min-w-[130px]" placeholder="(000) 000-0000" value={draft.phone} onChange={e => onChange({ ...draft, phone: formatNational(e.target.value) })} /></td>
+    <td className="sticky right-0 z-10 bg-card bg-[linear-gradient(hsl(var(--primary)/0.03),hsl(var(--primary)/0.03))] dark:bg-[linear-gradient(hsl(var(--primary)/0.05),hsl(var(--primary)/0.05))] shadow-[inset_1px_0_0_hsl(var(--border)/0.4)] px-3 py-2">
       <div className="flex items-center gap-0.5">
         <button type="button" aria-label="Confirm" onClick={onConfirm} disabled={!draft.firstName.trim() || !draft.lastName.trim() || !draft.email.trim()}
           className="p-1.5 hover:bg-muted rounded-lg transition-colors text-green-600 dark:text-green-400 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent">
@@ -180,18 +180,16 @@ export function ClientTeamTable({ people, onChange, startWithAddRow, error }: Cl
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-muted/60 border-b border-border">
-                <th className="text-left px-4 py-3 w-10">
+                <th className="text-left px-3 py-3 w-10">
                   <Checkbox
                     checked={visiblePeople.length > 0 && visiblePeople.every(p => selectedPeople.has(p.id))}
                     onCheckedChange={v => setSelectedPeople(prev => { const n = new Set(prev); visiblePeople.forEach(p => (v ? n.add(p.id) : n.delete(p.id))); return n; })}
                   />
                 </th>
-                <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">First name<span className="text-destructive ml-0.5">*</span></th>
-                <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Last name<span className="text-destructive ml-0.5">*</span></th>
-                <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Title</th>
-                <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Email<span className="text-destructive ml-0.5">*</span></th>
-                <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Business Phone</th>
-                <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">
+                <th className="text-left px-3 py-3 text-sm font-semibold text-foreground whitespace-nowrap">First name<span className="text-destructive ml-0.5">*</span></th>
+                <th className="text-left px-3 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Last name<span className="text-destructive ml-0.5">*</span></th>
+                <th className="text-left px-3 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Email<span className="text-destructive ml-0.5">*</span></th>
+                <th className="text-left px-3 py-3 text-sm font-semibold text-foreground whitespace-nowrap">
                   <ColFilterHeader
                     label={
                       <span className="inline-flex items-center gap-1.5">
@@ -218,8 +216,23 @@ export function ClientTeamTable({ people, onChange, startWithAddRow, error }: Cl
                     ))}
                   </ColFilterHeader>
                 </th>
-                <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">
-                  <ColFilterHeader label="Access type" active={accessTypeFilter.length > 0}>
+                <th className="text-left px-3 py-3 text-sm font-semibold text-foreground whitespace-nowrap">
+                  <ColFilterHeader
+                    label={
+                      <span className="inline-flex items-center gap-1.5">
+                        Access type
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <Info className="h-3.5 w-3.5 text-muted-foreground cursor-help" />
+                          </TooltipTrigger>
+                          <TooltipContent className="max-w-md space-y-1">
+                            <p>Client Admin – Manages the client's team and access in the client portal, and sees everything shared with the client.</p>
+                            <p>Client User – Sees and works on only the requests and tasks assigned to them.</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </span>
+                    }
+                    active={accessTypeFilter.length > 0}>
                     {ACCESS_TYPES.map(o => (
                       <label key={o.value} className="flex items-center gap-2 px-2.5 py-1.5 text-sm rounded select-none transition-colors cursor-pointer text-foreground hover:bg-muted">
                         <Checkbox checked={accessTypeFilter.includes(o.value)}
@@ -229,7 +242,9 @@ export function ClientTeamTable({ people, onChange, startWithAddRow, error }: Cl
                     ))}
                   </ColFilterHeader>
                 </th>
-                <th className="sticky right-0 z-10 bg-card bg-[linear-gradient(hsl(var(--muted)/0.6),hsl(var(--muted)/0.6))] shadow-[inset_1px_0_0_hsl(var(--border))] text-left px-4 py-3 text-sm font-semibold text-foreground">Actions</th>
+                <th className="text-left px-3 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Title</th>
+                <th className="text-left px-3 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Business Phone</th>
+                <th className="sticky right-0 z-10 bg-card bg-[linear-gradient(hsl(var(--muted)/0.6),hsl(var(--muted)/0.6))] shadow-[inset_1px_0_0_hsl(var(--border))] text-left px-3 py-3 text-sm font-semibold text-foreground">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -241,18 +256,18 @@ export function ClientTeamTable({ people, onChange, startWithAddRow, error }: Cl
                     onConfirm={confirmPerson} onCancel={() => setPendingPerson(null)} />
                 ) : (
                   <tr key={p.id} className="group hover:bg-muted/40 transition-colors border-b border-border/40">
-                    <td className="px-4 py-3 w-10">
+                    <td className="px-3 py-3 w-10">
                       <Checkbox checked={selectedPeople.has(p.id)}
                         onCheckedChange={() => setSelectedPeople(prev => { const n = new Set(prev); if (n.has(p.id)) n.delete(p.id); else n.add(p.id); return n; })} />
                     </td>
-                    <td className="px-4 py-3 text-sm font-medium text-foreground whitespace-nowrap">{p.firstName}</td>
-                    <td className="px-4 py-3 text-sm font-medium text-foreground whitespace-nowrap">{p.lastName || "—"}</td>
-                    <td className="px-4 py-3 text-sm text-muted-foreground whitespace-nowrap">{p.title || "—"}</td>
-                    <td className="px-4 py-3 text-sm text-muted-foreground">{p.email}</td>
-                    <td className="px-4 py-3 text-sm text-muted-foreground whitespace-nowrap">{p.phone || "—"}</td>
-                    <td className="px-4 py-3 text-sm text-muted-foreground whitespace-nowrap">{USER_TYPES.find(o => o.value === p.userType)?.label}</td>
-                    <td className="px-4 py-3 text-sm text-muted-foreground whitespace-nowrap">{ACCESS_TYPES.find(o => o.value === p.access)?.label}</td>
-                    <td className="sticky right-0 z-10 bg-card group-hover:bg-[linear-gradient(hsl(var(--muted)/0.4),hsl(var(--muted)/0.4))] shadow-[inset_1px_0_0_hsl(var(--border)/0.4)] px-4 py-3">
+                    <td className="px-3 py-3 text-sm font-medium text-foreground whitespace-nowrap">{p.firstName}</td>
+                    <td className="px-3 py-3 text-sm font-medium text-foreground whitespace-nowrap">{p.lastName || "—"}</td>
+                    <td className="px-3 py-3 text-sm text-muted-foreground whitespace-nowrap">{p.email}</td>
+                    <td className="px-3 py-3 text-sm text-muted-foreground whitespace-nowrap">{USER_TYPES.find(o => o.value === p.userType)?.label}</td>
+                    <td className="px-3 py-3 text-sm text-muted-foreground whitespace-nowrap">{ACCESS_TYPES.find(o => o.value === p.access)?.label}</td>
+                    <td className="px-3 py-3 text-sm text-muted-foreground whitespace-nowrap">{p.title || "—"}</td>
+                    <td className="px-3 py-3 text-sm text-muted-foreground whitespace-nowrap">{p.phone || "—"}</td>
+                    <td className="sticky right-0 z-10 bg-card group-hover:bg-[linear-gradient(hsl(var(--muted)/0.4),hsl(var(--muted)/0.4))] shadow-[inset_1px_0_0_hsl(var(--border)/0.4)] px-3 py-3">
                       <div className="flex items-center gap-0.5">
                         <button type="button" aria-label={`Edit ${p.name}`} onClick={() => startEditPerson(p)} className="p-1.5 hover:bg-muted rounded-lg transition-colors">
                           <Pencil className="h-4 w-4 text-link" />

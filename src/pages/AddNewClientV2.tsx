@@ -6,7 +6,7 @@ import { Layout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StyledCard } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -42,7 +42,6 @@ const InlineField = ({
     </span>
     <div className={`flex-1 ${invalid ? "[&_input]:!border-destructive [&_button]:!border-destructive" : ""}`}>
       {children}
-      {invalid && <p className="text-xs text-destructive mt-1">Required</p>}
       {hint && <p className="text-xs text-muted-foreground mt-1">{hint}</p>}
     </div>
   </div>
@@ -547,10 +546,7 @@ const NaicsCombobox = ({ value, onChange, notListed, onNotListed }: { value: str
         </div>
         <div className="max-h-56 overflow-y-auto">
           {results.length === 0 && (
-            <button type="button" onClick={() => { onNotListed(q.trim()); setOpen(false); setQ(""); }}
-              className="w-full text-left px-2 py-1.5 text-sm rounded hover:bg-muted transition-colors text-muted-foreground">
-              No match — add as not listed
-            </button>
+            <p className="px-2 py-1.5 text-sm text-muted-foreground">No matching industry. Pick the closest one.</p>
           )}
           {results.map(o => (
             <button key={o.code} type="button" onClick={() => { onChange(o.label); setOpen(false); setQ(""); }}
@@ -559,12 +555,7 @@ const NaicsCombobox = ({ value, onChange, notListed, onNotListed }: { value: str
             </button>
           ))}
         </div>
-        <div className="border-t border-border mt-1 pt-1">
-          <button type="button" onClick={() => { onNotListed(""); setOpen(false); setQ(""); }}
-            className="w-full text-left px-2 py-1.5 text-sm rounded hover:bg-muted transition-colors">
-            {NOT_LISTED}
-          </button>
-        </div>
+        {/* Atin, Dec 24: no "Not listed" option; every industry maps to a NAICS code, so pick the closest */}
       </PopoverContent>
     </Popover>
   );
@@ -669,6 +660,9 @@ export default function AddNewClientV2() {
   const [naics, setNaics] = useState("");
   const [naicsNotListed, setNaicsNotListed] = useState(false);
   const [industryDescription, setIndustryDescription] = useState("");
+  // Sole proprietor (Atin, Dec 24): personal tax id and filing year
+  const [personalTaxId, setPersonalTaxId] = useState("");
+  const [filingYear, setFilingYear] = useState("");
   const [naicsCode, setNaicsCode] = useState("");
   const [fiscalYearEnd, setFiscalYearEnd] = useState<string>("");
   const [incorporationDate, setIncorporationDate] = useState<string>("");
@@ -687,6 +681,13 @@ export default function AddNewClientV2() {
   const jurisdictionOptions = country === "ca" ? [{ value: "federal", label: "Federal — CBCA" }, ...regions] : regions;
   const showSections = !!entityType;
 
+  // Atin, Dec 24: a trust is not incorporated, so the label follows the entity type
+  const jurisdictionLabel: Record<string, string> = {
+    corporation: "Jurisdiction of incorporation",
+    partnership: "Jurisdiction of registration",
+    trust: "Governing jurisdiction",
+    "sole-proprietor": "Jurisdiction of registration",
+  };
   const incLabel: Record<string, string> = {
     corporation: "Date of Incorporation",
     partnership: "Date of Partnership",
@@ -1143,11 +1144,13 @@ export default function AddNewClientV2() {
                         <SelectValue placeholder="Select a group (optional)" />
                       </SelectTrigger>
                       <SelectContent>
+                        {/* Atin, Dec 24: creating a group must not look like a group, so it sits on top, set apart by a line */}
+                        <SelectItem value="__new__" className="text-primary font-medium">+ Add new group</SelectItem>
+                        <SelectSeparator />
                         <SelectItem value="__none__" className="text-muted-foreground">No group</SelectItem>
                         {clientGroups.map(g => (
                           <SelectItem key={g} value={g}>{g}</SelectItem>
                         ))}
-                        <SelectItem value="__new__">New group...</SelectItem>
                       </SelectContent>
                     </Select>
                     {groupName && groupName !== "__new__" && (
@@ -1189,39 +1192,27 @@ export default function AddNewClientV2() {
                       <SelectItem value="corporation">Corporation</SelectItem>
                       <SelectItem value="partnership">Partnership</SelectItem>
                       <SelectItem value="trust">Trust</SelectItem>
+                      <SelectItem value="sole-proprietor">Sole Proprietor</SelectItem>{/* Back in, Atin Dec 24: personal tax */}
                     </SelectContent>
                   </Select>
                 </InlineField>
                 {subTypeCfg && (
-                  <InlineField label={subTypeCfg.label} required invalid={!subCorpType}>
+                  <InlineField label={subTypeCfg.label} required={entityType !== "corporation"} invalid={entityType !== "corporation" && !subCorpType}>
+                    {/* Atin, Dec 24: corporation type is optional (existing clients do not have it); full names, no mnemonics, in Add Client */}
                     <Select value={subCorpType} onValueChange={setSubCorpType}>
-                      {/* Closed: the acronym alone, the full name on hover and in aria-label. Open: every item is acronym + full name (entityTypes.ts).
-                          The tooltip opens on keyboard focus but not when the select hands focus back after a mouse pick (it would then stay on screen over the field above). */}
-                      <Tooltip>
-                        <TooltipTrigger asChild onFocus={e => { if (!e.currentTarget.matches(":focus-visible")) e.preventDefault(); }}>
-                          <SelectTrigger className="data-[placeholder]:text-muted-foreground/70" aria-label={selectedSubType?.acronym ? selectedSubType.label : undefined}>
-                            <SelectValue placeholder={`Select ${subTypeCfg.label.toLowerCase()}`}>{selectedSubType ? (selectedSubType.acronym ?? selectedSubType.label) : undefined}</SelectValue>
-                          </SelectTrigger>
-                        </TooltipTrigger>
-                        {selectedSubType?.acronym && <TooltipContent>{selectedSubType.label}</TooltipContent>}
-                      </Tooltip>
+                      <SelectTrigger className="data-[placeholder]:text-muted-foreground/70">
+                        <SelectValue placeholder={`Select ${subTypeCfg.label.toLowerCase()}${entityType === "corporation" ? " (optional)" : ""}`}>{selectedSubType ? selectedSubType.label : undefined}</SelectValue>
+                      </SelectTrigger>
                       <SelectContent>
                         {subTypeCfg.options.map(o => (
-                          <SelectItem key={o.value} value={o.value} textValue={o.acronym ? `${o.acronym} ${o.label}` : o.label}>
-                            {o.acronym ? (
-                              <span className="flex items-baseline">
-                                <span className="w-[72px] shrink-0 whitespace-nowrap font-semibold">{o.acronym}</span>
-                                <span>{o.label}</span>
-                              </span>
-                            ) : o.label}
-                          </SelectItem>
+                          <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </InlineField>
                 )}
                 {entityType && (
-                  <InlineField label="Jurisdiction of incorporation">
+                  <InlineField label={jurisdictionLabel[entityType] ?? "Jurisdiction of incorporation"}>
                     <Select value={jurisdiction} onValueChange={setJurisdiction}>
                       <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue placeholder="Select" /></SelectTrigger>
                       <SelectContent className="max-h-72">
@@ -1390,10 +1381,23 @@ export default function AddNewClientV2() {
                       </div>
                     </InlineField>
                     {cfg?.hasIncorporation && (
-                      <InlineField label={incLabel[entityType] ?? "Date of Incorporation"} required invalid={!incorporationDate}>
+                      <InlineField label={incLabel[entityType] ?? "Date of Incorporation"}>{/* Optional: often not known when a new client is set up (Atin, Dec 22) */}
                         <Input type="date" className="w-44" value={incorporationDate} onChange={e => setIncorporationDate(e.target.value)} />
                       </InlineField>
                     )}
+                    {entityType === "sole-proprietor" && (<>
+                      <InlineField label={country === "us" ? "Social Security Number (SSN)" : "Social Insurance Number (SIN)"}>
+                        <Input placeholder={country === "us" ? "e.g., 123-45-6789" : "e.g., 123 456 789"} value={personalTaxId} onChange={e => setPersonalTaxId(e.target.value)} />
+                      </InlineField>
+                      <InlineField label="Filing year">
+                        <Select value={filingYear} onValueChange={setFilingYear}>
+                          <SelectTrigger className="w-44 data-[placeholder]:text-muted-foreground/70"><SelectValue placeholder="Select year" /></SelectTrigger>
+                          <SelectContent>
+                            {["2026", "2025", "2024", "2023", "2022"].map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      </InlineField>
+                    </>)}
                     <InlineField label={taxCfg.businessNumberLabel}>
                       <Input placeholder={taxCfg.businessNumberPlaceholder} value={businessNumber} onChange={e => setBusinessNumber(e.target.value)} />
                     </InlineField>

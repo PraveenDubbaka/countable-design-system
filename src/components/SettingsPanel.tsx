@@ -1937,7 +1937,9 @@ function TimeTrackingContent() {
 
  useEffect(() => subscribeEnabled(setEnabledState), []);
 
- const applyToAll = () => setDraft(Object.fromEntries(members.map(m => [m.key, formatRate(allRate)])));
+ // Fills only the rows that have no rate yet (saved or typed); rates already set are never overridden (Atin, Dec 22).
+ const emptyRows = members.filter(m => formatRate(rateOf(m)) === "-");
+ const applyToAll = () => setDraft(d => ({ ...d, ...Object.fromEntries(emptyRows.map(m => [m.key, formatRate(allRate)])) }));
  const saveRates = () => {
  changed.forEach(m => saveMemberRecord({ ...m, hourlyRate: formatRate(rateOf(m)) }));
  setDraft({});
@@ -2021,12 +2023,12 @@ function TimeTrackingContent() {
  <div className="space-y-3">
  <p className="text-sm font-medium text-foreground">Team hourly rates</p>
  <div className="flex items-center gap-3">
- <Label htmlFor="rate-for-all" className="whitespace-nowrap">Rate for all</Label>
+ <Label htmlFor="rate-for-all" className="whitespace-nowrap">Rate for empty rows</Label>
  <div className="relative">
  <span className="absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">$</span>
  <Input id="rate-for-all" type="number" min="0" step="0.01" placeholder="0.00" value={allRate} onChange={e => setAllRate(e.target.value.replace(/-/g, ""))} className="pl-6 w-32" />
  </div>
- <Button variant="outline" disabled={formatRate(allRate) === "-"} onClick={applyToAll}>Apply to all</Button>
+ <Button variant="outline" disabled={formatRate(allRate) === "-" || emptyRows.length === 0} onClick={applyToAll}>{emptyRows.length ? `Apply to ${emptyRows.length} empty` : "No empty rates"}</Button>
  </div>
  <div className="max-h-80 overflow-auto rounded-lg border border-border">
  <table className="w-full text-sm">
@@ -2188,7 +2190,7 @@ function RolesContent() {
       <div className="space-y-1.5">
        <Label className="text-xs">Custom name</Label>
        <Input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="e.g. Associate" className={cn(showErrors && nameError && "!border-destructive")} />
-       {showErrors && nameError && <p className="text-xs text-destructive">{nameError}</p>}
+       {showErrors && nameError && nameError !== "Required" && <p className="text-xs text-destructive">{nameError}</p>}
       </div>
      </div>
      <div className="flex justify-end gap-2">

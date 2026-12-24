@@ -1223,10 +1223,13 @@ export default function CreateNewEngagement() {
               <X className="h-4 w-4" />
               Cancel
             </Button>
-            <Button disabled={!isFormValid} onClick={handleCreate}>
-              <Plus className="h-4 w-4" />
-              Create Engagement
-            </Button>
+            {/* Shown only once the form is complete: no greyed-out Create button, Cancel alone until then (Atin, Dec 22). */}
+            {isFormValid && (
+              <Button onClick={handleCreate}>
+                <Plus className="h-4 w-4" />
+                Create Engagement
+              </Button>
+            )}
           </div>
         </div>
       </div>

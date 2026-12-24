@@ -39,12 +39,12 @@ export const ENTITY_SUB_TYPES: Record<string, EntitySubTypeGroup> = {
   },
   "us-corporation": {
     label: "Corporation Type",
-    hint: "C-Corp is taxed as a separate entity; S-Corp income passes through to shareholders.",
+    hint: "A C corporation is taxed as a separate entity; S corporation income passes through to shareholders.",
+    // Atin, Dec 24: no dash ("C Corp", "S Corp"), C and S stay separate options; Benefit corporation out for now
     options: [
-      { value: "c-corp", acronym: "C-Corp", label: "C corporation" },
-      { value: "s-corp", acronym: "S-Corp", label: "S corporation" },
+      { value: "c-corp", acronym: "C Corp", label: "C corporation" },
+      { value: "s-corp", acronym: "S Corp", label: "S corporation" },
       { value: "llc", acronym: "LLC", label: "Limited liability company" },
-      { value: "ben", acronym: "BEN", label: "Benefit corporation" },
     ],
   },
   "ca-partnership": {
