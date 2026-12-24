@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Layout } from "@/components/Layout";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -87,17 +87,13 @@ const SOURCE_PROVIDERS: Record<SourceProvider, { label: string; shortName: strin
   sage: { label: "Sage", shortName: "Sage", badgeLogo: accountingProviders.sage.badgeLogo },
 };
 
-const ENGAGEMENT_TYPES = [
-  { value: "Audit (AUD)", label: "Audit (AUD)" },
-  { value: "Compilation (COM)", label: "Compilation (COM)" },
-  { value: "Review (REV)", label: "Review (REV)" },
-  { value: "T2 (Corporations)", label: "T2 (Corporations)" },
-  { value: "1120 (US C-Corporation)", label: "1120 (US C-Corporation)" },
-  { value: "T5013 (Partnerships)", label: "T5013 (Partnerships)" },
-  { value: "1065 (Partnerships)", label: "1065 (Partnerships)" },
-  { value: "T3 (Trusts)", label: "T3 (Trusts)" },
-  { value: "1041 (Trusts)", label: "1041 (Trusts)" },
-];
+// Engagement types grouped by country (Atin, Dec 24): no Canada/US mixing. The client's country comes first and is the default;
+// the other country's types stay available below it for the rare cross-border engagement.
+type EngCountry = "ca" | "us";
+const ENGAGEMENT_TYPES_BY_COUNTRY: Record<EngCountry, { label: string; types: string[] }> = {
+  ca: { label: "Canada", types: ["Audit (AUD)", "Compilation (COM)", "Review (REV)", "T2 (Corporations)", "T5013 (Partnerships)", "T3 (Trusts)"] },
+  us: { label: "United States", types: ["Audit (AUD)", "Compilation (COM)", "Review (REV)", "1120 (US C-Corporation)", "1065 (Partnerships)", "1041 (Trusts)"] },
+};
 
 // "Name on deliverables": the client's saved choice (Client.nameOnDeliverables) and the label shown for it
 const DELIVERABLE_NAME_LABELS = { legal: "Legal name", operating: "Operating name", both: "Both" } as const;
@@ -480,6 +476,10 @@ export default function CreateNewEngagement() {
     [clientName, storedClient]
   );
   const isAudit = engagementType === "Audit (AUD)";
+  const clientCountry: EngCountry = (clientInfo?.clientCountry ?? (barClient?.clientCountry === "us" ? "us" : storedClient?.clientCountry === "us" ? "us" : "ca")) === "us" ? "us" : "ca";
+  const [engagementCountry, setEngagementCountry] = useState<EngCountry>("ca");
+  useEffect(() => { setEngagementCountry(clientCountry); }, [clientName, clientCountry]);
+  const countryOrder: EngCountry[] = clientCountry === "us" ? ["us", "ca"] : ["ca", "us"];
 
   // Section 2: Engagement Details
   const [engagementId, setEngagementId] = useState("");
@@ -552,21 +552,22 @@ export default function CreateNewEngagement() {
   const [customRoles, setCustomRoles] = useState<string[]>([]);
   const [showAddRoleModal, setShowAddRoleModal] = useState(false);
   const [newRoleName, setNewRoleName] = useState("");
-  const [showRecommendedAsk, setShowRecommendedAsk] = useState(false);
-  const [recommendedCount, setRecommendedCount] = useState("");
 
   const firmRoles = useRoles();
   // Hidden roles (Settings › Roles › Hide) are not offered for new teams; engagements that already have them keep showing them.
   const roleOptions = [...getActiveRoles(firmRoles, engagementTypeKey(engagementType)).filter(r => !isRoleHidden(r)).map(r => r.name), ...customRoles];
 
-  const handleEngagementTypeChange = (newType: string) => {
+  const handleEngagementTypeChange = (value: string) => {
+    const [country, newType] = value.split("|") as [EngCountry, string];
+    setEngagementCountry(country);
     setEngagementType(newType);
     setEngagementId(deriveEngagementId(newType, clientName, currentYearEnd));
     const audit = newType === "Audit (AUD)";
     if (audit) {
-      setEngagementTemplate("Audit · ASPE");
+      const us = country === "us";
+      setEngagementTemplate(us ? "Audit · US GAAP" : "Audit · ASPE");
       setTemplateId("");
-      setAccountingStandards("ASPE — Canadian Accounting Standards for Private Enterprises");
+      setAccountingStandards(us ? "US GAAP — Generally Accepted Accounting Principles (United States)" : "ASPE — Canadian Accounting Standards for Private Enterprises");
       setPeriodType("Full year");
       setAdditionalDisclosures("Full financial statements");
     } else {
@@ -629,7 +630,7 @@ export default function CreateNewEngagement() {
       "IFRS — International Financial Reporting Standards",
       "US GAAP — Generally Accepted Accounting Principles (United States)",
     ];
-    if (clientInfo?.clientCountry === "us") {
+    if (engagementCountry === "us") {
       const usFirst = frameworks.filter(fw => fw.includes("US GAAP") || fw.includes("PCAOB"));
       const rest = frameworks.filter(fw => !fw.includes("US GAAP") && !fw.includes("PCAOB"));
       return [...usFirst, ...rest].map(fw => ({ value: fw, label: fw }));
@@ -707,34 +708,6 @@ export default function CreateNewEngagement() {
     !allocOver;
 
   // Team handlers
-  // Add Recommended asks how many people will work on the engagement (prefilled with the recommended count for the type), then adds that many of the
-  // recommended roles: the first ones in Settings › Roles order.
-  const typeLabel = engagementTypeKey(engagementType) ?? engagementType;
-  const recommendedRoles = getRecommendedRoles(firmRoles, engagementTypeKey(engagementType));
-  const recommendedN = Number(recommendedCount);
-  const recommendedCountValid = Number.isInteger(recommendedN) && recommendedN >= 1 && recommendedN <= recommendedRoles.length;
-  const askRecommendedTeam = () => {
-    if (recommendedRoles.length === 0) {
-      toast.info(`No recommended roles for ${typeLabel}. Set them in Settings › Roles.`);
-      return;
-    }
-    setRecommendedCount(String(recommendedRoles.length));
-    setShowRecommendedAsk(true);
-  };
-  const addRecommendedTeam = () => {
-    if (!recommendedCountValid) return;
-    const recs = recommendedRoles.slice(0, recommendedN);
-    // The new rows share only what is left of the 100% (every row already in the table counts, confirmed or not); with nothing left they are added at 0.
-    const left = Math.max(0, Math.floor(100 - tableAlloc));
-    const shares = splitAllocation(recs.length, left);
-    if (recs.length > 0 && left === 0) toast.info("Time allocation is already at 100%");
-    setRecommendedPending(prev => [
-      ...prev,
-      ...recs.map((r, i) => ({ id: uid(), role: r.name, name: "", email: "", title: "", hourlyRate: "", timeAllocation: String(shares[i]) })),
-    ]);
-    setShowRecommendedAsk(false);
-  };
-
   const confirmRecommendedRow = (id: string) => {
     const row = recommendedPending.find(r => r.id === id);
     if (!row) return;
@@ -845,17 +818,29 @@ export default function CreateNewEngagement() {
 
   return (
     <Layout title="Create Engagement">
-      <div className="flex-1 overflow-y-auto bg-background">
-        <div className="p-6">
-          <div className="flex items-center gap-3 mb-6">
-            <button
-              onClick={() => navigate("/engagements")}
-              className="flex items-center gap-1 text-link hover:underline text-sm font-medium"
-            >
-              <ArrowLeft className="h-4 w-4 icon-arrow" />
-              Back
-            </button>
+      <div className="flex flex-col h-full overflow-hidden bg-background">
+        {/* Locked header (Atin, Dec 24): Cancel and Create Engagement stay at the top right while the form scrolls, like Add Client */}
+        <div className="flex items-center justify-between px-6 pt-6 pb-4 flex-shrink-0 border-b border-border/60">
+          <button
+            onClick={() => navigate("/engagements")}
+            className="flex items-center gap-1 text-link hover:underline text-sm font-medium"
+          >
+            <ArrowLeft className="h-4 w-4 icon-arrow" />
+            Back
+          </button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" className="h-9 px-4 text-sm" onClick={() => navigate("/engagements")}>Cancel</Button>
+            {/* Shown only once the form is complete: no greyed-out Create button, Cancel alone until then (Atin, Dec 22). */}
+            {isFormValid && (
+              <Button className="h-9 px-4 text-sm" onClick={handleCreate}>
+                <Plus className="h-4 w-4" />
+                Create Engagement
+              </Button>
+            )}
           </div>
+        </div>
+        <div className="flex-1 overflow-y-auto">
+        <div className="p-6">
 
           <div className="flex flex-col gap-5">
 
@@ -924,13 +909,31 @@ export default function CreateNewEngagement() {
             {showDetails && (
               <SectionCard icon={<Briefcase className="h-5 w-5" />} title="Engagement Details">
                 <InlineRow label="Engagement Type" required>
-                  <Select value={engagementType} onValueChange={handleEngagementTypeChange}>
-                    <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="Select engagement type" /></SelectTrigger>
+                  <Select value={engagementType ? `${engagementCountry}|${engagementType}` : ""} onValueChange={handleEngagementTypeChange}>
+                    <SelectTrigger className="h-9 text-sm">
+                      <SelectValue placeholder="Select engagement type">
+                        {engagementType ? (engagementCountry === clientCountry ? engagementType : `${engagementType} · ${ENGAGEMENT_TYPES_BY_COUNTRY[engagementCountry].label}`) : undefined}
+                      </SelectValue>
+                    </SelectTrigger>
                     <SelectContent>
-                      {ENGAGEMENT_TYPES.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+                      {countryOrder.map((c, i) => (
+                        <SelectGroup key={c}>
+                          {i > 0 && <SelectSeparator />}
+                          <SelectLabel className="text-xs text-muted-foreground">{ENGAGEMENT_TYPES_BY_COUNTRY[c].label}</SelectLabel>
+                          {ENGAGEMENT_TYPES_BY_COUNTRY[c].types.map(t => <SelectItem key={`${c}|${t}`} value={`${c}|${t}`}>{t}</SelectItem>)}
+                        </SelectGroup>
+                      ))}
                     </SelectContent>
                   </Select>
                 </InlineRow>
+                {engagementType !== "" && (
+                  <InlineRow label="Engagement ID" required>
+                    <div className="relative">
+                      <input type="text" value={engagementId} onChange={e => setEngagementId(e.target.value)} className={ic + " pr-10"} />
+                      <Pencil className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    </div>
+                  </InlineRow>
+                )}
                 {isAudit && (
                   <InlineRow label="Audit type" required>
                     <Select value={condensedForms ? "Condensed audit" : "General audit"} onValueChange={v => setCondensedForms(v === "Condensed audit")}>
@@ -951,12 +954,6 @@ export default function CreateNewEngagement() {
                           {accountingStandardsOptions.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
                         </SelectContent>
                       </Select>
-                    </InlineRow>
-                    <InlineRow label="Engagement ID" required>
-                      <div className="relative">
-                        <input type="text" value={engagementId} onChange={e => setEngagementId(e.target.value)} className={ic + " pr-10"} />
-                        <Pencil className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      </div>
                     </InlineRow>
                     <InlineRow label="Template" required>
                       <div className="relative">
@@ -1102,9 +1099,6 @@ export default function CreateNewEngagement() {
                 badge={`${teamMembers.length + recommendedPending.length} User`}
                 headerRight={
                   <div className="flex items-center gap-2">
-                    <Button variant="outline" onClick={askRecommendedTeam} className="h-9 px-3 gap-1.5 text-sm">
-                      Add Recommended
-                    </Button>
                     <div className="relative">
                       <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                       <input type="text" placeholder="Search" value={teamSearch} onChange={e => setTeamSearch(e.target.value)}
@@ -1217,20 +1211,7 @@ export default function CreateNewEngagement() {
             }}
           />
 
-          {/* Footer Actions */}
-          <div className="flex items-center justify-end gap-3 mt-6 pb-6">
-            <Button variant="outline" onClick={() => navigate("/engagements")}>
-              <X className="h-4 w-4" />
-              Cancel
-            </Button>
-            {/* Shown only once the form is complete: no greyed-out Create button, Cancel alone until then (Atin, Dec 22). */}
-            {isFormValid && (
-              <Button onClick={handleCreate}>
-                <Plus className="h-4 w-4" />
-                Create Engagement
-              </Button>
-            )}
-          </div>
+        </div>
         </div>
       </div>
 
@@ -1268,30 +1249,6 @@ export default function CreateNewEngagement() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={showRecommendedAsk} onOpenChange={setShowRecommendedAsk}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>How many people will work on this engagement?</DialogTitle></DialogHeader>
-          <div className="py-2 space-y-1.5">
-            <input
-              autoFocus
-              type="number"
-              min={1}
-              max={recommendedRoles.length}
-              step={1}
-              value={recommendedCount}
-              onChange={e => setRecommendedCount(e.target.value)}
-              onKeyDown={e => { if (e.key === "Enter" && recommendedCountValid) addRecommendedTeam(); }}
-              aria-label="Number of people"
-              className="w-full h-9 px-3 text-sm rounded-md border border-input bg-background outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
-            />
-            <DialogDescription className="text-xs">Recommended for {typeLabel}: up to {recommendedRoles.length}.</DialogDescription>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setShowRecommendedAsk(false)}>Cancel</Button>
-            <Button size="sm" disabled={!recommendedCountValid} onClick={addRecommendedTeam}>Add</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </Layout>
   );
 }
