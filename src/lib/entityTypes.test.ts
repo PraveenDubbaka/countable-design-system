@@ -9,8 +9,8 @@ describe("entity sub-type lists", () => {
     expect(findSubType("ca", "corporation", "cpub")?.label).toBe("Corporation controlled by a public corporation");
   });
 
-  it("puts LLC and Benefit under the US corporation, not under the US partnership", () => {
-    expect(acronyms("us-corporation")).toEqual(["C-Corp", "S-Corp", "LLC", "BEN"]);
+  it("puts LLC under the US corporation, not under the US partnership (Benefit removed, Dec 24)", () => {
+    expect(acronyms("us-corporation")).toEqual(["C Corp", "S Corp", "LLC"]);
     expect(acronyms("us-partnership")).toEqual(["GP", "LP", "LLP"]);
     expect(isValidSubType("us", "partnership", "llc")).toBe(false);
   });

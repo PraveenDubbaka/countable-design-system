@@ -24,7 +24,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { PlacedStatic, ResizableBlock, DEMO_HEADER_SRC, DEMO_FOOTER_SRC, demoSignatureSrc, readImage, LH_IMAGE_ACCEPT, type PlacedBlock } from "@/components/letterhead/LetterheadPreview";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useRoles, addRole, updateRole, moveRole, isRoleNameTaken, isRoleHidden, isLockedRole, getRecommendedRoles, ENGAGEMENT_TYPES, SIGNOFF_LEVELS, type EngagementType, type Role, type SignoffLevel } from "@/lib/rolesStore";
+import { useRoles, addRole, updateRole, moveRole, isRoleNameTaken, isRoleHidden, isLockedRole, getRecommendedRoles, masterRoleOf, ENGAGEMENT_TYPES, SIGNOFF_LEVELS, type EngagementType, type Role, type SignoffLevel } from "@/lib/rolesStore";
 import { canManageFirmSettings, USER_PERMS_KEY } from "@/lib/permissions";
 import { SHOW_MULTI_OFFICE, activeFirmIdOrMain } from "@/lib/featureFlags";
 import { TEMPLATE_COUNTRIES_OPTIONS, defaultTemplateCountries, type TemplateCountries } from "@/lib/templateCountries";
@@ -2077,10 +2077,46 @@ function TimeTrackingContent() {
 
 // ── Roles ────────────────────────────────────────────────────────────────────
 
-type RoleForm = { id: string | null; name: string; signoffLevel: SignoffLevel };
+type RoleForm = { id: string | null; name: string; masterRole: string; appliesTo: EngagementType[] };
 
 // The engagement types the recommended-team columns follow, in the order the columns appear.
-const RECOMMEND_COLUMNS: EngagementType[] = ["Compilation", "Review", "Audit", "T2"];
+// Every engagement template a role can apply to (Atin, Dec 24: one "Applies to" dropdown and tags instead of a column per template).
+const TEMPLATE_TYPES: EngagementType[] = ["Compilation", "Review", "Audit", "T2"];
+const ALL_TEMPLATES_LABEL = "All engagement templates";
+function AppliesToTags({ types, muted }: { types: EngagementType[]; muted?: boolean }) {
+ const all = TEMPLATE_TYPES.every(t => types.includes(t));
+ const list = all ? [ALL_TEMPLATES_LABEL] : TEMPLATE_TYPES.filter(t => types.includes(t));
+ return (
+  <div className="flex flex-wrap gap-1">
+   {list.map(t => <span key={t} className={cn("inline-flex items-center rounded-full border px-2 py-0.5 text-xs whitespace-nowrap", muted ? "border-border bg-muted text-muted-foreground" : "border-primary/30 bg-primary/5 text-primary")}>{t}</span>)}
+   {!list.length && <span className="text-xs text-muted-foreground">None</span>}
+  </div>
+ );
+}
+function AppliesToPicker({ value, onChange, invalid }: { value: EngagementType[]; onChange: (v: EngagementType[]) => void; invalid?: boolean }) {
+ const all = TEMPLATE_TYPES.every(t => value.includes(t));
+ const label = !value.length ? "Select engagement templates" : all ? ALL_TEMPLATES_LABEL : TEMPLATE_TYPES.filter(t => value.includes(t)).join(", ");
+ return (
+  <Popover>
+   <PopoverTrigger asChild>
+    <button type="button" className={cn("h-9 w-full rounded-md border border-input bg-background px-3 text-sm flex items-center justify-between gap-2", !value.length && "text-muted-foreground", invalid && "!border-destructive")}>
+     <span className="truncate">{label}</span><ChevronDown className="h-4 w-4 opacity-50 shrink-0" />
+    </button>
+   </PopoverTrigger>
+   <PopoverContent align="start" className="w-72 p-1">
+    <label className="flex items-center gap-2 px-2 py-1.5 rounded text-sm hover:bg-muted cursor-pointer font-medium">
+     <Checkbox checked={all} onCheckedChange={c => onChange(c === true ? [...TEMPLATE_TYPES] : [])} /> {ALL_TEMPLATES_LABEL}
+    </label>
+    <div className="my-1 h-px bg-border" />
+    {TEMPLATE_TYPES.map(t => (
+     <label key={t} className="flex items-center gap-2 px-2 py-1.5 rounded text-sm hover:bg-muted cursor-pointer">
+      <Checkbox checked={value.includes(t)} onCheckedChange={c => onChange(TEMPLATE_TYPES.filter(x => (x === t ? c === true : value.includes(x))))} /> {t}
+     </label>
+    ))}
+   </PopoverContent>
+  </Popover>
+ );
+}
 const sameRoleName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 function RolesContent() {
@@ -2096,17 +2132,19 @@ function RolesContent() {
  const [dropAt, setDropAt] = useState<{ id: string; side: "above" | "below" } | null>(null);
 
  // Rate / Applies to are not edited here: a new role has a rate of 0 and applies to every type; an edit keeps what the role already has. Recommended for is the tick columns of the custom roles table.
- const openAdd = () => { setShowErrors(false); setForm({ id: null, name: "", signoffLevel: "Preparer" }); };
- const openEdit = (r: Role) => { setShowErrors(false); setForm({ id: r.id, name: r.name, signoffLevel: r.signoffLevel }); };
+ const openAdd = () => { setShowErrors(false); setForm({ id: null, name: "", masterRole: "", appliesTo: [] }); };
+ const openEdit = (r: Role) => { setShowErrors(false); setForm({ id: r.id, name: r.name, masterRole: masterRoleOf(r), appliesTo: r.appliesTo }); };
 
  const nameError = !form ? "" : !form.name.trim() ? "Required" : isRoleNameTaken(form.name, form.id ?? undefined) ? "A role with this name already exists" : "";
+ const masterError = !!form && !form.masterRole.trim();
+ const appliesError = !!form && form.appliesTo.length === 0;
 
  const save = () => {
   if (!form) return;
   setShowErrors(true);
-  if (nameError) return;
-  if (form.id) { updateRole(form.id, { name: form.name }); toast.success("Role updated"); }
-  else { addRole({ name: form.name, defaultRate: 0, signoffLevel: form.signoffLevel }); toast.success("Role added"); }
+  if (nameError || masterError || appliesError) return;
+  if (form.id) { updateRole(form.id, { name: form.name, masterRole: form.masterRole.trim(), appliesTo: form.appliesTo }); toast.success("Role updated"); }
+  else { addRole({ name: form.name, masterRole: form.masterRole, defaultRate: 0, appliesTo: form.appliesTo }); toast.success("Role added"); }
   setForm(null);
  };
 
@@ -2173,24 +2211,21 @@ function RolesContent() {
    {canEdit && form && (
     <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-4">
      <p className="text-sm font-medium text-foreground">{form.id ? "Edit role" : "Add role"}</p>
-     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
       <div className="space-y-1.5">
        <Label className="text-xs">Master role</Label>
-       {form.id ? (
-        <p className="h-9 flex items-center text-sm text-foreground">{form.signoffLevel}</p>
-       ) : (
-        <Select value={form.signoffLevel} onValueChange={v => setForm({ ...form, signoffLevel: v as SignoffLevel })}>
-         <SelectTrigger><SelectValue /></SelectTrigger>
-         <SelectContent>
-          {SIGNOFF_LEVELS.map(l => <SelectItem key={l} value={l}>{l}</SelectItem>)}
-         </SelectContent>
-        </Select>
-       )}
+       <Input value={form.masterRole} onChange={e => setForm({ ...form, masterRole: e.target.value })} placeholder="e.g. Tax Reviewer" className={cn(showErrors && masterError && "!border-destructive")} />
+       <p className="text-xs text-muted-foreground">The type of role, used for sign-off. Type your own, e.g. 3rd Reviewer or Audit Reviewer.</p>
       </div>
       <div className="space-y-1.5">
        <Label className="text-xs">Custom name</Label>
-       <Input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="e.g. Associate" className={cn(showErrors && nameError && "!border-destructive")} />
-       {showErrors && nameError && nameError !== "Required" && <p className="text-xs text-destructive">{nameError}</p>}
+       <Input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="e.g. Senior Manager" className={cn(showErrors && nameError && "!border-destructive")} />
+       {showErrors && nameError && nameError !== "Required" ? <p className="text-xs text-destructive">{nameError}</p> : <p className="text-xs text-muted-foreground">What your firm calls this role on engagement teams.</p>}
+      </div>
+      <div className="space-y-1.5">
+       <Label className="text-xs">Applies to</Label>
+       <AppliesToPicker value={form.appliesTo} onChange={v => setForm({ ...form, appliesTo: v })} invalid={showErrors && appliesError} />
+       <p className="text-xs text-muted-foreground">The engagement templates that offer this role.</p>
       </div>
      </div>
      <div className="flex justify-end gap-2">
@@ -2207,8 +2242,7 @@ function RolesContent() {
        <th className={cn(thCls, "w-20")}>Order</th>
        <th className={cn(thCls, "w-32")}>Master role</th>
        <th className={thCls}>Custom name</th>
-       {/* The number is the recommended team size for the type: the roles Add Recommended offers */}
-       {RECOMMEND_COLUMNS.map(t => <th key={t} className={cn(thCls, "text-center whitespace-normal")}>{t} ({getRecommendedRoles(roles, t).length})</th>)}
+       <th className={thCls}>Applies to</th>
        {canEdit && <th className={cn(thCls, "text-center w-24")}>Actions</th>}
       </tr>
      </thead>
@@ -2254,7 +2288,7 @@ function RolesContent() {
            <span className={tone}>{r.order}</span>
           </div>
          </td>
-         <td className={cn("px-2.5 py-2.5 whitespace-nowrap", tone, off && "opacity-50")}>{r.signoffLevel}</td>
+         <td className={cn("px-2.5 py-2.5 whitespace-nowrap", tone, off && "opacity-50")}>{masterRoleOf(r)}</td>
          {/* The name may wrap, so the four tick columns and Actions still fit the dialog at 1280px wide */}
          <td className="px-2.5 py-2.5">
           <div className="flex items-center gap-2 min-h-5">
@@ -2263,18 +2297,8 @@ function RolesContent() {
            {off && <Badge variant="secondary">Hidden</Badge>}
           </div>
          </td>
-         {RECOMMEND_COLUMNS.map(t => (
-          <td key={t} className="px-2.5 py-2.5">
-           <div className={cn("flex justify-center", off && "opacity-50")}>
-            <Checkbox
-             checked={!locked && r.recommendedFor.includes(t)}
-             disabled={locked || !canEdit || off || !r.appliesTo.includes(t)}
-             onCheckedChange={checked => updateRole(r.id, { recommendedFor: ENGAGEMENT_TYPES.filter(x => (x === t ? checked === true : r.recommendedFor.includes(x))) })}
-             aria-label={`${r.name} recommended for ${t}`}
-            />
-           </div>
-          </td>
-         ))}
+         {/* Locked roles apply to every template, greyed out (Atin, Dec 24) */}
+         <td className={cn("px-2.5 py-2.5", off && "opacity-50")}><AppliesToTags types={locked ? [...TEMPLATE_TYPES] : r.appliesTo} muted={locked} /></td>
          {canEdit && (
           <td className="px-2.5 py-2.5 text-center">
            {!locked ? (
@@ -2303,7 +2327,7 @@ function RolesContent() {
      open={hideOpen}
      onOpenChange={setHideOpen}
      groups={hideTarget.groups}
-     options={roles.filter(r => !isLockedRole(r.id) && !isRoleHidden(r) && r.id !== hideTarget.role.id).map(r => ({ value: r.id, label: r.name, role: r.signoffLevel }))}
+     options={roles.filter(r => !isRoleHidden(r) && r.id !== hideTarget.role.id).map(r => ({ value: r.id, label: r.name, role: masterRoleOf(r) }))}
      onConfirm={confirmHide}
      title="Hide Role"
      question={`Are you sure you want to hide "${hideTarget.role.name}"?`}

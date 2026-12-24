@@ -18,10 +18,14 @@ export interface Role {
   active: boolean;
   // Hidden roles stay in the list and on existing engagements but are not offered for new teams (Settings › Roles › Hide).
   hidden?: boolean;
+  // Free-text master role a firm types for its own roles (Atin, Dec 24); the four locked roles use their sign-off level.
+  masterRole?: string;
   order: number;
 }
+export const masterRoleOf = (r: Role) => (r.masterRole?.trim() || r.signoffLevel);
 
-export const ROLES_KEY = "firm-roles-v1";
+// v2 (Atin, Dec 24): only the four locked roles are seeded; firms add their own roles (no pre-listed Staff Auditor, Manager, ... and no editable copies).
+export const ROLES_KEY = "firm-roles-v2";
 
 // The four production roles: always first, in this order, and never edited, moved or deleted.
 export const LOCKED_ROLE_IDS = ["role-preparer", "role-1st-reviewer", "role-2nd-reviewer", "role-admin"];
@@ -39,25 +43,6 @@ const SEED: Role[] = ([
   mk("role-1st-reviewer", "1st Reviewer", 275, "1st Reviewer"),
   mk("role-2nd-reviewer", "2nd Reviewer", 400, "2nd Reviewer"),
   mk("role-admin", "Admin", 90, "Admin"),
-  mk("role-copy-preparer", "Preparer", 150, "Preparer", { recommendedFor: [...ALL] }),
-  mk("role-copy-1st-reviewer", "1st Reviewer", 275, "1st Reviewer", { recommendedFor: ["Audit", "Review", "Compilation"] }),
-  mk("role-copy-2nd-reviewer", "2nd Reviewer", 400, "2nd Reviewer", { recommendedFor: ["Audit", "Review"] }),
-  mk("role-copy-admin", "Admin", 90, "Admin", { recommendedFor: ["Audit", "Review"] }),
-  mk("role-staff-auditor", "Staff Auditor", 150, "Preparer"),
-  mk("role-senior-auditor", "Senior Auditor", 200, "Preparer"),
-  mk("role-manager", "Manager", 275, "1st Reviewer"),
-  mk("role-eqr", "Engagement Quality Reviewer", 350, "2nd Reviewer", { appliesTo: ["Audit"] }),
-  mk("role-partner", "Partner", 400, "2nd Reviewer"),
-  mk("role-admin-staff", "Admin Staff", 90, "Admin"),
-  mk("role-qc-reviewer", "Quality Control Reviewer", 350, "2nd Reviewer"),
-  mk("role-junior-preparer", "Junior Preparer", 150, "Preparer", { recommendedFor: ["Audit"] }),
-  mk("role-senior-preparer", "Senior Preparer", 150, "Preparer", { recommendedFor: ["Audit"] }),
-  mk("role-3rd-reviewer", "3rd Reviewer", 400, "2nd Reviewer"),
-  mk("role-4th-reviewer", "4th Reviewer", 400, "2nd Reviewer"),
-  mk("role-tax-reviewer-1", "Tax Reviewer 1", 400, "2nd Reviewer", { recommendedFor: ["T2"] }),
-  mk("role-tax-reviewer-2", "Tax Reviewer 2", 400, "2nd Reviewer"),
-  mk("role-admin-1", "Admin 1", 90, "Admin"),
-  mk("role-admin-2", "Admin 2", 90, "Admin"),
 ] as Omit<Role, "order">[]).map((r, i) => ({ ...r, order: i + 1 }));
 
 // What the seed gained after roles were first saved. A browser with saved roles gets the missing roles appended and, once, the four editable copies (withSeedUpdates).
@@ -75,7 +60,7 @@ const COPY_ROLE_IDS = Object.keys(COPY_OF);
 const SEED_WITHOUT_COPIES: Role[] = SEED.filter(s => !COPY_ROLE_IDS.includes(s.id)).map((r, i) => ({ ...r, order: i + 1 }));
 const SEED_NAMES: Record<string, string> = Object.fromEntries(SEED.map(s => [s.id, s.name]));
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-const isSeeded = (r: Role, id: string) => r.id === id || sameName(r.name, SEED_NAMES[id]);
+const isSeeded = (r: Role, id: string) => r.id === id || (SEED_NAMES[id] !== undefined && sameName(r.name, SEED_NAMES[id]));
 
 // Sorted by order, then renumbered. The locked roles are always 1-4 in their fixed order (wherever saved data had them);
 // every other role follows in its existing relative order.
@@ -182,6 +167,7 @@ const read = (): Role[] => {
             allowedTitles: titleList(r.allowedTitles),
             active: r.active !== false,
             hidden: r.hidden === true,
+            masterRole: typeof r.masterRole === "string" && r.masterRole.trim() ? r.masterRole.trim() : undefined,
             order: Number.isFinite(Number(r.order)) ? Number(r.order) : i + 1,
           };
         })));
@@ -222,8 +208,9 @@ export const engagementTypeKey = (label: string | undefined | null): EngagementT
 };
 
 // Active roles in store order; with a type, only those that apply to it. The four master roles are not offered: their editable copies carry the same names.
+// The four locked roles are offered on every engagement type (Atin, Dec 24); older editable copies of them are not.
 export const getActiveRoles = (roleList: Role[] = roles, type?: EngagementType | null) =>
-  roleList.filter(r => r.active && !isLockedRole(r.id) && (!type || r.appliesTo.includes(type)));
+  roleList.filter(r => r.active && !COPY_ROLE_IDS.includes(r.id) && (isLockedRole(r.id) || !type || r.appliesTo.includes(type)));
 // Active, visible roles ticked for the type, in store order (the order in Settings › Roles). The four master roles are never recommended; their editable copies are.
 export const getRecommendedRoles = (roleList: Role[] = roles, type?: EngagementType | null) => {
   if (!type) return [];
@@ -250,25 +237,27 @@ const insertAt = (list: Role[], role: Role, position: number) => {
 };
 
 // A new role always goes last (applies to every type, not recommended anywhere, any title unless limited); reorder it by dragging.
-export const addRole = (input: { name: string; defaultRate: number; signoffLevel?: SignoffLevel; appliesTo?: EngagementType[]; recommendedFor?: EngagementType[]; allowedTitles?: string[] }) => {
+export const addRole = (input: { name: string; defaultRate: number; signoffLevel?: SignoffLevel; masterRole?: string; appliesTo?: EngagementType[]; recommendedFor?: EngagementType[]; allowedTitles?: string[] }) => {
   const applies = input.appliesTo ?? [...ALL];
   const role: Role = {
     id: `role-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
     name: input.name.trim(), defaultRate: input.defaultRate, signoffLevel: input.signoffLevel ?? "Preparer",
     appliesTo: applies, recommendedFor: (input.recommendedFor ?? []).filter(t => applies.includes(t)),
     allowedTitles: titleList(input.allowedTitles),
+    masterRole: input.masterRole?.trim() || undefined,
     active: true, order: roles.length + 1,
   };
   commit([...roles, role]);
 };
 
 // Editing never changes the order. The locked roles are left as they are.
-export const updateRole = (id: string, patch: Partial<Pick<Role, "name" | "defaultRate" | "signoffLevel" | "appliesTo" | "recommendedFor" | "allowedTitles" | "active" | "hidden">>) => {
+export const updateRole = (id: string, patch: Partial<Pick<Role, "name" | "masterRole" | "defaultRate" | "signoffLevel" | "appliesTo" | "recommendedFor" | "allowedTitles" | "active" | "hidden">>) => {
   if (isLockedRole(id)) return;
   commit(roles.map(r => {
     if (r.id !== id) return r;
     const merged = { ...r, ...patch, name: (patch.name ?? r.name).trim() };
-    return { ...merged, recommendedFor: merged.recommendedFor.filter(t => merged.appliesTo.includes(t)), allowedTitles: titleList(merged.allowedTitles) };
+    const appliesTo = types(merged.appliesTo);
+    return { ...merged, appliesTo, recommendedFor: merged.recommendedFor.filter(t => appliesTo.includes(t)), allowedTitles: titleList(merged.allowedTitles) };
   }));
 };
 
