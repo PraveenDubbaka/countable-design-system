@@ -115,6 +115,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { DeleteChecklistDialog } from "@/components/DeleteChecklistDialog";
 import { AddChecklistSheet } from "@/components/AddChecklistSheet";
 import { ReplaceChecklistDialog } from "@/components/ReplaceChecklistDialog";
+import { buildChecklistReplacement, type ChecklistReplacement } from "@/lib/replaceChecklist";
 import { SelectReportTemplatePanel } from "@/components/SelectReportTemplatePanel";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -1263,6 +1264,8 @@ export default function EngagementDetail() {
  const [selectedClientEngagement, setSelectedClientEngagement] = useState<string | null>(null);
  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
  const [showReplaceChecklistDialog, setShowReplaceChecklistDialog] = useState(false);
+ const [isReplacingChecklist, setIsReplacingChecklist] = useState(false); // the picker was opened from Replace, not Add
+ const [replacement, setReplacement] = useState<ChecklistReplacement | null>(null);
  const [showReportTemplatePanel, setShowReportTemplatePanel] = useState(false);
  // Close the report template picker when moving to another section
  useEffect(() => { setShowReportTemplatePanel(false); }, [checklistKey]);
@@ -2419,6 +2422,15 @@ export default function EngagementDetail() {
  toast.success('Checklist deleted');
  };
 
+  // Replace: the picked checklist loads only after the user confirms what carries forward (CPT-19450)
+  const handlePickReplacement = (saved: { id: string; name: string; data?: any }) => {
+    if (!saved.data || !checklist) return;
+    setReplacement(buildChecklistReplacement(checklist, saved.data));
+    setShowAddChecklistSheet(false);
+    setIsReplacingChecklist(false);
+    setShowReplaceChecklistDialog(true);
+  };
+
  // Add checklist from picker
  const handleAddChecklist = (saved: { id: string; name: string; data?: any }) => {
  if (saved.data) {
@@ -3037,7 +3049,7 @@ export default function EngagementDetail() {
  <path d="M620.544 137.6c103.936 10.432 187.328 72.96 205.12 180.224h-60.16l97.088 144.448 97.152-144.448h-67.008c-17.792-144.448-127.168-238.336-265.344-251.712-19.136-1.536-36.864 14.848-36.864 35.712 1.28 17.92 13.568 34.24 30.016 35.776z m-150.4-73.024H132.416c-19.136 0-34.176 16.384-34.176 37.248v321.728c0 20.864 15.04 37.248 34.176 37.248h337.728c19.136 0 34.176-16.384 34.176-37.248V101.824c0-20.864-15.04-37.248-34.176-37.248z m-32.832 324.736H165.248V136.064h272.128v253.248h-0.064zM404.48 883.84c-116.224-10.432-205.12-87.872-209.216-216h64.256L162.496 523.392l-97.088 144.448h64.256c2.688 165.376 118.912 272.576 268.032 287.488 19.136 1.472 36.928-14.912 36.928-35.776a35.648 35.648 0 0 0-30.144-35.712z m489.6-323.264H556.288c-19.2 0-34.176 16.448-34.176 37.248v323.264c0 20.8 14.976 37.184 34.176 37.184h337.728c19.136 0 34.112-16.384 34.112-37.184V597.824c0.064-20.8-16.32-37.248-34.048-37.248z m-32.896 324.736H589.12V633.536h272.064v251.776z" />
  </svg>}
  label="Replace"
- onClick={() => setShowReplaceChecklistDialog(true)}
+ onClick={() => { setShowReportTemplatePanel(false); setIsReplacingChecklist(true); setShowAddChecklistSheet(true); }}
  />
  {!isDemoEngagement && (
  <ExpandableIconButton
@@ -3595,7 +3607,7 @@ export default function EngagementDetail() {
  {/* Right Panel or Add Checklist Sheet */}
  <EngagementRightPanel />
  {/* Template pickers: right-side overlay panels, as in prod */}
- <AddChecklistSheet open={showAddChecklistSheet} onClose={() => setShowAddChecklistSheet(false)} onSelect={handleAddChecklist} />
+ <AddChecklistSheet open={showAddChecklistSheet} onClose={() => { setShowAddChecklistSheet(false); setIsReplacingChecklist(false); }} onSelect={isReplacingChecklist ? handlePickReplacement : handleAddChecklist} />
  <SelectReportTemplatePanel
  open={showReportTemplatePanel}
  onClose={() => setShowReportTemplatePanel(false)}
@@ -3676,7 +3688,7 @@ export default function EngagementDetail() {
 
  {/* Delete Checklist Confirmation */}
  <DeleteChecklistDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog} onConfirm={handleDeleteChecklist} />
- <ReplaceChecklistDialog open={showReplaceChecklistDialog} onOpenChange={setShowReplaceChecklistDialog} onConfirm={() => { setShowReportTemplatePanel(false); setShowAddChecklistSheet(true); }} />
+ <ReplaceChecklistDialog open={showReplaceChecklistDialog} onOpenChange={setShowReplaceChecklistDialog} onConfirm={() => { if (replacement) setChecklist(replacement.checklist); }} carried={replacement?.carried ?? 0} notCarried={replacement?.notCarried ?? 0} />
 
 
  <AssignmentDialog
