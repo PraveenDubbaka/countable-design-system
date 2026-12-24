@@ -2215,17 +2215,15 @@ function RolesContent() {
       <div className="space-y-1.5">
        <Label className="text-xs">Master role</Label>
        <Input value={form.masterRole} onChange={e => setForm({ ...form, masterRole: e.target.value })} placeholder="e.g. Tax Reviewer" className={cn(showErrors && masterError && "!border-destructive")} />
-       <p className="text-xs text-muted-foreground">The type of role, used for sign-off. Type your own, e.g. 3rd Reviewer or Audit Reviewer.</p>
       </div>
       <div className="space-y-1.5">
        <Label className="text-xs">Custom name</Label>
        <Input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="e.g. Senior Manager" className={cn(showErrors && nameError && "!border-destructive")} />
-       {showErrors && nameError && nameError !== "Required" ? <p className="text-xs text-destructive">{nameError}</p> : <p className="text-xs text-muted-foreground">What your firm calls this role on engagement teams.</p>}
+       {showErrors && nameError && nameError !== "Required" && <p className="text-xs text-destructive">{nameError}</p>}
       </div>
       <div className="space-y-1.5">
        <Label className="text-xs">Applies to</Label>
        <AppliesToPicker value={form.appliesTo} onChange={v => setForm({ ...form, appliesTo: v })} invalid={showErrors && appliesError} />
-       <p className="text-xs text-muted-foreground">The engagement templates that offer this role.</p>
       </div>
      </div>
      <div className="flex justify-end gap-2">
