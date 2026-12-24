@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { readTemplateCountries, countriesShown } from "@/lib/templateCountries";
 import { Layout } from "@/components/Layout";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -483,7 +484,9 @@ export default function CreateNewEngagement() {
   const clientCountry: EngCountry = (clientInfo?.clientCountry ?? (barClient?.clientCountry === "us" ? "us" : storedClient?.clientCountry === "us" ? "us" : "ca")) === "us" ? "us" : "ca";
   const [engagementCountry, setEngagementCountry] = useState<EngCountry>("ca");
   useEffect(() => { setEngagementCountry(clientCountry); }, [clientName, clientCountry]);
-  const countryOrder: EngCountry[] = clientCountry === "us" ? ["us", "ca"] : ["ca", "us"];
+  // Only the countries the firm's Template countries show (User & Access › Template settings), plus the client's own country
+  const shownCountries = new Set<EngCountry>([...countriesShown(readTemplateCountries()), clientCountry]);
+  const countryOrder: EngCountry[] = (clientCountry === "us" ? (["us", "ca"] as EngCountry[]) : (["ca", "us"] as EngCountry[])).filter(c => shownCountries.has(c));
 
   // Section 2: Engagement Details
   const [engagementId, setEngagementId] = useState("");

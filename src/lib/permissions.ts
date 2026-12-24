@@ -29,3 +29,14 @@ export const canSendInvites = (userId: string = getCurrentUserId()): boolean => 
     return saved?.[userId]?.sendInvites === true;
   } catch { return false; }
 };
+
+// Which countries' clients a member may add (User & Access › Clients › "Add clients from"; Atin, Dec 24). Super admins can add
+// both. Others default to the firm's Template countries until a super admin picks a value for them.
+export type ClientCountries = "Canada" | "United States" | "Both";
+export const clientCountriesFor = (firmSetting: ClientCountries, userId: string = getCurrentUserId(), accessType: string = getCurrentUserAccessType()): ClientCountries => {
+  if (isSuperAdmin(accessType)) return "Both";
+  try {
+    const saved = JSON.parse(localStorage.getItem(USER_PERMS_KEY) || "{}") as Record<string, { addClientCountries?: ClientCountries }>;
+    return saved?.[userId]?.addClientCountries ?? firmSetting;
+  } catch { return firmSetting; }
+};

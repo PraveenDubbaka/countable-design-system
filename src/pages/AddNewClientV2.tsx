@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
-import { canSendInvites } from "@/lib/permissions";
+import { canSendInvites, canManageFirmSettings, clientCountriesFor } from "@/lib/permissions";
+import { readTemplateCountries, writeTemplateCountries, showsCountry } from "@/lib/templateCountries";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Building2, FileText, ChevronLeft, ChevronDown, CalendarDays, CheckCircle2, X, Sparkles, Search, SlidersHorizontal, MapPin, Info } from "lucide-react";
 import { Layout } from "@/components/Layout";
@@ -624,6 +625,8 @@ export default function AddNewClientV2() {
   // ── Entity Foundation ───────────────────────────────────────────────────────
   const [clientId, setClientId] = useState("");
   const [country, setCountry] = useState<string>("ca");
+  // Which countries this member may add clients from (User & Access › Clients › Add clients from); super admins: both
+  const allowedClientCountries = clientCountriesFor(readTemplateCountries());
   const [entityType, setEntityType] = useState<string>("");
   const [subCorpType, setSubCorpType] = useState<string>("");
   const [jurisdiction, setJurisdiction] = useState("");
@@ -833,7 +836,11 @@ export default function AddNewClientV2() {
   // The client's contact (Contact Name, Contact Person and email) is the first person in the team
   const contact = people[0];
 
-  const handleAdd = (mode: "add" | "invite") => {
+  // Atin, Dec 24: the first client from a country the firm's templates don't show asks a super admin whether to show both
+  // countries' templates (User & Access › Super Admin › Template settings). Others never get this popup.
+  const [templatesAsk, setTemplatesAsk] = useState<null | "add" | "invite">(null);
+  const countryLabel = country === "us" ? "United States" : "Canada";
+  const handleAdd = (mode: "add" | "invite", templatesChecked = false) => {
     setAttemptedAdd(true);
     if (naicsNotListed && !industryDescription.trim()) {
       toast.error("Enter an industry description or choose one from the list");
@@ -845,6 +852,10 @@ export default function AddNewClientV2() {
     }
     if (!contact) {
       toast.error("Add at least one team member");
+      return;
+    }
+    if (!isEdit && !templatesChecked && canManageFirmSettings() && !showsCountry(readTemplateCountries(), countryLabel)) {
+      setTemplatesAsk(mode);
       return;
     }
     const resolvedGroup = groupName === "__new__" ? newGroupInput.trim() : groupName;
@@ -1075,10 +1086,13 @@ export default function AddNewClientV2() {
                   <Select value={country} onValueChange={v => { setCountry(v); setSubCorpType(prev => (isValidSubType(v, entityType, prev) ? prev : "")); setJurisdiction(""); setCraPrograms([]); setStateTaxAccounts([]); setProvince(""); setMailProvince(""); }}>
                     <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="ca">Canada</SelectItem>
-                      <SelectItem value="us">United States</SelectItem>
+                      <SelectItem value="ca" disabled={!["Canada", "Both"].includes(allowedClientCountries)}>Canada</SelectItem>
+                      <SelectItem value="us" disabled={!["United States", "Both"].includes(allowedClientCountries)}>United States</SelectItem>
                     </SelectContent>
                   </Select>
+                  {allowedClientCountries !== "Both" && (
+                    <p className="text-xs text-muted-foreground mt-1">You can add {allowedClientCountries === "Canada" ? "Canadian" : "United States"} clients only. A super admin can change this in Settings › User &amp; Access.</p>
+                  )}
                 </InlineField>
                 <InlineField label="Legal Entity Name" required invalid={!legalEntityName}>
                   <Input
@@ -1468,6 +1482,22 @@ export default function AddNewClientV2() {
             onConnected={handleConnected}
           />
         )}
+        <AlertDialog open={templatesAsk !== null} onOpenChange={o => { if (!o) setTemplatesAsk(null); }}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Show {countryLabel} templates too?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This is your firm&apos;s first {countryLabel} client. Your template settings only show {readTemplateCountries()} templates.
+                Show both Canadian and United States templates so this client&apos;s engagements can use {countryLabel} templates?
+                You can change this later in Settings › User &amp; Access › Template settings.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel onClick={() => { const m = templatesAsk; setTemplatesAsk(null); if (m) handleAdd(m, true); }}>Not now</AlertDialogCancel>
+              <AlertDialogAction onClick={() => { const m = templatesAsk; setTemplatesAsk(null); writeTemplateCountries("Both"); toast.success("Template countries set to Both"); if (m) handleAdd(m, true); }}>Show both</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
         <AlertDialog open={showClearConfirm && !isEdit} onOpenChange={setShowClearConfirm}>
           <AlertDialogContent>
             <AlertDialogHeader>

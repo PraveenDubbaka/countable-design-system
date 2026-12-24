@@ -27,7 +27,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useRoles, addRole, updateRole, moveRole, isRoleNameTaken, isRoleHidden, isLockedRole, getRecommendedRoles, masterRoleOf, ENGAGEMENT_TYPES, SIGNOFF_LEVELS, type EngagementType, type Role, type SignoffLevel } from "@/lib/rolesStore";
 import { canManageFirmSettings, USER_PERMS_KEY } from "@/lib/permissions";
 import { SHOW_MULTI_OFFICE, activeFirmIdOrMain } from "@/lib/featureFlags";
-import { TEMPLATE_COUNTRIES_OPTIONS, defaultTemplateCountries, type TemplateCountries } from "@/lib/templateCountries";
+import { TEMPLATE_COUNTRIES_OPTIONS, readTemplateCountries, writeTemplateCountries, type TemplateCountries } from "@/lib/templateCountries";
 
 // ── Firm types & constants (shared with Sidebar via localStorage) ─────────────
 
@@ -96,7 +96,10 @@ function readFirmDetails(firmId: string): FirmDetails {
  try { const s = localStorage.getItem(`firmDetails-${firmId}`); return s ? JSON.parse(s) : empty; } catch { return empty; }
 }
 function writeFirmDetails(firmId: string, details: FirmDetails) {
- localStorage.setItem(`firmDetails-${firmId}`, JSON.stringify(details));
+ // Template countries now lives in User & Access › Super Admin › Template settings: keep whatever is saved there.
+ let saved: Partial<FirmDetails> = {};
+ try { saved = JSON.parse(localStorage.getItem(`firmDetails-${firmId}`) || "{}") || {}; } catch { /* none */ }
+ localStorage.setItem(`firmDetails-${firmId}`, JSON.stringify({ ...details, templateCountries: saved.templateCountries ?? details.templateCountries }));
 }
 
 interface SettingsPanelProps {
@@ -648,6 +651,7 @@ function UserAccessContent({ onClose }: { onClose: () => void }) {
   viewEngagements: boolean; createEngagement: boolean; modifyEngagement: boolean;
   deleteEngagement: boolean; archiveEngagement: boolean; reopenEngagement: boolean;
   editTimeSummary: boolean; exportTimeSummary: boolean; toggleTracking: boolean;
+  addClientCountries?: TemplateCountries;
  };
  type Member = { id: string; title: string; name: string; email: string; accessType: string; lastLoggedIn: string; };
  type ClientUser = { id: string; name: string; email: string; lastLoggedIn: string };
@@ -765,9 +769,26 @@ function UserAccessContent({ onClose }: { onClose: () => void }) {
  );
 
  const getPerms = (id: string): Perms => allPerms[id] ?? DEFAULT_PERMS;
- const togglePerm = (id: string, key: keyof Perms) =>
+ const togglePerm = (id: string, key: Exclude<keyof Perms, "addClientCountries">) =>
   setAllPerms(prev => ({ ...prev, [id]: { ...getPerms(id), [key]: !getPerms(id)[key] } }));
 
+ // Firm-wide Template countries (moved here from Firm Info; Atin, Dec 24: User & Access › Super Admin › Template settings)
+ const [firmTemplateCountries, setFirmTemplateCountries] = useState<TemplateCountries>(readTemplateCountries);
+ useEffect(() => {
+  const h = () => setFirmTemplateCountries(readTemplateCountries());
+  window.addEventListener("firm-profiles-updated", h);
+  return () => window.removeEventListener("firm-profiles-updated", h);
+ }, []);
+ const Segmented = ({ value, onChange, disabled, label }: { value: TemplateCountries; onChange: (v: TemplateCountries) => void; disabled?: boolean; label: string }) => (
+  <div role="group" aria-label={label} className="rounded-[8px] border border-border overflow-hidden text-xs font-medium select-none inline-flex w-fit shrink-0">
+   {TEMPLATE_COUNTRIES_OPTIONS.map((option, i) => (
+    <button key={option} type="button" aria-pressed={value === option} disabled={disabled} onClick={() => onChange(option)}
+     className={cn("px-3 py-1.5 transition-colors disabled:pointer-events-none", i > 0 && "border-l border-border", value === option ? "bg-[#1C63A6] text-white" : "text-muted-foreground hover:bg-muted", disabled && value !== option && "opacity-50")}>
+     {option}
+    </button>
+   ))}
+  </div>
+ );
  const SectionHeader = ({ title, icon }: { title: string; icon?: ReactNode }) => (
   <div className="px-4 py-2 bg-muted/40 flex items-center justify-between">
    <div className="flex items-center gap-1.5">{icon}<span className="text-sm font-semibold">{title}</span></div>
@@ -775,7 +796,7 @@ function UserAccessContent({ onClose }: { onClose: () => void }) {
   </div>
  );
 
- const PRow = ({ id, k, label, disabled = false, extra }: { id: string; k: keyof Perms; label: string; disabled?: boolean; extra?: ReactNode }) => {
+ const PRow = ({ id, k, label, disabled = false, extra }: { id: string; k: Exclude<keyof Perms, "addClientCountries">; label: string; disabled?: boolean; extra?: ReactNode }) => {
   const p = getPerms(id);
   return (
    <div className={cn("flex items-center justify-between px-4 py-2.5 border-b border-border/40 last:border-b-0", disabled && "opacity-40")}>
@@ -785,7 +806,7 @@ function UserAccessContent({ onClose }: { onClose: () => void }) {
     </div>
     <input
      type="checkbox"
-     checked={p[k]}
+     checked={p[k] === true}
      disabled={disabled}
      onChange={() => !disabled && togglePerm(id, k)}
      className="h-4 w-4 accent-primary cursor-pointer disabled:cursor-not-allowed shrink-0 ml-3"
@@ -896,6 +917,23 @@ function UserAccessContent({ onClose }: { onClose: () => void }) {
 
      <SectionHeader title="Clients" />
      <PRow id={selected.id} k="addClient"    label="Add Client" />
+     {(() => {
+      const superUser = selected.accessType === "Admin";
+      const value: TemplateCountries = superUser ? "Both" : (p.addClientCountries ?? firmTemplateCountries);
+      return (
+       <div className={cn("flex items-center justify-between gap-3 px-4 py-2.5 border-b border-border/40", !p.addClient && !superUser && "opacity-40")}>
+        <div className="flex items-center gap-2 min-w-0">
+         <span className="text-sm">Add clients from</span>
+         <Tooltip>
+          <TooltipTrigger asChild><span tabIndex={0} className="inline-flex shrink-0"><Info className="h-3.5 w-3.5 text-muted-foreground" /></span></TooltipTrigger>
+          <TooltipContent className="max-w-[260px]">{superUser ? "Super admins can add clients from both countries." : "The countries this member can pick when adding a client."}</TooltipContent>
+         </Tooltip>
+        </div>
+        <Segmented label="Add clients from" value={value} disabled={superUser || !p.addClient || !canManageFirmSettings()}
+         onChange={v => setAllPerms(prev => ({ ...prev, [selected.id]: { ...getPerms(selected.id), addClientCountries: v } }))} />
+       </div>
+      );
+     })()}
      <PRow id={selected.id} k="sendInvites"  label="Send client portal invites" disabled={!canManageFirmSettings()} extra={
       <>
        <Tooltip>
@@ -946,6 +984,23 @@ function UserAccessContent({ onClose }: { onClose: () => void }) {
          onChange={() => togglePerm(selected.id, 'toggleTracking')}
          className="h-4 w-4 accent-primary cursor-pointer shrink-0 ml-3"
         />
+       </div>
+      </>
+     )}
+
+     {selected.accessType === "Admin" && (
+      <>
+       <SectionHeader title="Template settings" />
+       <div className="flex items-center justify-between gap-3 px-4 py-3">
+        <div className="min-w-0">
+         <div className="flex items-center gap-2">
+          <span className="text-sm">Template countries</span>
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400 border border-amber-200 dark:border-amber-700 shrink-0">Super admin only</span>
+         </div>
+         <p className="text-xs text-muted-foreground mt-0.5">Which countries&apos; global templates the whole firm sees.</p>
+        </div>
+        <Segmented label="Template countries" value={firmTemplateCountries} disabled={!canManageFirmSettings()}
+         onChange={v => { writeTemplateCountries(v); setFirmTemplateCountries(v); toast.success(`Template countries set to ${v}`); }} />
        </div>
       </>
      )}
@@ -1232,8 +1287,6 @@ function FirmInfoContent({ initialShowAddOffice }: { initialShowAddOffice?: bool
  };
 
  const isCA = formData.country === "Canada";
- const templateCountries = formData.templateCountries ?? defaultTemplateCountries(formData.country);
- const canEditTemplateCountries = canManageFirmSettings();
 
  const selectClass = "w-full h-9 px-3 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring";
 
@@ -1415,28 +1468,6 @@ function FirmInfoContent({ initialShowAddOffice }: { initialShowAddOffice?: bool
        <Label>{isCA ? "Postal Code" : "ZIP Code"} <span className="text-destructive">*</span></Label>
        <Input value={formData.postalCode} onChange={e => setFormData(p => ({ ...p, postalCode: e.target.value }))} placeholder={isCA ? "M5V 3R7" : "10001"} />
       </div>
-     </div>
-
-     <div className="space-y-1.5">
-      <div className="flex items-center gap-2">
-       <Label>Template countries</Label>
-       <Badge variant="secondary">Super admin only</Badge>
-      </div>
-      <div role="group" aria-label="Template countries" className="rounded-[8px] border border-border overflow-hidden text-xs font-medium select-none inline-flex w-fit">
-       {TEMPLATE_COUNTRIES_OPTIONS.map((option, i) => (
-        <button
-         key={option}
-         type="button"
-         aria-pressed={templateCountries === option}
-         disabled={!canEditTemplateCountries}
-         onClick={() => setFormData(p => ({ ...p, templateCountries: option }))}
-         className={`px-3.5 py-2 transition-colors disabled:pointer-events-none disabled:opacity-50 ${i > 0 ? "border-l border-border" : ""} ${templateCountries === option ? "bg-[#1C63A6] text-white" : "text-muted-foreground hover:bg-muted"}`}
-        >
-         {option}
-        </button>
-       ))}
-      </div>
-      <p className="text-xs text-muted-foreground">Which countries&apos; global templates your firm sees.</p>
      </div>
 
      <div className="grid grid-cols-2 gap-4">

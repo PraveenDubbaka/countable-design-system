@@ -30,3 +30,19 @@ export function readTemplateCountries(firmId?: string): TemplateCountries {
     return "Canada";
   }
 }
+
+// Saves the active firm's setting (User & Access › Super Admin › Template settings, or the first-US-client popup in Add Client)
+// without touching the rest of the firm's details, then tells the Global Templates tab and Create Engagement to re-read it.
+export function writeTemplateCountries(value: TemplateCountries, firmId?: string): void {
+  try {
+    const id = firmId ?? activeFirmIdOrMain(localStorage.getItem("activeFirmId"));
+    const key = `firmDetails-${id}`;
+    const details = JSON.parse(localStorage.getItem(key) || "{}") || {};
+    localStorage.setItem(key, JSON.stringify({ ...details, templateCountries: value }));
+    window.dispatchEvent(new CustomEvent("firm-profiles-updated"));
+  } catch { /* storage unavailable */ }
+}
+
+// Countries whose templates are offered: what the firm's setting shows, plus the client's own country.
+export const countriesShown = (setting: TemplateCountries): ("ca" | "us")[] =>
+  setting === "Both" ? ["ca", "us"] : setting === "United States" ? ["us"] : ["ca"];
