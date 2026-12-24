@@ -2213,16 +2213,28 @@ function RolesContent() {
      <p className="text-sm font-medium text-foreground">{form.id ? "Edit role" : "Add role"}</p>
      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
       <div className="space-y-1.5">
-       <Label className="text-xs">Master role</Label>
+       <div className="flex items-center gap-1 h-5">
+        <Label className="text-xs">Master role</Label>
+        <Tooltip>
+         <TooltipTrigger asChild><span tabIndex={0} aria-label="About master role" className="inline-flex shrink-0 cursor-help"><Info className="h-3.5 w-3.5 text-muted-foreground" /></span></TooltipTrigger>
+         <TooltipContent className="max-w-[260px]">The type of role, used for sign-off and permissions. Type your own, e.g. 3rd Reviewer or Tax Reviewer.</TooltipContent>
+        </Tooltip>
+       </div>
        <Input value={form.masterRole} onChange={e => setForm({ ...form, masterRole: e.target.value })} placeholder="e.g. Tax Reviewer" className={cn(showErrors && masterError && "!border-destructive")} />
       </div>
       <div className="space-y-1.5">
-       <Label className="text-xs">Custom name</Label>
+       <div className="flex items-center gap-1 h-5">
+        <Label className="text-xs">Custom name</Label>
+        <Tooltip>
+         <TooltipTrigger asChild><span tabIndex={0} aria-label="About custom name" className="inline-flex shrink-0 cursor-help"><Info className="h-3.5 w-3.5 text-muted-foreground" /></span></TooltipTrigger>
+         <TooltipContent className="max-w-[260px]">What your firm calls this role on engagement teams, e.g. Senior Manager.</TooltipContent>
+        </Tooltip>
+       </div>
        <Input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="e.g. Senior Manager" className={cn(showErrors && nameError && "!border-destructive")} />
        {showErrors && nameError && nameError !== "Required" && <p className="text-xs text-destructive">{nameError}</p>}
       </div>
       <div className="space-y-1.5">
-       <Label className="text-xs">Applies to</Label>
+       <div className="flex items-center h-5"><Label className="text-xs">Applies to</Label></div>
        <AppliesToPicker value={form.appliesTo} onChange={v => setForm({ ...form, appliesTo: v })} invalid={showErrors && appliesError} />
       </div>
      </div>
