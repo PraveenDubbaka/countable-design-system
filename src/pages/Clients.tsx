@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import xeroLogo from "@/assets/xero-logo.png";
 import { canSendInvites } from "@/lib/permissions";
 import { useColumnLayout, DraggableTh } from "@/hooks/useColumnLayout";
 import { cn } from "@/lib/utils";
@@ -108,7 +109,7 @@ const IntegrationCell = ({ type, onConnect }: { type: string; onConnect?: () => 
  if (type === "xero") {
  return (
  <button type="button" aria-label="Manage Xero connection" onClick={open} className={`${badgeClasses} gap-1`}>
- <img src="https://upload.wikimedia.org/wikipedia/en/9/9f/Xero_software_logo.svg" alt="Xero" className="h-4" />
+ <img src={xeroLogo} alt="Xero" className="h-4" />
  <span className="text-xs font-medium text-foreground dark:text-[hsl(var(--m3-inverse-on-surface))]">Xero</span>
  </button>
  );
@@ -207,7 +208,8 @@ type ClientColumn = {
 const LOCKED_COLUMNS = ["clientId"];
 
 // Off until someone turns them on in Manage columns: the extra Add Client fields, then Group, Country and Industry.
-const DEFAULT_HIDDEN_COLUMNS = ["legalEntityName", "dbaName", "jurisdiction", "incorporationDate", "fiscalYearEnd", "businessNumber", "reportingFramework", "businessPhone", "website", "group", "country", "industry"];
+// Atin, Dec 24: Operating Name (DBA) shows as its own column beside Entity Name; Group is visible so the grid can be filtered by group.
+const DEFAULT_HIDDEN_COLUMNS = ["legalEntityName", "jurisdiction", "incorporationDate", "fiscalYearEnd", "businessNumber", "reportingFramework", "businessPhone", "website", "country", "industry"];
 
 export default function Clients() {
  const navigate = useNavigate();
@@ -314,10 +316,22 @@ export default function Clients() {
   { id: "entityName", label: "Entity Name", cell: client => (
    <td className="px-6 py-2 whitespace-nowrap">
     <Link to={`/clients/${client.id}`} className="text-sm text-link font-medium hover:underline" onClick={e => e.stopPropagation()}>
-     {formatEntityName(client.entityName, client.dbaName, clientNameChoice(client), "stacked", text => <Highlight text={text} query={searchQuery} />)}
+     <Highlight text={client.entityName} query={searchQuery} />
     </Link>
    </td>
   ) },
+  { id: "dbaName", label: "Operating Name (DBA)", cell: client => (
+   <td className="px-6 py-2 text-sm text-foreground whitespace-nowrap">{client.dbaName ? <Highlight text={client.dbaName} query={searchQuery} /> : "-"}</td>
+  ) },
+  { id: "group", label: "Group",
+   header: (
+    <ColFilterHeader label="Group" active={groupFilter !== "__all__"}>
+     {filterOption("__all__", "All Groups", groupFilter, () => setGroupFilter("__all__"))}
+     {filterOption("__none__", "No group", groupFilter, () => setGroupFilter("__none__"))}
+     {allGroups.map(g => filterOption(g, g, groupFilter, () => setGroupFilter(g)))}
+    </ColFilterHeader>
+   ),
+   cell: client => <td className="px-6 py-2 text-sm text-foreground whitespace-nowrap">{client.groupName || '—'}</td> },
   { id: "entityType", label: "Entity Type", cell: client => {
    // "<Entity type> · <ACRONYM>", the full name on hover (entityTypes.ts maps the older stored values on read)
    const { typeLabel, subType } = resolveEntityType(client);
@@ -376,7 +390,6 @@ export default function Clients() {
    </td>
   ) },
   { id: "legalEntityName", label: "Legal Entity Name", cell: client => textCell(client.legalEntityName) },
-  { id: "dbaName", label: "Operating Name", cell: client => textCell(client.dbaName) },
   { id: "jurisdiction", label: "Jurisdiction", cell: client => textCell(jurisdictionLabel(client)) },
   { id: "incorporationDate", label: "Incorporation Date", cell: client => textCell(client.incorporationDate) },
   { id: "fiscalYearEnd", label: "Fiscal Year-End", cell: client => textCell(client.fiscalYearEnd) },
@@ -384,15 +397,6 @@ export default function Clients() {
   { id: "reportingFramework", label: "Reporting Framework", cell: client => textCell(client.reportingFramework && (FRAMEWORK_LABELS[client.reportingFramework] ?? client.reportingFramework)) },
   { id: "businessPhone", label: "Business Phone", cell: client => textCell(client.businessPhone) },
   { id: "website", label: "Website", cell: client => textCell(client.website) },
-  { id: "group", label: "Group",
-   header: (
-    <ColFilterHeader label="Group" active={groupFilter !== "__all__"}>
-     {filterOption("__all__", "All Groups", groupFilter, () => setGroupFilter("__all__"))}
-     {filterOption("__none__", "No group", groupFilter, () => setGroupFilter("__none__"))}
-     {allGroups.map(g => filterOption(g, g, groupFilter, () => setGroupFilter(g)))}
-    </ColFilterHeader>
-   ),
-   cell: client => <td className="px-6 py-2 text-sm text-foreground whitespace-nowrap">{client.groupName || '—'}</td> },
   { id: "country", label: "Country",
    header: (
     <ColFilterHeader label="Country" active={countryFilter !== "all"}>
@@ -423,7 +427,7 @@ export default function Clients() {
    cell: client => textCell(industryOf(client)) },
  ];
 
- const layout = useColumnLayout("clients-columns-v2", columns.map(c => c.id), DEFAULT_HIDDEN_COLUMNS);
+ const layout = useColumnLayout("clients-columns-v3", columns.map(c => c.id), DEFAULT_HIDDEN_COLUMNS);
  const { columnOrder, hiddenColumns } = layout;
 
  const visibleColumns = columnOrder
