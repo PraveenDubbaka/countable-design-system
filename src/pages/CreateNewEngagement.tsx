@@ -225,7 +225,23 @@ interface TeamMember {
   title: string;
   hourlyRate: string;
   timeAllocation: string;
+  carried?: boolean; // copied from last year's engagement by roll forward
 }
+
+// Roll forward (Atin, Dec 24): last year's engagements a new one can roll forward from, with their teams. Last year's roles used to be locked
+// on roll forward; now each one can be deleted and new roles (Settings › Roles) added, and those are used for sign-off going forward.
+// "Senior Reviewer" no longer exists in Settings › Roles, to show an old role being replaced.
+const PRIOR_ENGAGEMENTS: Record<string, { id: string; type: string; yearEnd: string; team: { role: string; name: string; allocation: string }[] }[]> = {
+  "Shipping Line Inc.": [{
+    id: "AUD-SL-Nov302022", type: "Audit (AUD)", yearEnd: "Nov 30, 2022",
+    team: [
+      { role: "Preparer", name: "Sarah Chen", allocation: "40" },
+      { role: "Senior Reviewer", name: "Michael Torres", allocation: "30" },
+      { role: "1st Reviewer", name: "Kaushal Bhagat", allocation: "20" },
+      { role: "2nd Reviewer", name: "Atin Gupta", allocation: "10" },
+    ],
+  }],
+};
 
 type PendingRow =
   | { mode: "add"; draft: TeamMember }
@@ -235,13 +251,20 @@ type PendingRow =
 type Budgeted = { cost: string; hours: string };
 
 const TeamMemberViewRow = ({
-  member, budgeted, checked, onCheck, onEdit, onDelete,
+  member, budgeted, checked, onCheck, onEdit, onDelete, roleGone,
 }: {
-  member: TeamMember; budgeted: Budgeted; checked: boolean; onCheck: () => void; onEdit: () => void; onDelete: () => void;
+  member: TeamMember; budgeted: Budgeted; checked: boolean; onCheck: () => void; onEdit: () => void; onDelete: () => void; roleGone?: boolean;
 }) => (
   <tr className="hover:bg-muted/40 transition-colors border-b border-border/40">
     <td className="px-4 py-3 w-10"><Checkbox checked={checked} onCheckedChange={onCheck} /></td>
-    <td className="px-4 py-3 text-sm text-foreground whitespace-nowrap">{member.role}</td>
+    <td className="px-4 py-3 text-sm text-foreground whitespace-nowrap">
+      <span className="flex flex-col items-start gap-0.5">
+        {member.role}
+        {member.carried && (roleGone
+          ? <span className="rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">Not in Settings › Roles</span>
+          : <span className="rounded-full border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">Last year</span>)}
+      </span>
+    </td>
     <td className="px-4 py-3 text-sm font-medium text-foreground whitespace-nowrap">{member.name}</td>
     <td className="px-4 py-3 text-sm text-muted-foreground">{member.email}</td>
     <td className="px-4 py-3 text-sm text-muted-foreground whitespace-nowrap">{member.title}</td>
@@ -249,7 +272,7 @@ const TeamMemberViewRow = ({
     <td className="px-4 py-3 text-sm text-right text-foreground">{member.timeAllocation}</td>
     <td className="px-4 py-3 text-sm text-right text-foreground">{budgeted.cost}</td>
     <td className="px-4 py-3 text-sm text-right text-foreground">{budgeted.hours}</td>
-    <td className="px-4 py-3">
+    <td className="px-4 py-3 sticky right-0 bg-card border-l border-border">
       <div className="flex items-center gap-0.5">
         <button type="button" onClick={onEdit} className="p-1.5 hover:bg-muted rounded-lg transition-colors">
           <Pencil className="h-4 w-4 text-link" />
@@ -276,8 +299,8 @@ const TeamMemberEditRow = ({
   const numCls = "input-double-border w-full h-9 px-3 text-sm text-right text-foreground rounded-[10px] outline-none transition-all duration-200 bg-white border border-[#C3CBD6] dark:border-[hsl(220_15%_30%)] dark:bg-card hover:border-[hsl(210_25%_75%)] dark:hover:border-[hsl(220_15%_40%)]";
   return (
     <tr className="bg-primary/[0.03] dark:bg-primary/[0.05] border-b border-border/40">
-      <td className="px-6 py-2 w-10"><Checkbox /></td>
-      <td className="px-6 py-2 min-w-[160px]">
+      <td className="px-4 py-2 w-10"><Checkbox /></td>
+      <td className="px-4 py-2 min-w-[140px]">
         <Select value={draft.role} onValueChange={role => {
           if (role === "__add_new_role__") { onAddRole?.(); return; }
           onChangeDraft({ ...draft, role });
@@ -291,7 +314,7 @@ const TeamMemberEditRow = ({
           </SelectContent>
         </Select>
       </td>
-      <td className="px-6 py-2 min-w-[200px]">
+      <td className="px-4 py-2 min-w-[180px]">
         <Select value={draft.name} onValueChange={handleMemberSelect}>
           <SelectTrigger className="h-8 text-sm"><SelectValue placeholder="Select an option" /></SelectTrigger>
           <SelectContent>
@@ -299,25 +322,25 @@ const TeamMemberEditRow = ({
           </SelectContent>
         </Select>
       </td>
-      <td className="px-6 py-2 text-sm text-muted-foreground max-w-[160px] truncate">{draft.email}</td>
-      <td className="px-6 py-2 text-sm text-muted-foreground whitespace-nowrap">{draft.title}</td>
-      <td className="px-6 py-2 min-w-[110px]">
+      <td className="px-4 py-2 text-sm text-muted-foreground max-w-[160px] truncate">{draft.email}</td>
+      <td className="px-4 py-2 text-sm text-muted-foreground whitespace-nowrap">{draft.title}</td>
+      <td className="px-4 py-2 min-w-[124px]">
         <input type="number" value={draft.hourlyRate} min="0" step="0.01"
           onChange={e => onChangeDraft({ ...draft, hourlyRate: e.target.value })}
           className={numCls} />
       </td>
-      <td className="px-6 py-2 min-w-[110px]">
+      <td className="px-4 py-2 min-w-[124px]">
         <input type="number" value={draft.timeAllocation} min="0" max="100"
           onChange={e => onChangeDraft({ ...draft, timeAllocation: e.target.value })}
           className={numCls} />
       </td>
-      <td className="px-6 py-2 text-sm text-right text-muted-foreground min-w-[110px]">
+      <td className="px-4 py-2 text-sm text-right text-muted-foreground min-w-[110px]">
         {budgeted.cost}
       </td>
-      <td className="px-6 py-2 text-sm text-right text-muted-foreground min-w-[100px]">
+      <td className="px-4 py-2 text-sm text-right text-muted-foreground min-w-[100px]">
         {budgeted.hours}
       </td>
-      <td className="px-6 py-2">
+      <td className="px-4 py-2 sticky right-0 bg-card border-l border-border">
         <div className="flex items-center gap-0.5">
           <button type="button" onClick={onConfirm} disabled={!draft.name}
             className="p-1.5 hover:bg-muted rounded-lg transition-colors text-green-600 dark:text-green-400 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:bg-transparent">
@@ -738,6 +761,27 @@ export default function CreateNewEngagement() {
     setPendingRow(null);
   };
   const cancelPendingRow = () => setPendingRow(null);
+  // Roll forward
+  const priorEngagements = (PRIOR_ENGAGEMENTS[clientName] ?? []).filter(e => e.type === engagementType);
+  const [rollFrom, setRollFrom] = useState("none");
+  useEffect(() => {
+    setRollFrom("none");
+    setTeamMembers(prev => prev.filter(m => !m.carried));
+  }, [clientName, engagementType]);
+  const handleRollFrom = (id: string) => {
+    setRollFrom(id);
+    const prior = priorEngagements.find(e => e.id === id);
+    setTeamMembers(prev => [
+      ...(prior ? prior.team.map((t, i) => {
+        const m = MOCK_TEAM_MEMBERS.find(x => x.name === t.name);
+        return { id: `rf-${id}-${i}`, role: t.role, name: t.name, email: m?.email ?? "", title: m?.title ?? "", hourlyRate: m?.hourlyRate ?? "0", timeAllocation: t.allocation, carried: true };
+      }) : []),
+      ...prev.filter(m => !m.carried),
+    ]);
+    setSelectedIds(new Set());
+  };
+  const rollPrior = priorEngagements.find(e => e.id === rollFrom);
+
   const deleteMember = (id: string) => {
     setTeamMembers(prev => prev.filter(m => m.id !== id));
     setSelectedIds(prev => { const n = new Set(prev); n.delete(id); return n; });
@@ -927,6 +971,17 @@ export default function CreateNewEngagement() {
                     </div>
                   </InlineRow>
                 )}
+                {engagementType !== "" && priorEngagements.length > 0 && (
+                  <InlineRow label="Roll forward from">
+                    <Select value={rollFrom} onValueChange={handleRollFrom}>
+                      <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Don't roll forward</SelectItem>
+                        {priorEngagements.map(e => <SelectItem key={e.id} value={e.id}>{e.id} · year-end {e.yearEnd}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </InlineRow>
+                )}
                 {isAudit && (
                   <InlineRow label="Audit type" required>
                     <Select value={condensedForms ? "Condensed audit" : "General audit"} onValueChange={v => setCondensedForms(v === "Condensed audit")}>
@@ -1103,6 +1158,14 @@ export default function CreateNewEngagement() {
                   </div>
                 }
               >
+                {rollPrior && (
+                  <div className="mb-3 flex items-start gap-2 rounded-[10px] border border-blue-200 bg-blue-50 dark:bg-blue-950/30 px-3 py-2">
+                    <Info className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />
+                    <span className="text-sm text-blue-800 dark:text-blue-200">
+                      Team copied from {rollPrior.id}. Roles are not locked: delete last year's roles and add new ones from Settings › Roles. Last year's sign-offs stay on {rollPrior.id}.
+                    </span>
+                  </div>
+                )}
                 <div className="overflow-x-auto rounded-lg border border-border">
                   <table className="w-full text-sm">
                     <thead>
@@ -1117,11 +1180,11 @@ export default function CreateNewEngagement() {
                         <th className="text-left px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Team Member<span className="text-destructive ml-0.5">*</span></th>
                         <th className="text-left px-4 py-3 text-sm font-semibold text-foreground">Email</th>
                         <th className="text-left px-4 py-3 text-sm font-semibold text-foreground">Title</th>
-                        <th className="text-right px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Hourly Rate ($)</th>
-                        <th className="text-right px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Time Allocation (%)<span className="text-destructive ml-0.5">*</span></th>
-                        <th className="text-right px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Budgeted Cost ($)</th>
-                        <th className="text-right px-4 py-3 text-sm font-semibold text-foreground whitespace-nowrap">Budgeted Hours (H)</th>
-                        <th className="text-left px-4 py-3 text-sm font-semibold text-foreground">Actions</th>
+                        <th className="text-right px-4 py-3 text-sm font-semibold text-foreground leading-tight w-[110px]">Hourly Rate ($)</th>
+                        <th className="text-right px-4 py-3 text-sm font-semibold text-foreground leading-tight w-[110px]">Time Allocation (%)<span className="text-destructive ml-0.5">*</span></th>
+                        <th className="text-right px-4 py-3 text-sm font-semibold text-foreground leading-tight w-[110px]">Budgeted Cost ($)</th>
+                        <th className="text-right px-4 py-3 text-sm font-semibold text-foreground leading-tight w-[110px]">Budgeted Hours (H)</th>
+                        <th className="text-left px-4 py-3 text-sm font-semibold text-foreground sticky right-0 bg-muted border-l border-border">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1134,7 +1197,8 @@ export default function CreateNewEngagement() {
                         ) : (
                           <TeamMemberViewRow key={member.id} member={member} budgeted={budgetedOf(member)}
                             checked={selectedIds.has(member.id)} onCheck={() => toggleSelect(member.id)}
-                            onEdit={() => startEditMember(member)} onDelete={() => deleteMember(member.id)} />
+                            onEdit={() => startEditMember(member)} onDelete={() => deleteMember(member.id)}
+                            roleGone={!!member.carried && !roleOptions.includes(member.role)} />
                         )
                       )}
                       {recommendedPending.map(rec => (
@@ -1164,7 +1228,7 @@ export default function CreateNewEngagement() {
                         <td className={`px-4 py-3 text-sm font-semibold text-right ${allocOver ? "text-destructive" : "text-foreground"}`}>{allocText}</td>
                         <td className="px-4 py-3 text-sm font-semibold text-foreground text-right">{avgCost}</td>
                         <td className="px-4 py-3 text-sm font-semibold text-foreground text-right">{avgHours}</td>
-                        <td />
+                        <td className="sticky right-0 bg-card border-l border-border" />
                       </tr>
                     </tfoot>
                   </table>
