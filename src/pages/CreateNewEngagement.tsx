@@ -8,11 +8,12 @@ import intuitQuickbooksLogo from "@/assets/intuit-quickbooks-logo.svg";
 import xeroLogoFull from "@/assets/xero-logo-full.svg";
 import {
   ArrowLeft, Briefcase, Calendar, Users, Plus, Pencil, Trash2,
-  Search, ExternalLink, X, Check, UserPlus, User, AlertTriangle, Info,
+  Search, ExternalLink, X, Check, UserPlus, User, AlertTriangle, Info, MapPin,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 import { Layout } from "@/components/Layout";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -906,9 +907,12 @@ export default function CreateNewEngagement() {
                     </SelectTrigger>
                     <SelectContent>
                       {countryOrder.map((c, i) => (
-                        <SelectGroup key={c}>
-                          {i > 0 && <SelectSeparator />}
-                          <SelectLabel className="text-xs text-muted-foreground">{ENGAGEMENT_TYPES_BY_COUNTRY[c].label}</SelectLabel>
+                        <SelectGroup key={c} className={cn(i > 0 && "mt-1 pt-1 border-t border-border")}>
+                          {/* Clear country header: a shaded band with the country name and, on the client's own country, a "Client's country" tag */}
+                          <SelectLabel className="mx-0 mb-0.5 flex items-center justify-between gap-2 rounded-md bg-muted px-3 py-2 text-xs font-semibold uppercase tracking-wide text-foreground">
+                            <span className="flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5 text-muted-foreground" />{ENGAGEMENT_TYPES_BY_COUNTRY[c].label}</span>
+                            {c === clientCountry && <span className="rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[10px] font-medium normal-case tracking-normal text-primary">Client's country</span>}
+                          </SelectLabel>
                           {ENGAGEMENT_TYPES_BY_COUNTRY[c].types.map(t => <SelectItem key={`${c}|${t}`} value={`${c}|${t}`}>{t}</SelectItem>)}
                         </SelectGroup>
                       ))}
