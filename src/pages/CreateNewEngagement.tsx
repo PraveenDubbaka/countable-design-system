@@ -819,28 +819,17 @@ export default function CreateNewEngagement() {
   return (
     <Layout title="Create Engagement">
       <div className="flex flex-col h-full overflow-hidden bg-background">
-        {/* Locked header (Atin, Dec 24): Cancel and Create Engagement stay at the top right while the form scrolls, like Add Client */}
-        <div className="flex items-center justify-between px-6 pt-6 pb-4 flex-shrink-0 border-b border-border/60">
-          <button
-            onClick={() => navigate("/engagements")}
-            className="flex items-center gap-1 text-link hover:underline text-sm font-medium"
-          >
-            <ArrowLeft className="h-4 w-4 icon-arrow" />
-            Back
-          </button>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" className="h-9 px-4 text-sm" onClick={() => navigate("/engagements")}>Cancel</Button>
-            {/* Shown only once the form is complete: no greyed-out Create button, Cancel alone until then (Atin, Dec 22). */}
-            {isFormValid && (
-              <Button className="h-9 px-4 text-sm" onClick={handleCreate}>
-                <Plus className="h-4 w-4" />
-                Create Engagement
-              </Button>
-            )}
-          </div>
-        </div>
         <div className="flex-1 overflow-y-auto">
         <div className="p-6">
+          <div className="flex items-center gap-3 mb-6">
+            <button
+              onClick={() => navigate("/engagements")}
+              className="flex items-center gap-1 text-link hover:underline text-sm font-medium"
+            >
+              <ArrowLeft className="h-4 w-4 icon-arrow" />
+              Back
+            </button>
+          </div>
 
           <div className="flex flex-col gap-5">
 
@@ -1212,6 +1201,13 @@ export default function CreateNewEngagement() {
           />
 
         </div>
+        </div>
+        {/* Fixed footer, as in prod: Create Engagement only (no Cancel; Back covers leaving), disabled until every required field is filled */}
+        <div className="flex items-center justify-end gap-3 px-6 py-3 flex-shrink-0 border-t border-border/60 bg-card">
+          <Button onClick={handleCreate} disabled={!isFormValid}>
+            <Plus className="h-4 w-4" />
+            Create Engagement
+          </Button>
         </div>
       </div>
 
