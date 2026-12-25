@@ -29,7 +29,7 @@ const TYPE_FOLDER_IDS = ["nav-compilation", "nav-review", "nav-audit", "nav-tax"
 const US_FOLDER_IDS = [...TYPE_FOLDER_IDS, "nav-consulting"];
 const ALL_FOLDER_IDS = [...US_FOLDER_IDS, "nav-bookkeeping"];
 // Personal (T1) sits first in Tax with no entity; the paired-set checks look at the six entity templates after it
-const PERSONAL_IDS = ["tax-t1"];
+const PERSONAL_IDS = ["tax-t1", "tax-1040"];
 const pairedFolders = (tree: TreeItem[]) => typeFolders(tree).filter(f => TYPE_FOLDER_IDS.includes(f.id))
   .map(f => ({ ...f, children: (f.children ?? []).filter(c => !PERSONAL_IDS.includes(c.id)) }));
 const CONSULTING_IDS = ["consulting-ca", "consulting-us"];
@@ -39,14 +39,14 @@ describe("Global Templates nav tree", () => {
   it("groups the type folders as Siddharth's left panel does: Assurance (Compilation, Review, Audit), Tax, General (Consulting, Bookkeeping)", () => {
     expect(globalTemplateNavTree.map(f => [f.id, f.label])).toEqual([["nav-assurance", "Assurance"], ["nav-tax", "Tax"], ["nav-general", "General"]]);
     expect(globalTemplateNavTree[0].children!.map(f => f.label)).toEqual(["Compilation", "Review", "Audit"]);
-    expect(globalTemplateNavTree[2].children!.map(f => f.label)).toEqual(["Consulting", "Bookkeeping"]);
+    expect(globalTemplateNavTree[2].children!.map(f => f.label)).toEqual(["Client Advisory (CAS)", "Bookkeeping (BKK)"]);
     expect(folderIdsOf(filterNavTreeByCountries(globalTemplateNavTree, "United States"))).toEqual(
       ["nav-assurance", "nav-compilation", "nav-review", "nav-audit", "nav-tax", "nav-general", "nav-consulting"]);
   });
 
   it("has one folder per engagement type in Compilation, Review, Audit, Tax, Consulting, Bookkeeping order, with the leaves directly inside", () => {
     expect(typeFolders(globalTemplateNavTree).map(f => f.id)).toEqual(ALL_FOLDER_IDS);
-    expect(typeFolders(globalTemplateNavTree).map(f => f.label)).toEqual(["Compilation", "Review", "Audit", "Tax", "Consulting", "Bookkeeping"]);
+    expect(typeFolders(globalTemplateNavTree).map(f => f.label)).toEqual(["Compilation", "Review", "Audit", "Tax", "Client Advisory (CAS)", "Bookkeeping (BKK)"]);
     typeFolders(globalTemplateNavTree).forEach(f => {
       expect(f.type).toBe("folder");
       expect((f.children ?? []).every(child => child.type === "file")).toBe(true);
@@ -68,7 +68,7 @@ describe("Global Templates nav tree", () => {
     ]);
     expect(labelsOf([folder("Tax")])).toEqual([
       "T1 (Personal)", "T2 (Corporation)", "T5013 (Partnership)", "T3 (Trust)",
-      "1120 (Corporation)", "1065 (Partnership)", "1041 (Trust)",
+      "1040 (Personal)", "1120 (Corporation)", "1065 (Partnership)", "1041 (Trust)",
     ]);
   });
 
@@ -83,7 +83,7 @@ describe("Global Templates nav tree", () => {
     expect(idsOf([folder("Compilation")])).toEqual(["comp4200", "partnership-ca-comp", "trust-ca-comp", "corp-us-comp", "partnership-us-comp", "trust-us-comp"]);
     expect(idsOf([folder("Review")])).toEqual(["rev2400", "partnership-ca-review", "trust-ca-review", "corp-us-review", "partnership-us-review", "trust-us-review"]);
     expect(idsOf([folder("Audit")])).toEqual(["audit5100", "audit-ca-partnership", "audit-ca-trust", "audit6100", "audit-us-partnership", "audit-us-trust"]);
-    expect(idsOf([folder("Tax")])).toEqual(["tax-t1", "tax-t2", "partnership-ca-tax", "trust-ca-tax", "corp-us-tax", "partnership-us-tax", "trust-us-tax"]);
+    expect(idsOf([folder("Tax")])).toEqual(["tax-t1", "tax-t2", "partnership-ca-tax", "trust-ca-tax", "tax-1040", "corp-us-tax", "partnership-us-tax", "trust-us-tax"]);
   });
 
   it("lists each of the four paired folders Canada first, then the United States, each group in Corporation, Partnership, Trust order", () => {
@@ -137,7 +137,7 @@ describe("Bookkeeping folder (Siddharth's Monthly and Quarterly templates)", () 
     expect(typeFolders(globalTemplateNavTree).map(f => f.id).indexOf("nav-bookkeeping")).toBe(typeFolders(globalTemplateNavTree).map(f => f.id).indexOf("nav-consulting") + 1);
     const bookkeeping = typeFolders(globalTemplateNavTree).at(-1)!;
     expect(bookkeeping.id).toBe("nav-bookkeeping");
-    expect(bookkeeping.label).toBe("Bookkeeping");
+    expect(bookkeeping.label).toBe("Bookkeeping (BKK)");
     expect(bookkeeping.type).toBe("folder");
     expect(bookkeeping.children).toEqual([
       { id: "bk-monthly", label: "Monthly Bookkeeping", type: "file" },
@@ -185,13 +185,13 @@ describe("Consulting folder (Siddharth's Consulting template)", () => {
     const ids = typeFolders(globalTemplateNavTree).map(f => f.id);
     expect(ids.indexOf("nav-consulting")).toBe(ids.indexOf("nav-tax") + 1);
     expect(ids.indexOf("nav-bookkeeping")).toBe(ids.indexOf("nav-consulting") + 1);
-    expect(folder("Consulting")).toEqual({
+    expect(folder("Client Advisory (CAS)")).toEqual({
       id: "nav-consulting",
-      label: "Consulting",
+      label: "Client Advisory (CAS)",
       type: "folder",
       children: [
-        { id: "consulting-ca", label: "Consulting", type: "file" },
-        { id: "consulting-us", label: "Consulting", type: "file" },
+        { id: "consulting-ca", label: "Client Advisory", type: "file" },
+        { id: "consulting-us", label: "Client Advisory", type: "file" },
       ],
     });
   });
@@ -206,12 +206,12 @@ describe("Consulting folder (Siddharth's Consulting template)", () => {
     expect(allTemplateViews["consulting-us"]).toBe(allTemplateViews["consulting-ca"]);
     const view = allTemplateViews["consulting-ca"];
     expect(view.id).toBe("consulting");
-    expect(view.title).toBe("Consulting");
+    expect(view.title).toBe("Client Advisory");
     expect(view.standardsBanner).toBeUndefined();
   });
 
   it("names both leaves for the content header, whatever the firm's country setting hides", () => {
-    CONSULTING_IDS.forEach(id => expect(getNavLeafLabel(id)).toBe("Consulting"));
+    CONSULTING_IDS.forEach(id => expect(getNavLeafLabel(id)).toBe("Client Advisory"));
     expect(getNavLeafLabel("nav-consulting")).toBeUndefined();
   });
 
@@ -427,14 +427,14 @@ describe("filterNavTreeByCountries", () => {
   it("Canada keeps only the Canada leaves, directly inside each type folder (no country folder), and shows Consulting and Bookkeeping", () => {
     const tree = typeFolders(filterNavTreeByCountries(globalTemplateNavTree, "Canada"));
     expect(tree.map(f => f.id)).toEqual(ALL_FOLDER_IDS);
-    expect(tree.map(f => f.label)).toEqual(["Compilation", "Review", "Audit", "Tax", "Consulting", "Bookkeeping"]);
+    expect(tree.map(f => f.label)).toEqual(["Compilation", "Review", "Audit", "Tax", "Client Advisory (CAS)", "Bookkeeping (BKK)"]);
     tree.forEach(f => expect((f.children ?? []).every(child => child.type === "file")).toBe(true));
     expect(labelsOf(tree)).toEqual([
       "Compilation (Corporation)", "Compilation (Partnership)", "Compilation (Trust)",
       "Review · ASPE (Corporation)", "Review · ASPE (Partnership)", "Review · ASPE (Trust)",
       "Audit · ASPE (Corporation)", "Audit · ASPE (Partnership)", "Audit · ASPE (Trust)",
       "T1 (Personal)", "T2 (Corporation)", "T5013 (Partnership)", "T3 (Trust)",
-      "Consulting",
+      "Client Advisory",
       "Monthly Bookkeeping", "Quarterly Bookkeeping",
     ]);
     expect(idsOf(tree).every(id => TEMPLATE_META[id].country === "Canada")).toBe(true);
@@ -444,14 +444,14 @@ describe("filterNavTreeByCountries", () => {
   it("United States keeps only the US leaves, directly inside each type folder (no country folder), shows Consulting and hides Bookkeeping", () => {
     const tree = typeFolders(filterNavTreeByCountries(globalTemplateNavTree, "United States"));
     expect(tree.map(f => f.id)).toEqual(US_FOLDER_IDS);
-    expect(tree.map(f => f.label)).toEqual(["Compilation", "Review", "Audit", "Tax", "Consulting"]);
+    expect(tree.map(f => f.label)).toEqual(["Compilation", "Review", "Audit", "Tax", "Client Advisory (CAS)"]);
     tree.forEach(f => expect((f.children ?? []).every(child => child.type === "file")).toBe(true));
     expect(labelsOf(tree)).toEqual([
       "Compilation (Corporation)", "Compilation (Partnership)", "Compilation (Trust)",
       "Review · US GAAP (Corporation)", "Review · US GAAP (Partnership)", "Review · US GAAP (Trust)",
       "Audit · US GAAP (Corporation)", "Audit · US GAAP (Partnership)", "Audit · US GAAP (Trust)",
-      "1120 (Corporation)", "1065 (Partnership)", "1041 (Trust)",
-      "Consulting",
+      "1040 (Personal)", "1120 (Corporation)", "1065 (Partnership)", "1041 (Trust)",
+      "Client Advisory",
     ]);
     expect(idsOf(tree).every(id => TEMPLATE_META[id].country === "United States")).toBe(true);
     expect(idsOf(tree.filter(f => f.id === "nav-consulting"))).toEqual(["consulting-us"]);
@@ -495,7 +495,7 @@ describe("filterNavTreeByCountries when Template countries is Both", () => {
   it("keeps the six type folders in order, each holding its leaves directly and nothing else (no country sub-folders)", () => {
     const tree = both();
     expect(tree.map(f => f.id)).toEqual(ALL_FOLDER_IDS);
-    expect(tree.map(f => f.label)).toEqual(["Compilation", "Review", "Audit", "Tax", "Consulting", "Bookkeeping"]);
+    expect(tree.map(f => f.label)).toEqual(["Compilation", "Review", "Audit", "Tax", "Client Advisory (CAS)", "Bookkeeping (BKK)"]);
     tree.forEach(f => expect((f.children ?? []).every(child => child.type === "file")).toBe(true));
     expect(folderIdsOf(tree)).toEqual(ALL_FOLDER_IDS);
   });
@@ -516,7 +516,7 @@ describe("filterNavTreeByCountries when Template countries is Both", () => {
     expect(consulting).toBeDefined();
     expect(consulting.children!.map(n => n.id)).toEqual(CONSULTING_IDS);
     expect(consulting.children!.map(n => TEMPLATE_META[n.id].country)).toEqual(["Canada", "United States"]);
-    expect(consulting.children!.map(n => n.label)).toEqual(["Consulting", "Consulting"]);
+    expect(consulting.children!.map(n => n.label)).toEqual(["Client Advisory", "Client Advisory"]);
   });
 
   it("keeps the leaf labels, 'Type · Framework (Entity)', in each folder", () => {
@@ -535,10 +535,10 @@ describe("filterNavTreeByCountries when Template countries is Both", () => {
     ]);
     expect(children("Tax")).toEqual([
       "T1 (Personal)", "T2 (Corporation)", "T5013 (Partnership)", "T3 (Trust)",
-      "1120 (Corporation)", "1065 (Partnership)", "1041 (Trust)",
+      "1040 (Personal)", "1120 (Corporation)", "1065 (Partnership)", "1041 (Trust)",
     ]);
-    expect(children("Consulting")).toEqual(["Consulting", "Consulting"]);
-    expect(children("Bookkeeping")).toEqual(["Monthly Bookkeeping", "Quarterly Bookkeeping"]);
+    expect(children("Client Advisory (CAS)")).toEqual(["Client Advisory", "Client Advisory"]);
+    expect(children("Bookkeeping (BKK)")).toEqual(["Monthly Bookkeeping", "Quarterly Bookkeeping"]);
   });
 
   it("loses and repeats no template: the same leaves, in the same order, as the flat tree", () => {
@@ -623,10 +623,10 @@ describe("getNavLeafLabel (the name the content header shows for the selected te
     expect(getNavLeafLabel("bk-quarterly")).toBe("Quarterly Bookkeeping");
   });
 
-  it("names both Consulting leaves 'Consulting', which is also the title of the one view they share", () => {
-    expect(getNavLeafLabel("consulting-ca")).toBe("Consulting");
-    expect(getNavLeafLabel("consulting-us")).toBe("Consulting");
-    expect(allTemplateViews["consulting-us"]?.title).toBe("Consulting");
+  it("names both Client Advisory leaves Client Advisory, which is also the title of the one view they share", () => {
+    expect(getNavLeafLabel("consulting-ca")).toBe("Client Advisory");
+    expect(getNavLeafLabel("consulting-us")).toBe("Client Advisory");
+    expect(allTemplateViews["consulting-us"]?.title).toBe("Client Advisory");
   });
 
   it("agrees with every leaf of the nav tree, whatever the firm's Template countries setting shows", () => {

@@ -686,10 +686,14 @@ export default function AddNewClientV2() {
   const jurisdictionOptions = country === "ca" ? [{ value: "federal", label: "Federal — CBCA" }, ...regions] : regions;
   const showSections = !!entityType;
 
-  // Atin, Dec 24: for a trust the label can't be "Jurisdiction of incorporation" ("name should change"); he named no other
-  // entity type, so the rest keep it. "Jurisdiction" for trusts is Praveen's call (Dec 25).
+  // Atin, Dec 24: for a trust the label can't be "Jurisdiction of incorporation"; "Jurisdiction" is Praveen's call (Dec 25).
+  // Partnerships and sole proprietors are not incorporated either: they are registered with a province or state (a limited
+  // partnership forms by filing a declaration / certificate; a general partnership or sole proprietor registers its business
+  // name), so they read "Jurisdiction of registration" (Dec 25, after research; Atin named only trusts).
   const jurisdictionLabel: Record<string, string> = {
+    partnership: "Jurisdiction of registration",
     trust: "Jurisdiction",
+    "sole-proprietor": "Jurisdiction of registration",
   };
   const incLabel: Record<string, string> = {
     corporation: "Date of Incorporation",
