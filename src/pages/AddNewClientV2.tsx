@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
-import { canSendInvites, canManageFirmSettings } from "@/lib/permissions";
+import { canSendInvites, canManageFirmSettings, getCurrentUserId } from "@/lib/permissions";
 import { readTemplateCountries, writeTemplateCountries, showsCountry } from "@/lib/templateCountries";
-import { allowedClientCountries } from "@/data/userAccessMembers";
+import { allowedClientCountries, USER_ACCESS_MEMBERS, editPathForUser } from "@/data/userAccessMembers";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Building2, FileText, ChevronLeft, ChevronDown, CalendarDays, CheckCircle2, X, Sparkles, Search, SlidersHorizontal, MapPin, Info } from "lucide-react";
+import { ArrowLeft, Building2, FileText, LayoutTemplate, ChevronLeft, ChevronDown, CalendarDays, CheckCircle2, X, Sparkles, Search, SlidersHorizontal, MapPin, Info } from "lucide-react";
 import { Layout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { toast } from "sonner";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { SourceConnectionModal, type ModalProvider } from "@/components/SourceConnectionModal";
 import { loadClientGroups, saveClientGroups, loadClients, saveClients, SEED_GROUPS, type Client } from "@/data/clientsData";
@@ -1483,22 +1484,42 @@ export default function AddNewClientV2() {
             onConnected={handleConnected}
           />
         )}
-        <AlertDialog open={templatesAsk !== null} onOpenChange={o => { if (!o) setTemplatesAsk(null); }}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Show {countryLabel} templates too?</AlertDialogTitle>
-              <AlertDialogDescription>
-                This is your firm&apos;s first {countryLabel} client. Your template settings only show {readTemplateCountries()} templates.
-                Show both Canadian and United States templates so this client&apos;s engagements can use {countryLabel} templates?
-                You can change this later in a super admin's Edit Member page › Template settings.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel onClick={() => { const m = templatesAsk; setTemplatesAsk(null); if (m) handleAdd(m, true); }}>Not now</AlertDialogCancel>
-              <AlertDialogAction onClick={() => { const m = templatesAsk; setTemplatesAsk(null); writeTemplateCountries("Both"); toast.success("Template countries set to Both"); if (m) handleAdd(m, true); }}>Show both</AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        {/* First client from a country the firm's templates don't show (super admins only; Atin, Dec 24). Same layout as the
+            platform's confirm modals: icon, title, message, info box, two buttons. Either button adds the client. */}
+        <Dialog open={templatesAsk !== null} onOpenChange={o => { if (!o) setTemplatesAsk(null); }}>
+          <DialogContent className="sm:max-w-[400px] flex flex-col border shadow-xl rounded-2xl sm:rounded-2xl p-6">
+            <div className="flex flex-col items-center text-center gap-4">
+              <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center">
+                <LayoutTemplate className="h-7 w-7 text-primary" />
+              </div>
+              <DialogHeader className="space-y-2 sm:text-center">
+                <DialogTitle className="text-lg font-semibold text-foreground">{countryLabel} templates are off</DialogTitle>
+                <DialogDescription className="text-sm text-foreground">
+                  This client&apos;s engagements need {countryLabel} templates, but your firm only uses {readTemplateCountries()} templates.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="w-full rounded-xl border border-border text-left p-4">
+                <div className="flex items-start gap-2">
+                  <Info className="h-4 w-4 mt-0.5 shrink-0 text-primary" />
+                  <p className="text-sm text-foreground">Turn them on in User &amp; Access › Edit Member › Template settings › Can use templates, or turn them on now.</p>
+                </div>
+              </div>
+            </div>
+            <DialogFooter className="flex flex-row gap-3 w-full sm:justify-center sm:space-x-0 pt-2">
+              <Button variant="outline" className="flex-1 h-10" onClick={() => {
+                const m = templatesAsk; setTemplatesAsk(null);
+                if (m) handleAdd(m, true);
+                const me = USER_ACCESS_MEMBERS.find(u => u.id === getCurrentUserId());
+                if (me) navigate(editPathForUser(me), { state: { from: "user-access" } });
+              }}>Go to User Access</Button>
+              <Button className="flex-1 h-10" onClick={() => {
+                const m = templatesAsk; setTemplatesAsk(null);
+                writeTemplateCountries("Both"); toast.success(`${countryLabel} templates turned on`);
+                if (m) handleAdd(m, true);
+              }}>Turn on now</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
         <AlertDialog open={showClearConfirm && !isEdit} onOpenChange={setShowClearConfirm}>
           <AlertDialogContent>
             <AlertDialogHeader>
