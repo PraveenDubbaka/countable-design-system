@@ -1,7 +1,9 @@
 // Firm roles used when assigning engagement teams (Settings › Roles). Persisted in localStorage "firm-roles-v1".
 import { useSyncExternalStore } from "react";
 
-export const ENGAGEMENT_TYPES = ["Audit", "Review", "Compilation", "T2"] as const;
+// Every engagement template a role can apply to (Atin, Dec 24: "we're building a whole bunch of other templates ... personal tax,
+// bookkeeping, consulting"), matching the Global Templates panel
+export const ENGAGEMENT_TYPES = ["Audit", "Review", "Compilation", "T2", "T1", "Consulting", "Bookkeeping"] as const;
 export type EngagementType = (typeof ENGAGEMENT_TYPES)[number];
 export const SIGNOFF_LEVELS = ["Preparer", "1st Reviewer", "2nd Reviewer", "Admin"] as const;
 export type SignoffLevel = (typeof SIGNOFF_LEVELS)[number];

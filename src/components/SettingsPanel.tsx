@@ -2053,7 +2053,7 @@ type RoleForm = { id: string | null; name: string; masterRole: string; appliesTo
 
 // The engagement types the recommended-team columns follow, in the order the columns appear.
 // Every engagement template a role can apply to (Atin, Dec 24: one "Applies to" dropdown and tags instead of a column per template).
-const TEMPLATE_TYPES: EngagementType[] = ["Compilation", "Review", "Audit", "T2"];
+const TEMPLATE_TYPES: EngagementType[] = ["Compilation", "Review", "Audit", "T1", "T2", "Consulting", "Bookkeeping"];
 const ALL_TEMPLATES_LABEL = "All engagement templates";
 function AppliesToTags({ types, muted }: { types: EngagementType[]; muted?: boolean }) {
  const all = TEMPLATE_TYPES.every(t => types.includes(t));

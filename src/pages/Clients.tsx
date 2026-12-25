@@ -230,6 +230,8 @@ export default function Clients() {
  const [countryFilter, setCountryFilter] = useState<"all" | "ca" | "us">("all");
  const [industryFilter, setIndustryFilter] = useState<string>("all");
  const [groupFilter, setGroupFilter] = useState<string>("__all__");
+ // Atin, Dec 24: "filter by group. And sort by group" (Group column header)
+ const [groupSort, setGroupSort] = useState<"none" | "asc" | "desc">("none");
  const [activeFirm, setActiveFirm] = useState(getActiveFirm);
  useEffect(() => {
   const handler = () => setActiveFirm(getActiveFirm());
@@ -263,7 +265,7 @@ export default function Clients() {
  const tabClients = clientList.filter(inTab);
  const filtersActive = searchQuery.trim() !== "" || industryFilter !== "all" || groupFilter !== "__all__";
 
- const filteredClients = tabClients
+ const unsortedClients = tabClients
   .filter(c => countryFilter === "all" || c.clientCountry === countryFilter)
   .filter(c => industryFilter === "all" || industryOf(c) === industryFilter)
   .filter(c => groupFilter === "__all__" || (groupFilter === "__none__" ? !c.groupName : c.groupName === groupFilter))
@@ -273,6 +275,12 @@ export default function Clients() {
    (c.clientCode ?? c.id).toLowerCase().includes(searchQuery.toLowerCase()) ||
    c.email.toLowerCase().includes(searchQuery.toLowerCase())
   );
+ // Sorting by group keeps clients without a group last either way
+ const filteredClients = groupSort === "none" ? unsortedClients : [...unsortedClients].sort((a, b) => {
+  if (!a.groupName !== !b.groupName) return a.groupName ? -1 : 1;
+  const cmp = (a.groupName ?? "").localeCompare(b.groupName ?? "");
+  return groupSort === "asc" ? cmp : -cmp;
+ });
 
  const handleCreateEngagement = (clientId: string, e: React.MouseEvent) => {
  e.stopPropagation();
@@ -342,7 +350,12 @@ export default function Clients() {
   ) },
   { id: "group", label: "Group",
    header: (
-    <ColFilterHeader label="Group" active={groupFilter !== "__all__"}>
+    <ColFilterHeader label="Group" active={groupFilter !== "__all__" || groupSort !== "none"}>
+     <p className="px-2.5 pt-1 pb-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Sort</p>
+     {filterOption("asc", "Group A → Z", groupSort, () => setGroupSort(groupSort === "asc" ? "none" : "asc"))}
+     {filterOption("desc", "Group Z → A", groupSort, () => setGroupSort(groupSort === "desc" ? "none" : "desc"))}
+     <div className="my-1 h-px bg-border" />
+     <p className="px-2.5 pt-1 pb-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Filter</p>
      {filterOption("__all__", "All Groups", groupFilter, () => setGroupFilter("__all__"))}
      {filterOption("__none__", "No group", groupFilter, () => setGroupFilter("__none__"))}
      {allGroups.map(g => filterOption(g, g, groupFilter, () => setGroupFilter(g)))}
