@@ -28,7 +28,10 @@ const folderIdsOf = (items: TreeItem[]): string[] =>
 const TYPE_FOLDER_IDS = ["nav-compilation", "nav-review", "nav-audit", "nav-tax"];
 const US_FOLDER_IDS = [...TYPE_FOLDER_IDS, "nav-consulting"];
 const ALL_FOLDER_IDS = [...US_FOLDER_IDS, "nav-bookkeeping"];
-const pairedFolders = (tree: TreeItem[]) => typeFolders(tree).filter(f => TYPE_FOLDER_IDS.includes(f.id));
+// Personal (T1) sits first in Tax with no entity; the paired-set checks look at the six entity templates after it
+const PERSONAL_IDS = ["tax-t1"];
+const pairedFolders = (tree: TreeItem[]) => typeFolders(tree).filter(f => TYPE_FOLDER_IDS.includes(f.id))
+  .map(f => ({ ...f, children: (f.children ?? []).filter(c => !PERSONAL_IDS.includes(c.id)) }));
 const CONSULTING_IDS = ["consulting-ca", "consulting-us"];
 const BOOKKEEPING_IDS = ["bk-monthly", "bk-quarterly"];
 
@@ -64,7 +67,7 @@ describe("Global Templates nav tree", () => {
       "Audit · US GAAP (Corporation)", "Audit · US GAAP (Partnership)", "Audit · US GAAP (Trust)",
     ]);
     expect(labelsOf([folder("Tax")])).toEqual([
-      "T2 (Corporation)", "T5013 (Partnership)", "T3 (Trust)",
+      "T1 (Personal)", "T2 (Corporation)", "T5013 (Partnership)", "T3 (Trust)",
       "1120 (Corporation)", "1065 (Partnership)", "1041 (Trust)",
     ]);
   });
@@ -80,7 +83,7 @@ describe("Global Templates nav tree", () => {
     expect(idsOf([folder("Compilation")])).toEqual(["comp4200", "partnership-ca-comp", "trust-ca-comp", "corp-us-comp", "partnership-us-comp", "trust-us-comp"]);
     expect(idsOf([folder("Review")])).toEqual(["rev2400", "partnership-ca-review", "trust-ca-review", "corp-us-review", "partnership-us-review", "trust-us-review"]);
     expect(idsOf([folder("Audit")])).toEqual(["audit5100", "audit-ca-partnership", "audit-ca-trust", "audit6100", "audit-us-partnership", "audit-us-trust"]);
-    expect(idsOf([folder("Tax")])).toEqual(["tax-t2", "partnership-ca-tax", "trust-ca-tax", "corp-us-tax", "partnership-us-tax", "trust-us-tax"]);
+    expect(idsOf([folder("Tax")])).toEqual(["tax-t1", "tax-t2", "partnership-ca-tax", "trust-ca-tax", "corp-us-tax", "partnership-us-tax", "trust-us-tax"]);
   });
 
   it("lists each of the four paired folders Canada first, then the United States, each group in Corporation, Partnership, Trust order", () => {
@@ -170,9 +173,9 @@ describe("Bookkeeping folder (Siddharth's Monthly and Quarterly templates)", () 
     expect(templateTree.map(f => f.id)).toEqual(["corporation", "partnership", "trust"]);
   });
 
-  it("adds a note to no other template's rows than Bookkeeping's and Consulting's", () => {
+  it("adds a note to no other template's rows than Bookkeeping's, Consulting's and Personal (T1)'s", () => {
     Object.entries(allTemplateViews)
-      .filter(([id]) => !BOOKKEEPING_IDS.includes(id) && !CONSULTING_IDS.includes(id))
+      .filter(([id]) => !BOOKKEEPING_IDS.includes(id) && !CONSULTING_IDS.includes(id) && !PERSONAL_IDS.includes(id))
       .forEach(([, view]) => view.sections.forEach(s => s.rows.forEach(r => expect(r.note).toBeUndefined())));
   });
 });
@@ -430,7 +433,7 @@ describe("filterNavTreeByCountries", () => {
       "Compilation (Corporation)", "Compilation (Partnership)", "Compilation (Trust)",
       "Review · ASPE (Corporation)", "Review · ASPE (Partnership)", "Review · ASPE (Trust)",
       "Audit · ASPE (Corporation)", "Audit · ASPE (Partnership)", "Audit · ASPE (Trust)",
-      "T2 (Corporation)", "T5013 (Partnership)", "T3 (Trust)",
+      "T1 (Personal)", "T2 (Corporation)", "T5013 (Partnership)", "T3 (Trust)",
       "Consulting",
       "Monthly Bookkeeping", "Quarterly Bookkeeping",
     ]);
@@ -531,7 +534,7 @@ describe("filterNavTreeByCountries when Template countries is Both", () => {
       "Audit · US GAAP (Corporation)", "Audit · US GAAP (Partnership)", "Audit · US GAAP (Trust)",
     ]);
     expect(children("Tax")).toEqual([
-      "T2 (Corporation)", "T5013 (Partnership)", "T3 (Trust)",
+      "T1 (Personal)", "T2 (Corporation)", "T5013 (Partnership)", "T3 (Trust)",
       "1120 (Corporation)", "1065 (Partnership)", "1041 (Trust)",
     ]);
     expect(children("Consulting")).toEqual(["Consulting", "Consulting"]);

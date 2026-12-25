@@ -44,7 +44,7 @@ export const ENTITY_SUB_TYPES: Record<string, EntitySubTypeGroup> = {
     options: [
       { value: "c-corp", acronym: "C Corp", label: "C corporation" },
       { value: "s-corp", acronym: "S Corp", label: "S corporation" },
-      { value: "llc", acronym: "LLC", label: "Limited liability company" },
+      { value: "llc", acronym: "LLC", label: "Limited liability corporation" }, // Atin, Dec 24: "Limited Liability Corporation"
     ],
   },
   "ca-partnership": {

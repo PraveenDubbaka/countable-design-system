@@ -228,6 +228,8 @@ export const TEMPLATE_META: Record<string, TemplateMeta> = {
  "consulting-ca": { country: "Canada" },
  "consulting-us": { country: "United States" },
  // Bookkeeping (Global Templates nav only, not in templateTree): Canada (the content names GST/HST/PST/QST), nothing else
+ // Personal tax (Global Templates nav only, not in templateTree): an individual's return, so no entity or framework
+ "tax-t1": { country: "Canada", engagementType: "Tax" },
  "bk-monthly": { country: "Canada" },
  "bk-quarterly": { country: "Canada" },
 };
@@ -295,6 +297,8 @@ const navTypeFolders: TreeItem[] = [
  { id: "audit-us-trust", label: "Audit · US GAAP (Trust)", type: "file" },
  ]},
  { id: "nav-tax", label: "Tax", type: "folder", children: [
+ // Siddharth's Personal (T1) template, first in Tax as in his panel; named by its return like the others
+ { id: "tax-t1", label: "T1 (Personal)", type: "file" },
  navFile("tax-t2", "T2 (Corporation)"),
  navFile("partnership-ca-tax", "T5013 (Partnership)"),
  navFile("trust-ca-tax", "T3 (Trust)"),
@@ -2148,41 +2152,6 @@ const usAwp92: TemplateView = {
 };
 
 // ── Tax stubs ──
-const taxT1: TemplateView = {
- id: "tax-t1",
- title: "T1 Personal Return",
- subtitle: "CRA T1 — Individual Income Tax Return",
- standardsBanner: { label: "Standard:", standards: "ITA — Income Tax Act (Canada) · CRA T1 General", badge: "CPA Canada", color: "blue" },
- sections: [
- { name: "Client Intake & Onboarding", rows: [
- { section: "Engagement letter (T1)", category: "letter", mappedTemplate: "T1 engagement letter" },
- { section: "Prior-year return & carryforward amounts", category: "checklist", mappedTemplate: "T1 prior year checklist" },
- { section: "Personal information & SIN confirmation", category: "checklist", mappedTemplate: "T1 personal info checklist" },
- ]},
- { name: "Income Slips & Receipts", rows: [
- { section: "Employment income (T4)", category: "checklist", mappedTemplate: "T4 income checklist" },
- { section: "Investment income (T3, T5, T5008)", category: "checklist", mappedTemplate: "Investment income checklist" },
- { section: "Self-employment / business income (T2125)", category: "worksheet", mappedTemplate: "Self-employment worksheet" },
- { section: "Rental income (T776)", category: "worksheet", mappedTemplate: "Rental income worksheet" },
- { section: "Other income (pension, CPP, OAS, EI)", category: "checklist", mappedTemplate: "Other income checklist" },
- ]},
- { name: "Deductions & Credits", rows: [
- { section: "RRSP contributions & deduction limit", category: "worksheet", mappedTemplate: "RRSP worksheet" },
- { section: "Charitable donations (T2500 series)", category: "checklist", mappedTemplate: "Charitable donations checklist" },
- { section: "Medical expenses", category: "checklist", mappedTemplate: "Medical expenses checklist" },
- { section: "Child care expenses (T778)", category: "checklist", mappedTemplate: "Child care checklist" },
- { section: "Home office expenses (T2200)", category: "checklist", mappedTemplate: "Home office checklist" },
- { section: "Capital gains / losses (Schedule 3)", category: "worksheet", mappedTemplate: "Capital gains worksheet" },
- ]},
- { name: "Review & Filing", rows: [
- { section: "T1 review checklist", category: "checklist", mappedTemplate: "T1 review checklist" },
- { section: "Balance owing / refund confirmation", category: "worksheet", mappedTemplate: "T1 balance worksheet" },
- { section: "EFILE / NetFile transmission", category: "checklist", mappedTemplate: "T1 EFILE checklist" },
- { section: "Client copy & signed T183", category: "checklist", mappedTemplate: "T183 authorization checklist" },
- ]},
- ],
-};
-
 const taxT2: TemplateView = {
  id: "tax-t2",
  title: "T2 (Corporations)",
@@ -2462,6 +2431,87 @@ const trustCaTax = buildTaxView("trust-ca-tax", TRUST_CA_SET, "Trust");
 const trustUsComp = buildCompilationView("trust-us-comp", TRUST_US_SET, "Trust");
 const trustUsReview = buildReviewView("trust-us-review", TRUST_US_SET, "Trust");
 const trustUsTax = buildTaxView("trust-us-tax", TRUST_US_SET, "Trust");
+
+// ── Personal (T1): Siddharth's T1 (Canada) template screen ──
+// Content only; no standards banner. The Self-Employment and Rental rows carry Siddharth's "Business 1" / "Property 1" as a note;
+// the three rows after each are its sub-folders in his screen (this view has no nesting).
+const taxT1: TemplateView = {
+ id: "tax-t1",
+ title: "T1 (Personal)",
+ sections: [
+ { name: "Client Onboarding", rows: [
+ { section: "Client acceptance and continuance", category: "checklist", mappedTemplate: "Client Acceptance & Continuance T1" },
+ { section: "Frontload & Planning", category: "checklist", mappedTemplate: "Frontload & Planning T1" },
+ { section: "Engagement Letter", category: "letter", mappedTemplate: "Engagement Letter Personal Tax T1" },
+ { section: "Authorizations", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Client Information", rows: [
+ { section: "Personal & Family Information", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Residency & Status", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Prior Return & Assessment", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Documents Request List", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Client Correspondence", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Income Documents", rows: [
+ { section: "Income Summary", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Employment & Pension", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Other Income", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Self-Employment", category: "folder", mappedTemplate: "No Selection required", note: "Business 1" },
+ { section: "Income & Expenses", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Capital Gains & Losses", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Foreign Income & Assets", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Rental", category: "folder", mappedTemplate: "No Selection required", note: "Property 1" },
+ { section: "Income & Expenses", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Capital Assets", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Foreign Income & Assets", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Deductions & Taxes Paid", rows: [
+ { section: "Medical & Donations", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Education & Childcare", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Housing & Other Claims", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Retirement & Savings", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Taxes Paid", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Foreign Reporting", rows: [
+ { section: "Foreign Accounts", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Foreign Entities & Trusts", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Other-country Returns", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Residency Change", rows: [
+ { section: "Departure", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Arrival", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Non-resident Elections", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Preparation & Review", rows: [
+ { section: "Preparer Checklist", category: "checklist", mappedTemplate: "T1 Preparation Checklist" },
+ { section: "Reviewer Checklist", category: "checklist", mappedTemplate: "T1 Reviewer Checklist" },
+ { section: "Calculations & Carryforwards", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Review Notes & Outstanding Matters", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Filing & Delivery", rows: [
+ { section: "Client Review", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Signed Filing Authorization", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Submission & Acceptance", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Payment Instructions", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Client Package", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "T1 Tax Return Summary Letter", category: "letter", mappedTemplate: "T1 Tax Return Summary Letter" },
+ ]},
+ { name: "After Filing", rows: [
+ { section: "Notice of Assessment", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Assessment-to-Return Comparison", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Adjustments & Reassessments", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "CRA Correspondence", category: "folder", mappedTemplate: "No Selection required" },
+ ]},
+ { name: "Amendments", rows: [
+ { section: "Amendment 1", category: "folder", mappedTemplate: "No Selection required" },
+ { section: "Amendment Checklist", category: "checklist", mappedTemplate: "T1 Amendment Checklist" },
+ ]},
+ { name: "Completion & Signoffs", rows: [
+ { section: "Signoffs", category: "module", mappedTemplate: "No Selection required" },
+ { section: "Final Review", category: "module", mappedTemplate: "No Selection required" },
+ ]},
+ ],
+};
 
 // ── Bookkeeping: Monthly and Quarterly (Siddharth's template screens) ──
 // Content only; no standards banner. A folder or module row has no template to pick ("No Selection required"). A `note`
@@ -2842,6 +2892,8 @@ export const TEMPLATE_CONFIG: Record<string, {
  'consulting-us': { sidebarType: 'review-comp', defaultFramework: '', engagementTypeLabel: 'Consulting' },
  // Bookkeeping (Global Templates nav only): no accounting framework, and neither an audit nor a tax engagement. Create
  // Engagement never offers these two (they are not in templateTree), so nothing reads these entries today.
+ // Personal tax (Global Templates nav only): Create Engagement does not offer it (not in templateTree)
+ 'tax-t1': { sidebarType: 'review-comp', defaultFramework: 'Tax Basis', engagementTypeLabel: 'T1 (Personal)' },
  'bk-monthly': { sidebarType: 'review-comp', defaultFramework: '', engagementTypeLabel: 'Bookkeeping' },
  'bk-quarterly': { sidebarType: 'review-comp', defaultFramework: '', engagementTypeLabel: 'Bookkeeping' },
  'rev2400': { sidebarType: 'review-comp', defaultFramework: 'Section 2400 Review standards', engagementTypeLabel: 'Review (REV)' },
@@ -2873,5 +2925,5 @@ export const TEMPLATE_CONFIG: Record<string, {
 export const TAX_ENGAGEMENT_TYPE_LABELS = new Set(
  Object.values(TEMPLATE_CONFIG)
  .map(c => c.engagementTypeLabel)
- .filter(label => /^(T2|T3|T5013|1120|1065|1041)\b/.test(label))
+ .filter(label => /^(T1|T2|T3|T5013|1120|1065|1041)\b/.test(label))
 );

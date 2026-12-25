@@ -686,12 +686,10 @@ export default function AddNewClientV2() {
   const jurisdictionOptions = country === "ca" ? [{ value: "federal", label: "Federal — CBCA" }, ...regions] : regions;
   const showSections = !!entityType;
 
-  // Atin, Dec 24: a trust is not incorporated, so the label follows the entity type
+  // Atin, Dec 24: for a trust the label can't be "Jurisdiction of incorporation" ("name should change"); he named no other
+  // entity type, so the rest keep it. "Jurisdiction" for trusts is Praveen's call (Dec 25).
   const jurisdictionLabel: Record<string, string> = {
-    corporation: "Jurisdiction of incorporation",
-    partnership: "Jurisdiction of registration",
-    trust: "Governing jurisdiction",
-    "sole-proprietor": "Jurisdiction of registration",
+    trust: "Jurisdiction",
   };
   const incLabel: Record<string, string> = {
     corporation: "Date of Incorporation",

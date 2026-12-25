@@ -400,7 +400,7 @@ const SUB_TYPE_CONFIG: Record<string, SubTypeConfig> = {
       { value: "gp", label: "General Partnership (GP)" },
       { value: "lp", label: "Limited Partnership (LP)" },
       { value: "llp", label: "Limited Liability Partnership (LLP)" },
-      { value: "llc", label: "Limited Liability Company (LLC)" },
+      { value: "llc", label: "Limited Liability Corporation (LLC)" },
     ],
   },
   "ca-trust": {
