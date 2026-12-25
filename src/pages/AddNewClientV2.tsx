@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { canSendInvites, canManageFirmSettings } from "@/lib/permissions";
 import { readTemplateCountries, writeTemplateCountries, showsCountry } from "@/lib/templateCountries";
+import { allowedClientCountries } from "@/data/userAccessMembers";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Building2, FileText, ChevronLeft, ChevronDown, CalendarDays, CheckCircle2, X, Sparkles, Search, SlidersHorizontal, MapPin, Info } from "lucide-react";
 import { Layout } from "@/components/Layout";
@@ -624,7 +625,9 @@ export default function AddNewClientV2() {
 
   // ── Entity Foundation ───────────────────────────────────────────────────────
   const [clientId, setClientId] = useState("");
-  const [country, setCountry] = useState<string>("ca");
+  // Edit Member › Client settings › Can add clients from (super admins: all)
+  const canAddFrom = allowedClientCountries();
+  const [country, setCountry] = useState<string>(canAddFrom === "United States" ? "us" : "ca");
   const [entityType, setEntityType] = useState<string>("");
   const [subCorpType, setSubCorpType] = useState<string>("");
   const [jurisdiction, setJurisdiction] = useState("");
@@ -1084,10 +1087,13 @@ export default function AddNewClientV2() {
                   <Select value={country} onValueChange={v => { setCountry(v); setSubCorpType(prev => (isValidSubType(v, entityType, prev) ? prev : "")); setJurisdiction(""); setCraPrograms([]); setStateTaxAccounts([]); setProvince(""); setMailProvince(""); }}>
                     <SelectTrigger className="data-[placeholder]:text-muted-foreground/70"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="ca">Canada</SelectItem>
-                      <SelectItem value="us">United States</SelectItem>
+                      <SelectItem value="ca" disabled={canAddFrom === "United States"}>Canada</SelectItem>
+                      <SelectItem value="us" disabled={canAddFrom === "Canada"}>United States</SelectItem>
                     </SelectContent>
                   </Select>
+                  {canAddFrom !== "Both" && (
+                    <p className="text-xs text-muted-foreground mt-1">You can add {canAddFrom === "Canada" ? "Canadian" : "United States"} clients only.</p>
+                  )}
                 </InlineField>
                 <InlineField label="Legal Entity Name" required invalid={!legalEntityName}>
                   <Input

@@ -11,30 +11,10 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import type { TeamMemberRow } from "./Teams";
-import { Info } from "lucide-react";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
-import { TEMPLATE_COUNTRIES_OPTIONS, readTemplateCountries, writeTemplateCountries, type TemplateCountries } from "@/lib/templateCountries";
-import { readMemberAccess, writeMemberAccess, limitToFirm } from "@/data/userAccessMembers";
+import { readTemplateCountries, writeTemplateCountries, type TemplateCountries } from "@/lib/templateCountries";
+import { readMemberAccess, writeMemberAccess } from "@/data/userAccessMembers";
 import { canManageFirmSettings } from "@/lib/permissions";
 
-// Canada / United States / Both buttons (Template countries)
-function CountrySegmented({ value, onChange, disabledOption, disabled, label }: { value: TemplateCountries; onChange: (v: TemplateCountries) => void; disabledOption?: (o: TemplateCountries) => boolean; disabled?: boolean; label: string }) {
-  return (
-    <div role="group" aria-label={label} className="rounded-[8px] border border-border overflow-hidden text-xs font-medium select-none inline-flex w-fit shrink-0">
-      {TEMPLATE_COUNTRIES_OPTIONS.map((option, i) => {
-        const off = disabled || disabledOption?.(option);
-        return (
-          <button key={option} type="button" aria-pressed={value === option} disabled={off} onClick={() => onChange(option)}
-            className={cn("px-3.5 py-2 transition-colors disabled:pointer-events-none", i > 0 && "border-l border-border",
-              value === option ? "bg-[#1C63A6] text-white" : "text-muted-foreground hover:bg-muted", off && value !== option && "opacity-40")}>
-            {option}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 // Mirrors InlineField in AddNewClientV2.tsx (same props, same invalid highlight). The label sits above the control
 // because this form lays its fields out in a 4-column grid.
@@ -95,6 +75,7 @@ type PermissionRow = {
   disabled?: boolean; // checkbox is disabled
   scope?: string;     // shows this secondary button and an "All" select instead of a checkbox
   ownOnly?: boolean;  // shows a disabled "Own only" select instead of a checkbox
+  countries?: boolean; // shows an All / Canada / United States select (Atin, Dec 24)
 };
 type PermissionGroup = { id: string; title: string; rows: PermissionRow[] };
 
@@ -117,6 +98,7 @@ const PERMISSION_GROUPS: PermissionGroup[] = [
   {
     id: "client", title: "Client settings", rows: [
       { id: "addClients", label: "Can add clients" },
+      { id: "addClientCountries", label: "Can add clients from", countries: true },
       { id: "viewClients", label: "Can view clients", scope: "View Clients" },
       { id: "editClients", label: "Can edit clients", scope: "View Clients" },
       { id: "deleteClients", label: "Can delete clients" },
@@ -136,6 +118,7 @@ const PERMISSION_GROUPS: PermissionGroup[] = [
       { id: "viewTemplates", label: "Can view templates", checked: true },
       { id: "editTemplates", label: "Can edit templates", ownOnly: true },
       { id: "deleteTemplates", label: "Can delete templates", ownOnly: true },
+      { id: "templateCountries", label: "Can use templates", countries: true },
     ],
   },
   {
@@ -166,12 +149,16 @@ export default function AddTeamMember({ edit }: { edit?: { member: TeamMemberRow
   const fromUserAccess = (location.state as { from?: string } | null)?.from === "user-access";
   const savedAccess = edit ? readMemberAccess(edit.member.email) : undefined;
   const [accessType, setAccessType] = useState<string>(savedAccess?.accessType ?? "General");
-  const [firmTemplates, setFirmTemplates] = useState<TemplateCountries>(readTemplateCountries);
-  const [memberTemplates, setMemberTemplates] = useState<TemplateCountries>(() => limitToFirm(savedAccess?.templateCountries, readTemplateCountries()));
+  // "Can use templates" and "Can add clients from": All / Canada / United States. For a super admin, "Can use templates" is the
+  // firm's Template countries (what the whole firm's Global Templates show).
+  const [countries, setCountries] = useState<Record<string, TemplateCountries>>(() => ({
+    templateCountries: savedAccess?.accessType === "Super Admin" ? readTemplateCountries() : (savedAccess?.templateCountries ?? readTemplateCountries()),
+    addClientCountries: savedAccess?.clientCountries ?? "Both",
+  }));
   const goBack = () => (fromUserAccess ? navigate(-1) : navigate("/teams"));
   const saveAccess = (mail: string) => {
-    writeMemberAccess(mail, { accessType: accessType as "Super Admin" | "General", templateCountries: accessType === "General" ? memberTemplates : undefined });
-    if (accessType === "Super Admin" && canManageFirmSettings() && firmTemplates !== readTemplateCountries()) writeTemplateCountries(firmTemplates);
+    writeMemberAccess(mail, { accessType: accessType as "Super Admin" | "General", templateCountries: countries.templateCountries, clientCountries: countries.addClientCountries });
+    if (accessType === "Super Admin" && canManageFirmSettings() && countries.templateCountries !== readTemplateCountries()) writeTemplateCountries(countries.templateCountries);
   };
   const [permissions, setPermissions] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(PERMISSION_GROUPS.flatMap(g => g.rows).map(r => [r.id, !!r.checked])),
@@ -248,6 +235,22 @@ export default function AddTeamMember({ edit }: { edit?: { member: TeamMemberRow
             </SelectContent>
           </Select>
         </div>
+      );
+    }
+    if (row.countries) {
+      const label = (v: TemplateCountries) => (v === "Both" ? "All" : v);
+      return (
+        <Select value={countries[row.id] ?? "Both"} disabled={row.id === "addClientCountries" && !permissions.addClients}
+          onValueChange={v => setCountries(prev => ({ ...prev, [row.id]: v as TemplateCountries }))}>
+          <SelectTrigger className="w-[150px]" aria-label={`${row.label}: countries`}>
+            <SelectValue>{label(countries[row.id] ?? "Both")}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="Both">All</SelectItem>
+            <SelectItem value="Canada">Canada</SelectItem>
+            <SelectItem value="United States">United States</SelectItem>
+          </SelectContent>
+        </Select>
       );
     }
     if (row.ownOnly) {
@@ -445,33 +448,6 @@ export default function AddTeamMember({ edit }: { edit?: { member: TeamMemberRow
                       <div key={row.id} className="flex items-center justify-between gap-4 px-6 py-2 min-h-10">
                         <span className="text-sm text-foreground">{row.label}</span>
                         {renderPermissionControl(row)}
-                      </div>
-                    ))}
-                    {group.id === "template" && (accessType === "Super Admin" ? (
-                      <div className="flex items-center justify-between gap-4 px-6 py-2 min-h-10 border-t border-border/60 mt-1 pt-3">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm text-foreground">Template countries for the firm</span>
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-700 border border-amber-200 shrink-0">Super admin only</span>
-                          </div>
-                          <p className="text-xs text-muted-foreground mt-0.5">Which countries&apos; global templates the whole firm sees.</p>
-                        </div>
-                        <CountrySegmented label="Template countries for the firm" value={firmTemplates} onChange={setFirmTemplates} disabled={!canManageFirmSettings()} />
-                      </div>
-                    ) : (
-                      <div className="flex items-center justify-between gap-4 px-6 py-2 min-h-10 border-t border-border/60 mt-1 pt-3">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-sm text-foreground">Template countries</span>
-                            <Tooltip>
-                              <TooltipTrigger asChild><span tabIndex={0} aria-label="About template countries" className="inline-flex shrink-0 cursor-help"><Info className="h-3.5 w-3.5 text-muted-foreground" /></span></TooltipTrigger>
-                              <TooltipContent className="max-w-[280px]">The countries&apos; global templates this member can use. It can&apos;t go beyond the firm&apos;s Template countries ({firmTemplates}), which a super admin sets.</TooltipContent>
-                            </Tooltip>
-                          </div>
-                          <p className="text-xs text-muted-foreground mt-0.5">Firm shows: {firmTemplates}</p>
-                        </div>
-                        <CountrySegmented label="Template countries" value={memberTemplates} onChange={setMemberTemplates}
-                          disabledOption={o => firmTemplates !== "Both" && o !== firmTemplates} />
                       </div>
                     ))}
                   </div>

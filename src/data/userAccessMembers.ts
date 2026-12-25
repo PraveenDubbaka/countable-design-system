@@ -26,7 +26,7 @@ export const editPathForUser = (m: UserAccessMember): string => {
 };
 
 // What Edit Member saves for a user (access type and template access), keyed by email so a user and the matching Teams member share it.
-export type MemberAccess = { accessType?: "Super Admin" | "General"; templateCountries?: TemplateCountries };
+export type MemberAccess = { accessType?: "Super Admin" | "General"; templateCountries?: TemplateCountries; clientCountries?: TemplateCountries };
 const ACCESS_KEY = "cds_member_access_v1";
 const readAccess = (): Record<string, MemberAccess> => {
   try { return JSON.parse(localStorage.getItem(ACCESS_KEY) || "{}") || {}; } catch { return {}; }
@@ -34,7 +34,7 @@ const readAccess = (): Record<string, MemberAccess> => {
 export const readMemberAccess = (email: string): MemberAccess => {
   const saved = readAccess()[email.toLowerCase()] ?? {};
   const ua = USER_ACCESS_MEMBERS.find(u => u.email.toLowerCase() === email.toLowerCase());
-  return { accessType: saved.accessType ?? (ua?.accessType === "Admin" ? "Super Admin" : "General"), templateCountries: saved.templateCountries };
+  return { accessType: saved.accessType ?? (ua?.accessType === "Admin" ? "Super Admin" : "General"), templateCountries: saved.templateCountries, clientCountries: saved.clientCountries };
 };
 export const writeMemberAccess = (email: string, access: MemberAccess) => {
   try {
@@ -63,4 +63,14 @@ export const effectiveTemplateCountries = (): TemplateCountries => {
   if (!me) return firm;
   const access = readMemberAccess(me.email);
   return access.accessType === "Super Admin" ? firm : limitToFirm(access.templateCountries, firm);
+};
+
+// Countries the signed-in user can add clients from (Edit Member › Client settings › Can add clients from). Super admins: all.
+export const allowedClientCountries = (): TemplateCountries => {
+  let userId = "9";
+  try { userId = localStorage.getItem("cds_current_user_id_v1") || "9"; } catch { /* default user */ }
+  const me = USER_ACCESS_MEMBERS.find(u => u.id === userId);
+  if (!me) return "Both";
+  const access = readMemberAccess(me.email);
+  return access.accessType === "Super Admin" ? "Both" : (access.clientCountries ?? "Both");
 };
