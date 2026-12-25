@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
-import { canSendInvites, canManageFirmSettings, getCurrentUserId } from "@/lib/permissions";
-import { readTemplateCountries, writeTemplateCountries, showsCountry } from "@/lib/templateCountries";
-import { allowedClientCountries, USER_ACCESS_MEMBERS, editPathForUser } from "@/data/userAccessMembers";
+import { canSendInvites } from "@/lib/permissions";
+import { readTemplateCountries, showsCountry } from "@/lib/templateCountries";
+import { allowedClientCountries } from "@/data/userAccessMembers";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Building2, FileText, LayoutTemplate, ChevronLeft, ChevronDown, CalendarDays, CheckCircle2, X, Sparkles, Search, SlidersHorizontal, MapPin, Info } from "lucide-react";
 import { Layout } from "@/components/Layout";
@@ -839,7 +839,7 @@ export default function AddNewClientV2() {
   const contact = people[0];
 
   // Atin, Dec 24: the first client from a country the firm's templates don't show asks a super admin whether to show both
-  // countries' templates (Edit Member › Template settings). Others never get this popup.
+  // countries' templates are off: an information popup tells whoever adds it.
   const [templatesAsk, setTemplatesAsk] = useState<null | "add" | "invite">(null);
   const countryLabel = country === "us" ? "United States" : "Canada";
   const handleAdd = (mode: "add" | "invite", templatesChecked = false) => {
@@ -856,7 +856,7 @@ export default function AddNewClientV2() {
       toast.error("Add at least one team member");
       return;
     }
-    if (!isEdit && !templatesChecked && canManageFirmSettings() && !showsCountry(readTemplateCountries(), countryLabel)) {
+    if (!isEdit && !templatesChecked && !showsCountry(readTemplateCountries(), countryLabel)) {
       setTemplatesAsk(mode);
       return;
     }
@@ -1485,8 +1485,8 @@ export default function AddNewClientV2() {
           />
         )}
         {/* First client from a country the firm's templates don't show (super admins only; Atin, Dec 24). Same layout as the
-            platform's confirm modals: icon, title, message, info box, two buttons. Either button adds the client. */}
-        <Dialog open={templatesAsk !== null} onOpenChange={o => { if (!o) setTemplatesAsk(null); }}>
+            platform's confirm modals: icon, title, message, info box. Information only: Okay (or closing) adds the client. */}
+        <Dialog open={templatesAsk !== null} onOpenChange={o => { if (!o) { const m = templatesAsk; setTemplatesAsk(null); if (m) handleAdd(m, true); } }}>
           <DialogContent className="sm:max-w-[400px] flex flex-col border shadow-xl rounded-2xl sm:rounded-2xl p-6">
             <div className="flex flex-col items-center text-center gap-4">
               <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center">
@@ -1501,22 +1501,12 @@ export default function AddNewClientV2() {
               <div className="w-full rounded-xl border border-border text-left p-4">
                 <div className="flex items-start gap-2">
                   <Info className="h-4 w-4 mt-0.5 shrink-0 text-primary" />
-                  <p className="text-sm text-foreground">Turn them on in User &amp; Access › Edit Member › Template settings › Can use templates, or turn them on now.</p>
+                  <p className="text-sm text-foreground">To use them, a super admin can turn them on in User &amp; Access › Edit Member › Template settings › Can use templates.</p>
                 </div>
               </div>
             </div>
-            <DialogFooter className="flex flex-row gap-3 w-full sm:justify-center sm:space-x-0 pt-2">
-              <Button variant="outline" className="flex-1 h-10" onClick={() => {
-                const m = templatesAsk; setTemplatesAsk(null);
-                if (m) handleAdd(m, true);
-                const me = USER_ACCESS_MEMBERS.find(u => u.id === getCurrentUserId());
-                if (me) navigate(editPathForUser(me), { state: { from: "user-access" } });
-              }}>Go to User Access</Button>
-              <Button className="flex-1 h-10" onClick={() => {
-                const m = templatesAsk; setTemplatesAsk(null);
-                writeTemplateCountries("Both"); toast.success(`${countryLabel} templates turned on`);
-                if (m) handleAdd(m, true);
-              }}>Turn on now</Button>
+            <DialogFooter className="flex flex-row w-full sm:justify-center sm:space-x-0 pt-2">
+              <Button className="flex-1 h-10" onClick={() => { const m = templatesAsk; setTemplatesAsk(null); if (m) handleAdd(m, true); }}>Okay</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
