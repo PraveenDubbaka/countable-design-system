@@ -15,7 +15,10 @@ import {
 } from "./engagementTemplatesData";
 
 const leaves = (items: TreeItem[]) => getTemplateFileNodes(items);
-const folder = (label: string) => globalTemplateNavTree.find(f => f.label === label)!;
+// The type folders (Compilation ... Bookkeeping) wherever they sit: the nav tree groups them under Assurance / Tax / General
+const typeFolders = (items: TreeItem[]): TreeItem[] =>
+  items.flatMap(item => item.type !== "folder" ? [] : (item.children ?? []).every(c => c.type === "file") ? [item] : typeFolders(item.children ?? []));
+const folder = (label: string) => typeFolders(globalTemplateNavTree).find(f => f.label === label)!;
 const labelsOf = (items: TreeItem[]) => leaves(items).map(n => n.label);
 const idsOf = (items: TreeItem[]) => leaves(items).map(n => n.id);
 const folderIdsOf = (items: TreeItem[]): string[] =>
@@ -25,15 +28,23 @@ const folderIdsOf = (items: TreeItem[]): string[] =>
 const TYPE_FOLDER_IDS = ["nav-compilation", "nav-review", "nav-audit", "nav-tax"];
 const US_FOLDER_IDS = [...TYPE_FOLDER_IDS, "nav-consulting"];
 const ALL_FOLDER_IDS = [...US_FOLDER_IDS, "nav-bookkeeping"];
-const pairedFolders = (tree: TreeItem[]) => tree.filter(f => TYPE_FOLDER_IDS.includes(f.id));
+const pairedFolders = (tree: TreeItem[]) => typeFolders(tree).filter(f => TYPE_FOLDER_IDS.includes(f.id));
 const CONSULTING_IDS = ["consulting-ca", "consulting-us"];
 const BOOKKEEPING_IDS = ["bk-monthly", "bk-quarterly"];
 
 describe("Global Templates nav tree", () => {
+  it("groups the type folders as Siddharth's left panel does: Assurance (Compilation, Review, Audit), Tax, General (Consulting, Bookkeeping)", () => {
+    expect(globalTemplateNavTree.map(f => [f.id, f.label])).toEqual([["nav-assurance", "Assurance"], ["nav-tax", "Tax"], ["nav-general", "General"]]);
+    expect(globalTemplateNavTree[0].children!.map(f => f.label)).toEqual(["Compilation", "Review", "Audit"]);
+    expect(globalTemplateNavTree[2].children!.map(f => f.label)).toEqual(["Consulting", "Bookkeeping"]);
+    expect(folderIdsOf(filterNavTreeByCountries(globalTemplateNavTree, "United States"))).toEqual(
+      ["nav-assurance", "nav-compilation", "nav-review", "nav-audit", "nav-tax", "nav-general", "nav-consulting"]);
+  });
+
   it("has one folder per engagement type in Compilation, Review, Audit, Tax, Consulting, Bookkeeping order, with the leaves directly inside", () => {
-    expect(globalTemplateNavTree.map(f => f.id)).toEqual(ALL_FOLDER_IDS);
-    expect(globalTemplateNavTree.map(f => f.label)).toEqual(["Compilation", "Review", "Audit", "Tax", "Consulting", "Bookkeeping"]);
-    globalTemplateNavTree.forEach(f => {
+    expect(typeFolders(globalTemplateNavTree).map(f => f.id)).toEqual(ALL_FOLDER_IDS);
+    expect(typeFolders(globalTemplateNavTree).map(f => f.label)).toEqual(["Compilation", "Review", "Audit", "Tax", "Consulting", "Bookkeeping"]);
+    typeFolders(globalTemplateNavTree).forEach(f => {
       expect(f.type).toBe("folder");
       expect((f.children ?? []).every(child => child.type === "file")).toBe(true);
     });
@@ -120,8 +131,8 @@ describe("Global Templates nav tree", () => {
 
 describe("Bookkeeping folder (Siddharth's Monthly and Quarterly templates)", () => {
   it("is the last type folder, after Consulting, with Monthly Bookkeeping then Quarterly Bookkeeping directly inside", () => {
-    expect(globalTemplateNavTree.map(f => f.id).indexOf("nav-bookkeeping")).toBe(globalTemplateNavTree.map(f => f.id).indexOf("nav-consulting") + 1);
-    const bookkeeping = globalTemplateNavTree[globalTemplateNavTree.length - 1];
+    expect(typeFolders(globalTemplateNavTree).map(f => f.id).indexOf("nav-bookkeeping")).toBe(typeFolders(globalTemplateNavTree).map(f => f.id).indexOf("nav-consulting") + 1);
+    const bookkeeping = typeFolders(globalTemplateNavTree).at(-1)!;
     expect(bookkeeping.id).toBe("nav-bookkeeping");
     expect(bookkeeping.label).toBe("Bookkeeping");
     expect(bookkeeping.type).toBe("folder");
@@ -168,7 +179,7 @@ describe("Bookkeeping folder (Siddharth's Monthly and Quarterly templates)", () 
 
 describe("Consulting folder (Siddharth's Consulting template)", () => {
   it("sits between Tax and Bookkeeping, with Consulting (Canada) then Consulting (United States) directly inside", () => {
-    const ids = globalTemplateNavTree.map(f => f.id);
+    const ids = typeFolders(globalTemplateNavTree).map(f => f.id);
     expect(ids.indexOf("nav-consulting")).toBe(ids.indexOf("nav-tax") + 1);
     expect(ids.indexOf("nav-bookkeeping")).toBe(ids.indexOf("nav-consulting") + 1);
     expect(folder("Consulting")).toEqual({
@@ -411,7 +422,7 @@ describe("Consulting template view", () => {
 
 describe("filterNavTreeByCountries", () => {
   it("Canada keeps only the Canada leaves, directly inside each type folder (no country folder), and shows Consulting and Bookkeeping", () => {
-    const tree = filterNavTreeByCountries(globalTemplateNavTree, "Canada");
+    const tree = typeFolders(filterNavTreeByCountries(globalTemplateNavTree, "Canada"));
     expect(tree.map(f => f.id)).toEqual(ALL_FOLDER_IDS);
     expect(tree.map(f => f.label)).toEqual(["Compilation", "Review", "Audit", "Tax", "Consulting", "Bookkeeping"]);
     tree.forEach(f => expect((f.children ?? []).every(child => child.type === "file")).toBe(true));
@@ -428,7 +439,7 @@ describe("filterNavTreeByCountries", () => {
   });
 
   it("United States keeps only the US leaves, directly inside each type folder (no country folder), shows Consulting and hides Bookkeeping", () => {
-    const tree = filterNavTreeByCountries(globalTemplateNavTree, "United States");
+    const tree = typeFolders(filterNavTreeByCountries(globalTemplateNavTree, "United States"));
     expect(tree.map(f => f.id)).toEqual(US_FOLDER_IDS);
     expect(tree.map(f => f.label)).toEqual(["Compilation", "Review", "Audit", "Tax", "Consulting"]);
     tree.forEach(f => expect((f.children ?? []).every(child => child.type === "file")).toBe(true));
@@ -447,9 +458,9 @@ describe("filterNavTreeByCountries", () => {
   });
 
   it("no setting adds a folder: a tree's folder ids are always some of the source tree's", () => {
-    expect(folderIdsOf(filterNavTreeByCountries(globalTemplateNavTree, "Canada"))).toEqual(ALL_FOLDER_IDS);
-    expect(folderIdsOf(filterNavTreeByCountries(globalTemplateNavTree, "United States"))).toEqual(US_FOLDER_IDS);
-    expect(folderIdsOf(filterNavTreeByCountries(globalTemplateNavTree, "Both"))).toEqual(ALL_FOLDER_IDS);
+    expect(folderIdsOf(typeFolders(filterNavTreeByCountries(globalTemplateNavTree, "Canada")))).toEqual(ALL_FOLDER_IDS);
+    expect(folderIdsOf(typeFolders(filterNavTreeByCountries(globalTemplateNavTree, "United States")))).toEqual(US_FOLDER_IDS);
+    expect(folderIdsOf(typeFolders(filterNavTreeByCountries(globalTemplateNavTree, "Both")))).toEqual(ALL_FOLDER_IDS);
   });
 
   it("hides a folder with no visible leaves, and a leaf with no country", () => {
@@ -476,7 +487,7 @@ describe("filterNavTreeByCountries", () => {
 });
 
 describe("filterNavTreeByCountries when Template countries is Both", () => {
-  const both = () => filterNavTreeByCountries(globalTemplateNavTree, "Both");
+  const both = () => typeFolders(filterNavTreeByCountries(globalTemplateNavTree, "Both"));
 
   it("keeps the six type folders in order, each holding its leaves directly and nothing else (no country sub-folders)", () => {
     const tree = both();
@@ -569,8 +580,8 @@ describe("filterNavTreeByCountries when Template countries is Both", () => {
 });
 
 describe("defaultNavExpandedFolderIds", () => {
-  it("opens the Compilation folder only", () => {
-    expect(defaultNavExpandedFolderIds()).toEqual(["nav-compilation"]);
+  it("opens Assurance and the Compilation folder inside it", () => {
+    expect(defaultNavExpandedFolderIds()).toEqual(["nav-assurance", "nav-compilation"]);
   });
 
   it("only names folders that exist in the tree the firm sees, so a default can never go stale", () => {
@@ -582,7 +593,7 @@ describe("defaultNavExpandedFolderIds", () => {
 
   it("shows the first template (comp4200) without a click, directly inside Compilation", () => {
     (["Canada", "Both"] as const).forEach(countries => {
-      const compilation = filterNavTreeByCountries(globalTemplateNavTree, countries).find(f => f.id === "nav-compilation")!;
+      const compilation = typeFolders(filterNavTreeByCountries(globalTemplateNavTree, countries)).find(f => f.id === "nav-compilation")!;
       expect(new Set(defaultNavExpandedFolderIds()).has(compilation.id)).toBe(true);
       expect(compilation.children!.map(n => n.id)).toContain("comp4200");
     });
@@ -677,14 +688,14 @@ describe("ASNPO and PCAOB audits (SHOW_NFP_PCAOB_TEMPLATES)", () => {
       SHOW_NFP_PCAOB_TEMPLATES: true,
     }));
     const data = await import("./engagementTemplatesData");
-    const audit = data.globalTemplateNavTree.find(f => f.label === "Audit")!;
+    const audit = typeFolders(data.globalTemplateNavTree).find(f => f.label === "Audit")!;
     expect(audit.children!.map(n => n.label)).toEqual([
       "Audit · ASPE (Corporation)", "Audit · ASNPO (Corporation)", "Audit · ASPE (Partnership)", "Audit · ASPE (Trust)",
       "Audit · US GAAP (Corporation)", "Audit · PCAOB (Corporation)", "Audit · US GAAP (Partnership)", "Audit · US GAAP (Trust)",
     ]);
-    const canada = data.filterNavTreeByCountries(data.globalTemplateNavTree, "Canada").find(f => f.label === "Audit")!;
+    const canada = typeFolders(data.filterNavTreeByCountries(data.globalTemplateNavTree, "Canada")).find(f => f.label === "Audit")!;
     expect(canada.children!.map(n => n.label)).toEqual(["Audit · ASPE (Corporation)", "Audit · ASNPO (Corporation)", "Audit · ASPE (Partnership)", "Audit · ASPE (Trust)"]);
-    const us = data.filterNavTreeByCountries(data.globalTemplateNavTree, "United States").find(f => f.label === "Audit")!;
+    const us = typeFolders(data.filterNavTreeByCountries(data.globalTemplateNavTree, "United States")).find(f => f.label === "Audit")!;
     expect(us.children!.map(n => n.label)).toEqual(["Audit · US GAAP (Corporation)", "Audit · PCAOB (Corporation)", "Audit · US GAAP (Partnership)", "Audit · US GAAP (Trust)"]);
   });
 
@@ -695,7 +706,7 @@ describe("ASNPO and PCAOB audits (SHOW_NFP_PCAOB_TEMPLATES)", () => {
       SHOW_NFP_PCAOB_TEMPLATES: true,
     }));
     const data = await import("./engagementTemplatesData");
-    const audit = data.filterNavTreeByCountries(data.globalTemplateNavTree, "Both").find(f => f.label === "Audit")!;
+    const audit = typeFolders(data.filterNavTreeByCountries(data.globalTemplateNavTree, "Both")).find(f => f.label === "Audit")!;
     expect(audit.children!.every(n => n.type === "file")).toBe(true);
     expect(audit.children!.map(n => n.label)).toEqual([
       "Audit · ASPE (Corporation)", "Audit · ASNPO (Corporation)", "Audit · ASPE (Partnership)", "Audit · ASPE (Trust)",

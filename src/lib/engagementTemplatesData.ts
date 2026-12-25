@@ -244,7 +244,7 @@ export function getTemplateFileNodes(items: TreeItem[] = templateTree): TreeItem
 
 // ── Global Templates navigation tree ──
 // The Sidebar's Global Templates tab has one folder per engagement type (Compilation / Review / Audit / Tax / Consulting /
-// Bookkeeping, in that order) with the templates inside it: Canada first, then the United States, each in Corporation /
+// Bookkeeping, in that order; grouped under Assurance / Tax / General, see globalTemplateNavTree) with the templates inside it: Canada first, then the United States, each in Corporation /
 // Partnership / Trust order. A leaf is named "Type · Framework (Entity)" with no standard, section or form-number code in the name
 // (Atin, Nov 24 / Dec 4): "Compilation (Corporation)", "Review · ASPE (Trust)", "Audit · US GAAP (Partnership)"; Tax is
 // named by its return, "T2 (Corporation)", "1065 (Partnership)". The standard (CSRS 4200, AR-C 90 ...) stays on the
@@ -264,7 +264,10 @@ const navFile = (id: string, label: string): TreeItem => {
  return { ...node, label };
 };
 
-export const globalTemplateNavTree: TreeItem[] = [
+// Grouping (Atin, Dec 24: "Assurance comes above Compilation"; Siddharth's left panel): Assurance holds Compilation, Review and
+// Audit; Tax stays a top-level folder with its returns directly inside; General holds Consulting and Bookkeeping. The type folders
+// and their leaves are unchanged, only wrapped (navTypeFolders below is the flat list the groups are built from).
+const navTypeFolders: TreeItem[] = [
  { id: "nav-compilation", label: "Compilation", type: "folder", children: [
  navFile("comp4200", "Compilation (Corporation)"),
  navFile("partnership-ca-comp", "Compilation (Partnership)"),
@@ -311,6 +314,13 @@ export const globalTemplateNavTree: TreeItem[] = [
  { id: "bk-quarterly", label: "Quarterly Bookkeeping", type: "file" },
  ]},
 ];
+const typeFolder = (id: string) => navTypeFolders.find(f => f.id === id)!;
+
+export const globalTemplateNavTree: TreeItem[] = [
+ { id: "nav-assurance", label: "Assurance", type: "folder", children: ["nav-compilation", "nav-review", "nav-audit"].map(typeFolder) },
+ typeFolder("nav-tax"),
+ { id: "nav-general", label: "General", type: "folder", children: ["nav-consulting", "nav-bookkeeping"].map(typeFolder) },
+];
 
 // The nav tree as one firm sees it: only the leaves whose country (TEMPLATE_META) its Template countries setting includes,
 // and no folder left without leaves. Every setting keeps the leaves directly in their type folder, in the source order.
@@ -325,9 +335,9 @@ export function filterNavTreeByCountries(items: TreeItem[], countries: TemplateC
  });
 }
 
-// The folder the Global Templates tree opens on: Compilation, which holds comp4200, the template selected on arrival.
+// The folders the Global Templates tree opens on: Assurance and Compilation inside it, which hold comp4200, the template selected on arrival.
 export function defaultNavExpandedFolderIds(): string[] {
- return ["nav-compilation"];
+ return ["nav-assurance", "nav-compilation"];
 }
 
 // The name a template has in the Global Templates tree ("Compilation (Corporation)", "Audit · US GAAP (Trust)"), looked up in the
