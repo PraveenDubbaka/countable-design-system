@@ -31,7 +31,7 @@ export function readTemplateCountries(firmId?: string): TemplateCountries {
   }
 }
 
-// Saves the active firm's setting (User & Access › Super Admin › Template settings, or the first-US-client popup in Add Client)
+// Saves the active firm's setting (a super admin's Edit Member page › Template settings, or the first-US-client popup in Add Client)
 // without touching the rest of the firm's details, then tells the Global Templates tab and Create Engagement to re-read it.
 export function writeTemplateCountries(value: TemplateCountries, firmId?: string): void {
   try {

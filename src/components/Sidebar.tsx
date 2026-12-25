@@ -26,7 +26,8 @@ import { createPortal } from "react-dom";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { ChevronDown, ChevronRight, ChevronLeft, Search, Plus, Expand, Trash2, Folder, Check, FileText, FileBarChart, NotebookPen, Table, Copy, Pencil, FolderInput, MoreVertical, GripVertical, X, Save, Files, Send, AlertCircle, MessageSquare, FilePlus2, FolderPlus, ArrowUpDown, Upload, Image, Download, Move, Eye, ListFilter, ArrowLeftRight } from "lucide-react";
 import { globalTemplateNavTree, filterNavTreeByCountries, defaultNavExpandedFolderIds, allTemplateViews, type TreeItem, TEMPLATE_CONFIG, TEMPLATE_COUNTRY_BADGE, TEMPLATE_META, getTemplateFileNodes, getNavLeafLabel } from "@/lib/engagementTemplatesData";
-import { readTemplateCountries, type TemplateCountries } from "@/lib/templateCountries";
+import { type TemplateCountries } from "@/lib/templateCountries";
+import { effectiveTemplateCountries } from "@/data/userAccessMembers";
 import { usePegPactSubscribed, setTemplatesGlobalTabActive } from "@/lib/pegPact";
 import { GLOBAL_NOTE_TEMPLATES } from "@/lib/globalNotes";
 import { FolderSolidIcon, FolderPlusIcon, FolderMinusIcon } from "@/components/icons/FolderIcons";
@@ -781,9 +782,9 @@ export function Sidebar({ pageTitle, showBackButton, onBack }: SidebarProps) {
  const [engFilterOpen, setEngFilterOpen] = useState(false);
  // Which countries' global templates the active firm sees (Settings > Firm Info > Template countries). Re-read when Settings saves
  // ("firm-profiles-updated") and when the firm switcher changes the active firm ("firmSwitched"), so each firm shows its own.
- const [engTemplateCountries, setEngTemplateCountries] = useState<TemplateCountries>(readTemplateCountries);
+ const [engTemplateCountries, setEngTemplateCountries] = useState<TemplateCountries>(effectiveTemplateCountries);
  useEffect(() => {
- const handler = () => setEngTemplateCountries(readTemplateCountries());
+ const handler = () => setEngTemplateCountries(effectiveTemplateCountries());
  window.addEventListener("firm-profiles-updated", handler);
  window.addEventListener("firmSwitched", handler);
  return () => {

@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { loadMembers, saveMemberRecord, removeMemberRecord, type TeamMember, type TeamMemberRow } from "@/data/teamMembersData";
 import { applyReassignments, findAssignedWork, type ReassignGroup } from "@/lib/teamAssignments";
 import { useEngagements } from "@/store/EngagementsContext";
+import { USER_ACCESS_MEMBERS, UA_PREFIX } from "@/data/userAccessMembers";
 import AddTeamMember from "./AddTeamMember";
 
 // Sample stats
@@ -76,9 +77,16 @@ export type { TeamMember, TeamMemberRow } from "@/data/teamMembersData";
 // Route /teams/:id/edit: the "Add New Member" form in edit mode, filled in with that member.
 export function EditTeamMember() {
  const { id = "" } = useParams();
- const member = useMemo(() => loadMembers().find(m => m.key === id), [id]);
+ const member = useMemo<TeamMemberRow | undefined>(() => {
+  const team = loadMembers().find(m => m.key === id);
+  if (team) return team;
+  // A Settings › User & Access user who isn't on the Teams list (route /teams/ua-<id>/edit)
+  const ua = id.startsWith(UA_PREFIX) ? USER_ACCESS_MEMBERS.find(u => UA_PREFIX + u.id === id) : undefined;
+  return ua ? { key: id, id: "-", name: ua.name, title: ua.title, status: "Accepted", email: ua.email, category: "Partner", clients: "-", businessPhone: "-", cellPhone: "-", assignedPartner: "-", hourlyRate: "-", twoFAStatus: "-", licenseNo: "-" } : undefined;
+ }, [id]);
  if (!member) return <Navigate to="/teams" replace />;
- return <AddTeamMember edit={{ member, onSave: saveMemberRecord }} />;
+ // User & Access users keep only their access settings (saved by the page); Teams members are saved as before
+ return <AddTeamMember edit={{ member, onSave: id.startsWith(UA_PREFIX) ? () => {} : saveMemberRecord }} />;
 }
 
 export default function Teams() {
