@@ -23,7 +23,8 @@ function Highlight({ text, query }: { text: string; query: string }) {
 }
 import { useNavigate, Link } from "react-router-dom";
 import { toast } from "sonner";
-import { Search, Pencil, Trash2, Download, Mail, ClipboardPlus, UserPlus, RefreshCw, Users, UserX, UserCheck, Clock, UsersRound, Globe2, Check, ChevronDown, Wrench } from "lucide-react";
+import { Search, Pencil, Trash2, Download, Mail, ClipboardPlus, UserPlus, RefreshCw, Users, UserX, UserCheck, Clock, UsersRound, Globe2, Check, ChevronDown, Wrench, ArchiveRestore } from "lucide-react";
+import { CURRENT_USER } from "@/lib/useTimeEntries";
 import { ExpandableIconButton } from "@/components/ui/expandable-icon-button";
 import { ManageColumnsSubmenu } from "@/components/ManageColumnsSubmenu";
 import { ColFilterHeader } from "@/components/clients/ColFilterHeader";
@@ -252,7 +253,17 @@ export default function Clients() {
  const allGroups = Array.from(new Set(clientList.map(c => c.groupName).filter((g): g is string => !!g))).sort();
  const allIndustries = Array.from(new Set(clientList.map(industryOf).filter(Boolean))).sort();
 
- const filteredClients = clientList
+ // Tabs as in prod: My Clients = the signed-in user is the client's partner; Unassigned = no assigned partner; Archived = archived clients.
+ // All Clients and Unassigned still list archived clients (their row actions shrink to Delete), as prod does.
+ const inTab = (c: Client) =>
+  activeTab === "my-clients" ? (c.assignedPartner === CURRENT_USER.name || c.engagementPartner === CURRENT_USER.name)
+  : activeTab === "unassigned" ? !c.assignedPartner
+  : activeTab === "archived" ? c.status === "Archived"
+  : true;
+ const tabClients = clientList.filter(inTab);
+ const filtersActive = searchQuery.trim() !== "" || industryFilter !== "all" || groupFilter !== "__all__";
+
+ const filteredClients = tabClients
   .filter(c => countryFilter === "all" || c.clientCountry === countryFilter)
   .filter(c => industryFilter === "all" || industryOf(c) === industryFilter)
   .filter(c => groupFilter === "__all__" || (groupFilter === "__none__" ? !c.groupName : c.groupName === groupFilter))
@@ -272,6 +283,12 @@ export default function Clients() {
  e.stopPropagation();
  setClientList(prev => prev.filter(c => c.id !== clientId));
  toast.success(`Client ${clientId} deleted`);
+ };
+
+ const handleUnarchiveClient = (clientId: string, e: React.MouseEvent) => {
+ e.stopPropagation();
+ setClientList(prev => prev.map(c => (c.id === clientId ? { ...c, status: 'Invite Now' as const } : c)));
+ toast.success("Client unarchived");
  };
 
  const handleEditClient = (clientId: string, e: React.MouseEvent) => {
@@ -369,7 +386,7 @@ export default function Clients() {
   { id: "assignedPartner", label: "Assigned Partner", cell: client => (
    <td className="px-6 py-2 whitespace-nowrap">
     <div className="flex items-center gap-1">
-     <span className="text-sm text-primary">{client.assignedPartner || client.engagementPartner || '—'}</span>
+     <span className="text-sm text-primary">{client.assignedPartner || '-'}</span>
      <Users className="h-3.5 w-3.5 text-primary" />
     </div>
    </td>
@@ -448,6 +465,18 @@ export default function Clients() {
    {visibleColumns.map(col => <React.Fragment key={col.id}>{col.cell(client)}</React.Fragment>)}
    <td className={`sticky right-0 z-[1] w-[140px] min-w-[140px] max-w-[140px] align-middle bg-card group-hover:bg-[linear-gradient(hsl(var(--muted)/0.5),hsl(var(--muted)/0.5))] shadow-[inset_1px_0_0_hsl(var(--border))] px-6 py-2 whitespace-nowrap ${selectedClient === client.id ? 'bg-[linear-gradient(hsl(var(--primary)/0.05),hsl(var(--primary)/0.05))]' : ''}`}>
     <div className="flex items-center justify-center gap-2">
+     {client.status === "Archived" ? (
+      <>
+       {activeTab === "archived" && (
+        <button className="p-1.5 hover:bg-muted rounded-lg transition-colors" title="Unarchive Client" onClick={(e) => handleUnarchiveClient(client.id, e)}>
+         <ArchiveRestore className="h-4 w-4 text-link" />
+        </button>
+       )}
+       <button className="p-1.5 hover:bg-muted rounded-lg transition-colors" title="Delete Client" onClick={(e) => handleDeleteClient(client.id, e)}>
+        <Trash2 className="h-4 w-4 text-destructive" />
+       </button>
+      </>
+     ) : (<>
      <button className="p-1.5 hover:bg-muted rounded-lg transition-colors" title="Create Engagement" onClick={(e) => handleCreateEngagement(client.id, e)}>
       <ClipboardPlus className="h-4 w-4 text-link" />
      </button>
@@ -465,6 +494,7 @@ export default function Clients() {
      <button className="p-1.5 hover:bg-muted rounded-lg transition-colors" title="Delete Client" onClick={(e) => handleDeleteClient(client.id, e)}>
       <Trash2 className="h-4 w-4 text-destructive" />
      </button>
+     </>)}
     </div>
    </td>
   </tr>
@@ -645,9 +675,14 @@ export default function Clients() {
  {filteredClients.length === 0 && (
  <tr>
  <td colSpan={visibleColumns.length + 2} className="px-6 py-16 text-center">
+ {filtersActive ? (<>
  <Search className="h-8 w-8 text-muted-foreground/40 mx-auto mb-3" />
  <p className="text-sm font-medium text-foreground">No clients match the current filters</p>
  <p className="text-xs text-muted-foreground mt-1">Try adjusting your search or filter criteria</p>
+ </>) : (<>
+ <UsersRound className="h-8 w-8 text-muted-foreground/40 mx-auto mb-3" />
+ <p className="text-sm font-medium text-foreground">{activeTab === "archived" ? "No archived clients" : activeTab === "unassigned" ? "No unassigned clients" : "No clients available"}</p>
+ </>)}
  </td>
  </tr>
  )}
